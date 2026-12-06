@@ -87,7 +87,9 @@ final class SGEntitlementSchedulerAccountTests: XCTestCase {
         // A rotation whose answer is lost strands the session after the 60 s overlap, so a hint never
         // rotates on its own; only telemetry the binding still needs does.
         XCTAssertEqual(self.decide(.silentPush, self.a, issuedAt: self.stale), .fetch)
+        #if SG_PAYMENTS
         XCTAssertEqual(self.decide(.storeKitUpdate, self.b, issuedAt: self.stale), .fetch)
+        #endif
         XCTAssertEqual(self.decide(.silentPush, 1003, issuedAt: self.stale, wantsRotation: true), .rotate)
     }
 

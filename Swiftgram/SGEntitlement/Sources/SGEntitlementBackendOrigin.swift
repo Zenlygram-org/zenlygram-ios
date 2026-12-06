@@ -138,6 +138,8 @@ public enum SGEntitlementStoreScope: Equatable, Hashable {
     }
 }
 
+// A build that sells only (`SG_PAYMENTS`): a build that sells nothing has no Apple backend to hold or enable.
+#if SG_PAYMENTS
 /// Zenlygram — the single Apple predicate. Apple work — the `Transaction.updates` listener, snapshot
 /// refresh, provenance re-read, outbox drain and delivery, Restore, products and purchase — and the
 /// StoreKit FALLBACK grant run only when the build EXPLICITLY sets `apple_backend_enabled`, ships the
@@ -165,3 +167,4 @@ public struct SGEntitlementAppleBackendConfiguration: Equatable {
         return !self.productIds.isEmpty && self.productIds.allSatisfy { !$0.isEmpty }
     }
 }
+#endif

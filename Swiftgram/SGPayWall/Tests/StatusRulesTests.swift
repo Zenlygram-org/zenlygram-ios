@@ -55,6 +55,7 @@ struct StatusRulesTests {
         payWallOffer()
         paymentsOff()
         proSurfacesVisible()
+        linkAccountCopy()
         entryDestination()
         restoreFlow()
         restoreNotice()
@@ -375,8 +376,10 @@ struct StatusRulesTests {
     /// Payments off, backend on (`apple_backend_enabled` false, no product ids — a build without the
     /// product pair): the server-signed FREE policy grants, and nothing on screen mentions Apple.
     private static func paymentsOff() {
-        // What the release actually shows: free for everyone, the Link row's account facts, and
-        // no Apple row — no Restore (not even disabled), no Manage Subscription, no purchase entry.
+        // What the screen would render for such a build — the build itself shows no Pro surface
+        // since 2026-11-18 (`proSurfacesVisible`), so nobody reaches it: free for everyone, the
+        // Link row's account facts, and no Apple row — no Restore (not even disabled), no Manage
+        // Subscription, no purchase entry.
         let release = SGProStatusScreen(inputs: inputs(source: .freeAccess, grace: future, tokenUntil: future, linked: true, monetization: .free, appleBackend: false), restorePhase: .idle, isRestoreAvailable: true)
         check(release.access == .freeAccess, "Payments off changed the access line")
         check(release.showsActions, "Payments off hid the Link row")
@@ -395,10 +398,10 @@ struct StatusRulesTests {
         check(!stale.offersPlansAsSwitch && !stale.showsManageSubscription && !stale.showsRestore)
         check(!stale.hasManageableLegacySubscription, "A legacy snapshot survived the held Apple backend")
 
-        // A PAID server policy while the Apple backend is held is an operator misconfiguration: the
-        // build preflight sees only `sg_config` (it refuses a mixed flag / product-id pair), so the
-        // signed policy must stay FREE while a payments-off build ships. If it ever happens, the
-        // screen still sells nothing and sends nobody to Apple.
+        // A PAID server policy while the Apple backend is held: the app's own instance decides
+        // under FREE whatever the policy says and does not even request it
+        // (`SGEntitlement.paidModeRequiresAppleBackend`), so these inputs cannot come from the app.
+        // The rule is pinned all the same: the screen sells nothing and sends nobody to Apple.
         let paidHeld = SGProStatusScreen(inputs: inputs(source: .token, tokenUntil: future, apple: .billingRetry, snapshot: true, appleBackend: false), restorePhase: .idle, isRestoreAvailable: true)
         check(!paidHeld.offersPurchaseEntry, "Subscribe shown with no product behind it")
         check(!paidHeld.showsRestore && !paidHeld.showsManageSubscription && paidHeld.plan == nil)
@@ -427,8 +430,8 @@ struct StatusRulesTests {
     }
 
     /// Pro surfaces (the Settings row, the ZENLYGRAM PRO section, the deep link, the deletion
-    /// screen's billing paragraph) follow the signed policy only in a build that sells through
-    /// Apple: backend × mode × holder, all eight.
+    /// screen's billing paragraph) exist only in a build that sells through Apple, where they
+    /// follow the signed policy: backend × mode × holder, all eight.
     private static func proSurfacesVisible() {
         // Apple backend on: a non-holder sees Pro only while the policy sells it.
         check(!sgProSurfacesVisible(isAppleBackendEnabled: true, monetization: .free, holdsPro: false), "Pro shown to a non-holder while free")
@@ -436,23 +439,35 @@ struct StatusRulesTests {
         // A holder keeps the status screen (Restore, Manage Subscription) in either mode.
         check(sgProSurfacesVisible(isAppleBackendEnabled: true, monetization: .free, holdsPro: true), "A subscriber lost Restore / Manage at a flip back to free")
         check(sgProSurfacesVisible(isAppleBackendEnabled: true, monetization: .paid, holdsPro: true))
-        // Apple backend held: nothing is sold and nothing changes at a flip — the long-standing
-        // screens stay (the status screen says Pro is free).
+        // Apple backend held: the build sells nothing and decides everything under FREE, so no Pro
+        // surface exists in it — whatever the policy says and whatever the account holds. That
+        // answer has no operand that comes from a server.
         for monetization in [SGProMonetization.free, .paid] {
             for holdsPro in [false, true] {
-                check(sgProSurfacesVisible(isAppleBackendEnabled: false, monetization: monetization, holdsPro: holdsPro), "A payments-off build hid the status screen (\(monetization), holder \(holdsPro))")
+                check(!sgProSurfacesVisible(isAppleBackendEnabled: false, monetization: monetization, holdsPro: holdsPro), "A payments-off build showed a Pro surface (\(monetization), holder \(holdsPro))")
             }
         }
     }
 
-    /// The main Settings row "Zenlygram Pro": the status screen for everyone while the Apple backend
-    /// is held; with it on, the status screen for a holder, the paywall for a non-holder while the
-    /// policy is paid, and no row at all for a non-holder while it is free.
+    /// The Link screen's copy: identity-only in a build that cannot sell, whatever the caller passes
+    /// (Tasks passes true by default); the caller's value in a build that sells.
+    private static func linkAccountCopy() {
+        for caller in [false, true] {
+            check(!sgLinkAccountUsesProCopy(callerShowsProSurfaces: caller, isAppleBackendEnabled: false), "A payments-off build used the subscription copy on the Link screen (caller \(caller))")
+            check(sgLinkAccountUsesProCopy(callerShowsProSurfaces: caller, isAppleBackendEnabled: true) == caller, "A build that sells stopped following its caller (\(caller))")
+        }
+    }
+
+    /// The main Settings row "Zenlygram Pro": no row at all while the Apple backend is held; with it
+    /// on, the status screen for a holder, the paywall for a non-holder while the policy is paid,
+    /// and no row for a non-holder while it is free.
     private static func entryDestination() {
-        // Held: the status screen, whatever the policy says.
+        // Held: no row and nothing behind a deep link, whatever the policy says and whatever the
+        // account holds — never the status screen, never the paywall.
         for monetization in [SGProMonetization.free, .paid] {
-            check(sgProEntryDestination(isAppleBackendEnabled: false, monetization: monetization, holdsPro: false) == .status, "Payments off opened the paywall or hid the row (\(monetization))")
-            check(sgProEntryDestination(isAppleBackendEnabled: false, monetization: monetization, holdsPro: true) == .status)
+            for holdsPro in [false, true] {
+                check(sgProEntryDestination(isAppleBackendEnabled: false, monetization: monetization, holdsPro: holdsPro) == .hidden, "Payments off opened a Pro screen (\(monetization), holder \(holdsPro))")
+            }
         }
         // On: a holder gets the status screen in either mode, never a second subscription.
         check(sgProEntryDestination(isAppleBackendEnabled: true, monetization: .paid, holdsPro: true) == .status, "A holder was offered a second subscription")

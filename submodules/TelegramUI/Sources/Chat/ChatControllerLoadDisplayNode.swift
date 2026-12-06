@@ -2100,8 +2100,6 @@ extension ChatControllerImpl {
                 // MARK: Swiftgram
                 if let mode = mode {
                     switch (mode) {
-                        case "forwardMessagesToCloudWithNoNamesAndOpen":
-                            strongSelf.forwardMessagesToCloud(messageIds: forwardMessageIds, removeNames: true, openCloud: true)
                         case "forwardMessagesToCloud":
                             strongSelf.forwardMessagesToCloud(messageIds: forwardMessageIds, removeNames: false, openCloud: false)
                         case "forwardMessagesWithNoNames":

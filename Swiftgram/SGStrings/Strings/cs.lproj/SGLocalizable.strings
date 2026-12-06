@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Nastavení obsahu";
 
 "Settings.Tabs.Header" = "ZÁLOŽKY";
 "Settings.Tabs.HideTabBar" = "Skrýt záložku";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium nelze v Zenlygramu zakoupit.";
 "Common.StarsUnavailable" = "Telegram Stars nelze v Zenlygramu zakoupit.";
 
-"Message.HoldToShowOrReport" = "Podržte pro zobrazení nebo nahlášení.";
 
 "Auth.AccountBackupReminder" = "Ujistěte se, že máte záložní přístupovou metodu. Uchovávejte SIM pro SMS nebo další přihlášenou relaci, abyste předešli zamčení.";
 "Auth.UnofficialAppCodeTitle" = "Kód můžete získat pouze s oficiální aplikací";

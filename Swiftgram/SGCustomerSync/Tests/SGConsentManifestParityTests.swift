@@ -31,17 +31,22 @@ final class SGConsentManifestParityTests: XCTestCase {
 
     func testTheVendoredTreeLoadsWithTheContractShape() throws {
         let repository = try SGCustomerSyncTestFixtures.repository()
-        // Version 2 (2026-11-16) is version 1 with the partner line reworded: the current text of a new
-        // consent. Version 1 stays bundled and valid, so a stored consent is kept and never asked again.
-        XCTAssertEqual(repository.currentVersion, 2)
+        // Version 2 (2026-11-16) is version 1 with the partner line reworded. Version 3 (2026-11-26) is
+        // version 2 without the subscription, purchase and Pro wording (an iOS build that sells nothing):
+        // the current text of a new consent. Versions 1 and 2 stay bundled and valid in a build that sells, so
+        // a stored consent is kept, never asked again, and Data & consent still shows the text that was agreed
+        // to; a build without purchase code bundles v3 alone (SGConsentShippedTreeTests).
+        XCTAssertEqual(repository.currentVersion, 3)
         XCTAssertEqual(repository.minValidVersion, 1)
         XCTAssertTrue(repository.isBundled(version: 1))
         XCTAssertTrue(repository.isBundled(version: 2))
-        XCTAssertFalse(repository.isBundled(version: 3))
+        XCTAssertTrue(repository.isBundled(version: 3))
+        XCTAssertFalse(repository.isBundled(version: 4))
         XCTAssertEqual(repository.manifest.placeholders, ["OPERATOR_NAME", "OPERATOR_STIR", "RESPONSIBLE_PERSON", "CONTACT_EMAIL"])
         XCTAssertEqual(repository.scopes(version: 1), ["link", "profile", "statistics", "tasks_sync"])
         XCTAssertEqual(repository.scopes(version: 2), ["link", "profile", "statistics", "tasks_sync"])
-        XCTAssertNil(repository.scopes(version: 3))
+        XCTAssertEqual(repository.scopes(version: 3), ["link", "profile", "statistics", "tasks_sync"])
+        XCTAssertNil(repository.scopes(version: 4))
     }
 
     func testEachLocaleRendersTheSharedFixtureHash() throws {
@@ -63,8 +68,8 @@ final class SGConsentManifestParityTests: XCTestCase {
             let template = try XCTUnwrap(repository.render(version: version, locale: locale, operatorValues: .none))
             XCTAssertEqual(template.sha256, vector["template_sha256"] as? String, "\(id): without values the placeholders stay")
         }
-        XCTAssertNil(repository.render(version: 3, locale: .uz, operatorValues: .none))
-        XCTAssertNil(repository.renderedSha256(version: 3, locale: .uz, operatorValues: .none))
+        XCTAssertNil(repository.render(version: 4, locale: .uz, operatorValues: .none))
+        XCTAssertNil(repository.renderedSha256(version: 4, locale: .uz, operatorValues: .none))
     }
 
     func testTheRenderedHashIsCachedPerValues() throws {
@@ -83,9 +88,9 @@ final class SGConsentManifestParityTests: XCTestCase {
             ("schema", { $0["schema"] = "zenlygram-consent-manifest/2" }),
             ("extra top-level key", { $0["extra"] = 1 }),
             ("missing key", { $0.removeValue(forKey: "placeholders") }),
-            ("current not a version", { $0["current_version"] = 3 }),
+            ("current not a version", { $0["current_version"] = 4 }),
             ("min 0", { $0["min_valid_version"] = 0 }),
-            ("min above current", { $0["min_valid_version"] = 3 }),
+            ("min above current", { $0["min_valid_version"] = 4 }),
             ("current as text", { $0["current_version"] = "1" }),
             ("current as boolean", { $0["current_version"] = true }),
             ("current as fraction", { $0["current_version"] = 1.5 }),

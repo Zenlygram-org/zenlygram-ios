@@ -14,8 +14,10 @@ import SGCustomerSyncCore
 
 /// The web page for an account that is not linked on this device (ui-strings §5).
 let sgCustomerDeletionPageURL = URL(string: "https://zenlygram.org/account/delete")!
+#if SG_PAYMENTS
 /// Apple's own subscription management (as `SGSettingsController` opens it).
 let sgCustomerSubscriptionsURL = URL(string: "https://apps.apple.com/account/subscriptions")!
+#endif
 
 /// The captions of one screen in one language (`i18n(key, lang)`): the wall renders every caption in the selected
 /// text locale (design 40 §4.2), the Settings screens in the app language. A key with placeholders is always read
@@ -184,10 +186,12 @@ struct SGCustomerAlert {
     /// The withdraw confirmation (design 40 §11.2 step 1, ui-strings §4): the text, the unsent Tasks changes (a count
     /// by `SGCustomerPlural`; "unknown" when they cannot be read; nothing for none), what happens in this build's mode,
     /// and — with no binding on this device — that the withdrawal cannot be sent from here. "Delete instead" opens the
-    /// deletion and withdraws nothing.
-    static func withdrawConfirmation(lang: String, unsentChanges: Int?, mode: SGConsentMode, isLinked: Bool, withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
+    /// deletion and withdraws nothing. `textKey` is the caller's `sgWithdrawConfirmTextKey(...)`: in a build that
+    /// cannot sell through the App Store the text says that the account link stays, without naming a subscription
+    /// it does not have (the only text a build without SG_PAYMENTS has).
+    static func withdrawConfirmation(lang: String, unsentChanges: Int?, mode: SGConsentMode, isLinked: Bool, textKey: String = sgWithdrawConfirmTextKey(true), withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
         let c = SGCustomerCaptions(lang)
-        var parts = [c("DataConsent.Withdraw.Confirm.Text")]
+        var parts = [c(textKey)]
         if let unsent = unsentChanges {
             if unsent > 0 {
                 let form: String
@@ -600,4 +604,39 @@ struct SGCustomerSpinner: UIViewRepresentable {
             view.startAnimating()
         }
     }
+}
+
+/// Caption keys for screens that may name a subscription. A build without SG_PAYMENTS sells nothing, so
+/// only the `.Free` copy is compiled in and the subscription copy is filtered out of the bundle
+/// (Guideline 5.6 boundary, scripts/payments-strings.py).
+func sgWithdrawConfirmTextKey(_ namesSubscription: Bool) -> String {
+    #if SG_PAYMENTS
+    return namesSubscription ? "DataConsent.Withdraw.Confirm.Text" : "DataConsent.Withdraw.Confirm.Text.Free"
+    #else
+    return "DataConsent.Withdraw.Confirm.Text.Free"
+    #endif
+}
+
+/// The consent page's summary of what is kept. The required wall's summary makes consent the condition of using
+/// Zenlygram with the account; the optional prompt can be declined with the app working as before (its mode note says
+/// so), so its summary only says what agreeing keeps — `Consent.Wall.Summary.Optional`, in every build, naming no
+/// subscription (as the current consent text names none). App Store Guideline 5.1.1: never "we need your consent" on
+/// a screen whose "I don't agree" keeps the app usable.
+func sgConsentSummaryKey(mode: SGConsentMode, namesSubscription: Bool) -> String {
+    if mode == .optional {
+        return "Consent.Wall.Summary.Optional"
+    }
+    #if SG_PAYMENTS
+    return namesSubscription ? "Consent.Wall.Summary" : "Consent.Wall.Summary.Free"
+    #else
+    return "Consent.Wall.Summary.Free"
+    #endif
+}
+
+func sgConsentDeclinedTextKey(_ namesSubscription: Bool) -> String {
+    #if SG_PAYMENTS
+    return namesSubscription ? "Consent.Declined.Text" : "Consent.Declined.Text.Free"
+    #else
+    return "Consent.Declined.Text.Free"
+    #endif
 }

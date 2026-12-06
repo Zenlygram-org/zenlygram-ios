@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — P7: the signed `apple_source` claim, the provenance ledger and the per-receipt
 /// StoreKit fallback (contract 2026-10-12). Tokens are real ES256 JWS minted by the test key, so the
 /// claim is exercised through the same verifier the app uses.
@@ -483,3 +485,5 @@ final class SGEntitlementAppleProvenanceTests: XCTestCase {
         }
     }
 }
+
+#endif

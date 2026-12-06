@@ -4,6 +4,8 @@ import Security
 import SGConfig
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the Apple hold at the entitlement decision (`SGEntitlement.isAppleBackendEnabled`).
 ///
 /// Apple work — and the StoreKit FALLBACK grant — happens only when the build explicitly sets
@@ -217,4 +219,84 @@ final class SGEntitlementAppleHoldTests: XCTestCase {
     func test_theSharedInstanceNeverEnforcesPaidModeWhileHeld() {
         XCTAssertTrue(SGEntitlement.shared.isAppleBackendEnabled || SGEntitlement.shared.monetizationMode == .free)
     }
+
+    // MARK: - A build that cannot sell does not ask for the monetization policy
+
+    private final class PolicyFetchCounter {
+        private let lock = NSLock()
+        private var count = 0
+
+        func increment() {
+            self.lock.lock()
+            self.count += 1
+            self.lock.unlock()
+        }
+
+        var value: Int {
+            self.lock.lock()
+            defer {
+                self.lock.unlock()
+            }
+            return self.count
+        }
+    }
+
+    /// An instance built as the app's own (`paidModeRequiresAppleBackend`) with a scripted, counted
+    /// policy transport that would answer a verifiable PAID policy, past its first idle window so
+    /// the lifecycle triggers may reach the (scripted) network.
+    private func makeCountedEntitlement(appleBackend: SGEntitlementAppleBackendConfiguration) -> (SGEntitlement, PolicyFetchCounter) {
+        let now = Date()
+        let entitlement = SGEntitlement(
+            store: self.store,
+            scheduler: SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.schedulerSuite)),
+            policyStore: SGEntitlementPolicyStore(defaults: UserDefaults(suiteName: self.policySuite)),
+            policyClock: { now },
+            isAuthenticatedEntitlementConfigured: true,
+            appleBackend: appleBackend,
+            paidModeRequiresAppleBackend: true
+        )
+        self.created.append(entitlement)
+        entitlement.overridePinnedKeys(self.ring)
+        let paid = SGEntitlementTestPolicy.make(key: self.key, kid: self.kid, mode: "paid", revision: 1, iat: Int64(now.timeIntervalSince1970), version: 2, trialDays: 7)
+        let counter = PolicyFetchCounter()
+        entitlement.installPolicyTransportForTesting(SGEntitlementPolicyTransport(fetch: {
+            counter.increment()
+            return .success(paid)
+        }))
+        entitlement.setAccounts(SGEntitlementAccounts(primary: nil, all: []))
+        entitlement.markFirstIdlePassedForTesting()
+        return (entitlement, counter)
+    }
+
+    func test_aBuildThatCannotSellNeverRequestsTheMonetizationPolicy() async {
+        let (held, fetches) = self.makeCountedEntitlement(appleBackend: .held)
+        XCTAssertFalse(held.isAppleBackendEnabled, "premise")
+        // Every trigger of the policy refresh: the direct call (a Pro screen opening), foreground,
+        // the periodic tick and the refresh push.
+        held.refreshMonetizationPolicy()
+        held.applicationDidBecomeActive()
+        held.policyRefreshTimerDidFire()
+        let answered = self.expectation(description: "the push was answered")
+        held.handleSilentPush(completion: { _ in
+            answered.fulfill()
+        })
+        await self.fulfillment(of: [answered], timeout: 5)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        held.applicationWillResignActive()
+        XCTAssertEqual(fetches.value, 0, "a build that cannot sell asked for the monetization policy")
+        XCTAssertNil(held.signedMonetizationPolicy, "nothing was requested, so nothing was adopted")
+        XCTAssertEqual(held.monetizationMode, .free)
+    }
+
+    func test_control_aBuildThatSellsStillRequestsTheMonetizationPolicy() async {
+        let (enabled, fetches) = self.makeCountedEntitlement(appleBackend: SGEntitlementAppleBackendConfiguration(isFlagEnabled: true, productIds: self.products))
+        XCTAssertTrue(enabled.isAppleBackendEnabled, "premise")
+        enabled.refreshMonetizationPolicy()
+        for _ in 0..<50 where fetches.value == 0 {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        XCTAssertEqual(fetches.value, 1, "a build that sells follows the signed policy and must ask for it")
+    }
 }
+
+#endif

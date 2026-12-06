@@ -8,8 +8,9 @@ import CryptoKit
 /// `accountPeerId` is the same `PeerId.toInt64()` every other `SGEntitlement` API takes. The owner
 /// the server acts for is the account's current binding, read at send — never an id the caller
 /// supplies. Each call reads the stored session afresh, waits behind any rotation for that account,
-/// and chooses a sponsor `creation_proof` (creates only) at send; nothing transport-related is ever
-/// handed out or stored.
+/// and, in a build that sells (`SG_PAYMENTS`), chooses a sponsor `creation_proof` (creates only) at
+/// send; a build that sells nothing sends no proof at all. Nothing transport-related is ever handed
+/// out or stored.
 ///
 /// `stillWanted` on every call is the caller's own condition for sending at all (nil: none) — the
 /// cloud engine passes its account's CURRENT traffic permission. A call can wait in the account's
@@ -162,7 +163,7 @@ extension SGEntitlement {
         let endpoint = await client.tasksEndpoint()
         let parts = self.tasksTransportParts
         let protocolClasses = endpoint.protocolClasses
-        return SGTasksTransport(environment: SGTasksTransport.Environment(
+        let environment = SGTasksTransport.Environment(
             baseURL: endpoint.baseURL,
             timeout: endpoint.timeout,
             gate: client.accountGate,
@@ -178,15 +179,22 @@ extension SGEntitlement {
             adoptServerOffset: { serverTime in
                 parts.clock.adoptServerOffset(serverTime: serverTime)
             },
-            creationProof: { [weak self] owner in
-                return self?.tasksCreationProof(owner: owner)
-            },
             applySessionFailure: { [weak self] error, credential in
                 self?.apply(error, credential: credential)
             },
             fetch: { request, timeout, limit in
                 return await SGTasksBoundedExchange.perform(request, timeout: timeout, limit: limit, protocolClasses: protocolClasses)
             }
-        ))
+        )
+        #if SG_PAYMENTS
+        var sponsored = environment
+        sponsored.creationProof = { [weak self] owner in
+            return self?.tasksCreationProof(owner: owner)
+        }
+        return SGTasksTransport(environment: sponsored)
+        #else
+        // A build that sells nothing has no sponsor proof: its creates go out without `creation_proof`.
+        return SGTasksTransport(environment: environment)
+        #endif
     }
 }

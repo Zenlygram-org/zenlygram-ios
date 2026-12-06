@@ -77,6 +77,49 @@ final class SGConsentLabelParityTests: XCTestCase {
         }
     }
 
+    /// A build that cannot sell through the App Store shows the `.Free` variant of the three consent captions that
+    /// name a subscription. Each variant is its original minus that wording: it names no subscription in any of the
+    /// three languages, and the original still does (otherwise the variant would have nothing to leave out).
+    func testTheCaptionsOfABuildThatCannotSellNameNoSubscription() throws {
+        let words: [SGConsentLocale: String] = [.en: "subscri", .ru: "подписк", .uz: "obuna"]
+        for locale in Self.locales {
+            let table = try self.table(locale.rawValue)
+            let word = try XCTUnwrap(words[locale])
+            for key in ["Consent.Wall.Summary", "Consent.Declined.Text", "DataConsent.Withdraw.Confirm.Text"] {
+                let original = try XCTUnwrap(table[key], "\(locale): \(key) is missing")
+                let free = try XCTUnwrap(table[key + ".Free"], "\(locale): \(key).Free is missing")
+                XCTAssertTrue(original.lowercased().contains(word), "\(locale): \(key) no longer names a subscription")
+                XCTAssertFalse(free.lowercased().contains(word), "\(locale): \(key).Free names a subscription")
+                XCTAssertFalse(free.isEmpty, "\(locale): \(key).Free is empty")
+                XCTAssertLessThan(free.count, original.count, "\(locale): \(key).Free is not shorter than its original")
+            }
+        }
+    }
+
+    /// The optional prompt's summary (`sgConsentSummaryKey`, every build). "I don't agree" keeps the app working there,
+    /// so the summary only says what agreeing keeps: never the required wall's condition of use ("To use Zenlygram
+    /// with this account, we need your consent…", App Store Guideline 5.1.1), no subscription (the current text names
+    /// none) and no cloud word (the consent-flow summaries of SGTasks' check_strings.py rule b).
+    func testTheOptionalSummaryNeverMakesConsentAConditionOfUse() throws {
+        let conditions: [SGConsentLocale: String] = [.en: "to use zenlygram", .ru: "чтобы пользоваться", .uz: "foydalanish uchun"]
+        let subscription: [SGConsentLocale: String] = [.en: "subscri", .ru: "подписк", .uz: "obuna"]
+        let cloud = ["bulut", "cloud", "облак", "облач"]
+        for locale in Self.locales {
+            let table = try self.table(locale.rawValue)
+            let condition = try XCTUnwrap(conditions[locale])
+            let word = try XCTUnwrap(subscription[locale])
+            let required = try XCTUnwrap(table["Consent.Wall.Summary.Free"], "\(locale): Consent.Wall.Summary.Free is missing")
+            XCTAssertTrue(required.lowercased().contains(condition), "\(locale): the required summary no longer reads '\(condition)'; update this test")
+            let optional = try XCTUnwrap(table["Consent.Wall.Summary.Optional"], "\(locale): Consent.Wall.Summary.Optional is missing (the optional prompt would show its key)")
+            XCTAssertFalse(optional.isEmpty, "\(locale): Consent.Wall.Summary.Optional is empty")
+            XCTAssertFalse(optional.lowercased().contains(condition), "\(locale): Consent.Wall.Summary.Optional makes consent a condition of use")
+            XCTAssertFalse(optional.lowercased().contains(word), "\(locale): Consent.Wall.Summary.Optional names a subscription")
+            for banned in cloud {
+                XCTAssertFalse(optional.lowercased().contains(banned), "\(locale): Consent.Wall.Summary.Optional says '\(banned)'")
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     /// The text of the `## 5.` section (up to the next `## ` heading).

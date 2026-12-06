@@ -18,8 +18,6 @@ sgdeps = [
     # Zenlygram — the entitlement: AppDelegate configures / prewarms it, SharedAccountContext
     # feeds it the active account and mirrors the derived flags.
     "//Swiftgram/SGEntitlement:SGEntitlement",
-    "//Swiftgram/SGAIAssistant:SGAIAssistant",
-    "//Swiftgram/SGAutoProxy:SGAutoProxy",
     "//Swiftgram/SGAutoAccept:SGAutoAccept",
     "//Swiftgram/SGEditedHistory:SGEditedHistory",
     "//Swiftgram/SFSafariViewControllerPlus:SFSafariViewControllerPlus",
@@ -30,10 +28,8 @@ sgdeps = [
     "//Swiftgram/SGDeviceToken:SGDeviceToken",
     "//Swiftgram/SGDebugUI:SGDebugUI",
     "//Swiftgram/SGInputToolbar:SGInputToolbar",
-    "//Swiftgram/SGIAP:SGIAP",
-    "//Swiftgram/SGPayWall:SGPayWall",
     "//Swiftgram/SGBindAttest:SGBindAttest",
-    "//Swiftgram/SGProUI:SGProUI",
+    "//Swiftgram/SGLinkAccount:SGLinkAccount",
     "//Swiftgram/SGKeychainBackupManager:SGKeychainBackupManager",
     "//Swiftgram/SGGHSettings:SGGHSettings",
     "//Swiftgram/SGAccountCleanup:SGAccountCleanup",
@@ -108,6 +104,9 @@ swift_library(
         "-warnings-as-errors",
     ] + select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
+        "//conditions:default": [],
+    }) + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
     }),
     deps = sgdeps + [
@@ -603,6 +602,15 @@ swift_library(
     ] + select({
         "@build_bazel_rules_apple//apple:ios_arm64": appcenter_targets,
         "//build-system:ios_sim_arm64": [],
+    }) + select({
+        # Zenlygram — the purchase code (StoreKit, paywall, Pro screens) enters the app only with
+        # //Telegram:paymentsSetting (Guideline 5.6 boundary, see Telegram/BUILD).
+        "//Telegram:paymentsSetting": [
+            "//Swiftgram/SGIAP:SGIAP",
+            "//Swiftgram/SGPayWall:SGPayWall",
+            "//Swiftgram/SGProUI:SGProUI",
+        ],
+        "//conditions:default": [],
     }) + select({
         # Zenlygram — the Lenta modules enter the app only with --//Telegram:enableLenta.
         "//Telegram:enableLentaSetting": [

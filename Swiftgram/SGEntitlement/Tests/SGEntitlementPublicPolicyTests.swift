@@ -3,6 +3,8 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the explicit public policy (`SGEntitlementPublicPolicyConfiguration`) wired into the
 /// live coordinator, on instances that own their store, scheduler and policy defaults:
 ///
@@ -474,3 +476,5 @@ final class SGEntitlementPublicPolicyTests: XCTestCase {
         XCTAssertTrue(names.filter { $0.hasPrefix("x-") }.isEmpty, "no app version, device or credential headers: \(names)")
     }
 }
+
+#endif

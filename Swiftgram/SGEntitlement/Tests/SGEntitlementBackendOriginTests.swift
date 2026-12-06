@@ -210,6 +210,7 @@ final class SGEntitlementBackendOriginTests: XCTestCase {
 
     private let products = ["org.zenlygram.pro.month", "org.zenlygram.pro.year"]
 
+    #if SG_PAYMENTS
     func test_appleWorkRunsOnlyWithTheExplicitFlagAuthenticationAndProducts() {
         let enabled = SGEntitlementAppleBackendConfiguration(isFlagEnabled: true, productIds: self.products)
         XCTAssertTrue(enabled.isEnabled(isAuthenticatedEntitlementConfigured: true, isPublicPolicyOnly: false))
@@ -217,19 +218,25 @@ final class SGEntitlementBackendOriginTests: XCTestCase {
         XCTAssertFalse(enabled.isEnabled(isAuthenticatedEntitlementConfigured: true, isPublicPolicyOnly: true), "public-policy-only")
         XCTAssertFalse(enabled.isEnabled(isAuthenticatedEntitlementConfigured: false, isPublicPolicyOnly: true))
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_authenticationAndAPreexistingProductListAreNotActivationAuthority() {
         let unflagged = SGEntitlementAppleBackendConfiguration(isFlagEnabled: false, productIds: self.products)
         XCTAssertFalse(unflagged.isEnabled(isAuthenticatedEntitlementConfigured: true, isPublicPolicyOnly: false), "an existing SKU list plus auth must stay held without the explicit flag")
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_anEmptyOrDamagedProductListHoldsEvenWithTheFlag() {
         for ids in [[], [""], ["org.zenlygram.pro.month", ""]] {
             let value = SGEntitlementAppleBackendConfiguration(isFlagEnabled: true, productIds: ids)
             XCTAssertFalse(value.isEnabled(isAuthenticatedEntitlementConfigured: true, isPublicPolicyOnly: false), "\(ids)")
         }
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_heldIsHeldUnderEveryInput() {
         for authenticated in [false, true] {
             for publicOnly in [false, true] {
@@ -239,4 +246,5 @@ final class SGEntitlementBackendOriginTests: XCTestCase {
         XCTAssertFalse(SGEntitlementAppleBackendConfiguration.held.isFlagEnabled)
         XCTAssertTrue(SGEntitlementAppleBackendConfiguration.held.productIds.isEmpty)
     }
+    #endif
 }

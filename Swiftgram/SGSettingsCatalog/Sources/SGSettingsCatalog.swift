@@ -100,9 +100,15 @@ public struct SGSettingsFocus: RawRepresentable, Hashable {
         self.rawValue = rawValue
     }
 
+    // The two subscription rows exist only in a build that sells (`SG_PAYMENTS`,
+    // //Telegram:paymentsSetting, App Store Guideline 5.6): a build that sells nothing has no such
+    // rows and does not name them.
+    #if SG_PAYMENTS
     public static let proSubscription = SGSettingsFocus(rawValue: "proSubscription")
     public static let proRestorePurchases = SGSettingsFocus(rawValue: "proRestorePurchases")
-    public static let proLinkAccount = SGSettingsFocus(rawValue: "proLinkAccount")
+    #endif
+    /// "Link Telegram Account": an identity step, a row of every build.
+    public static let linkAccount = SGSettingsFocus(rawValue: "linkAccount")
     public static let dataConsent = SGSettingsFocus(rawValue: "dataConsent")
     public static let privacyPolicy = SGSettingsFocus(rawValue: "privacyPolicy")
     public static let secretVault = SGSettingsFocus(rawValue: "pageSecretVault")
@@ -126,28 +132,35 @@ public enum SGSettingsCatalog {
     /// ACCOUNT & DATA rows, the ZENLYGRAM PRO rows, then the nine MORE SETTINGS rows. `protectionRecovery`
     /// also renders on the Secret Vault page (see `sharedRowKeys`); its hub copy is the one a deep link
     /// lands on.
-    public static let hubRowKeys: [String] = [
-        "pageSecretVault",
-        "chatLock",
-        "protectionRecovery",
-        "tasks",
-        "pageHistory",
-        "pageCallRecording",
-        "proLinkAccount",
-        "dataConsent",
-        "privacyPolicy",
-        "proSubscription",
-        "proRestorePurchases",
-        "pageChats",
-        "pageMessages",
-        "pageMessageMenu",
-        "pageTabBar",
-        "pagePrivacy",
-        "pageTranslation",
-        "pageMedia",
-        "pageColors",
-        "pageCallsAdvanced",
-    ]
+    public static let hubRowKeys: [String] = {
+        var keys = [
+            "pageSecretVault",
+            "chatLock",
+            "protectionRecovery",
+            "tasks",
+            "pageHistory",
+            "pageCallRecording",
+            "linkAccount",
+            "dataConsent",
+            "privacyPolicy",
+        ]
+        // The two ZENLYGRAM PRO rows: only a build that sells has them (a literal cannot hold `#if`).
+        #if SG_PAYMENTS
+        keys += ["proSubscription", "proRestorePurchases"]
+        #endif
+        keys += [
+            "pageChats",
+            "pageMessages",
+            "pageMessageMenu",
+            "pageTabBar",
+            "pagePrivacy",
+            "pageTranslation",
+            "pageMedia",
+            "pageColors",
+            "pageCallsAdvanced",
+        ]
+        return keys
+    }()
 
     /// The rows of a page in page order, section by section.
     public static func rowKeys(on page: SGSettingsPage) -> [String] {
@@ -283,14 +296,7 @@ public enum SGSettingsCatalog {
             ]
         case .callsAdvanced:
             return [
-                // Calls
                 "enableVoipTcp",
-                // Advanced
-                "contentSettings",
-                "autoProxyEnabled",
-                // AI assistant (refused by this build; never shown)
-                "aiAssistantEnabled",
-                "aiAssistantApiKey",
             ]
         }
     }
@@ -321,9 +327,8 @@ public enum SGSettingsCatalog {
     /// Rows the builder emits only in some states — gated on an entitlement, the app configuration, a
     /// device capability or a recovery state. The DEBUG guard allows these, and only these, to be
     /// missing from a build of the whole tree.
-    public static let gatedRowKeys: Set<String> = [
-        "proSubscription",
-        "proRestorePurchases",
+    public static let gatedRowKeys: Set<String> = {
+        var keys: Set<String> = [
         "dataConsent",
         "privacyPolicy",
         "pageCallRecording",
@@ -333,13 +338,14 @@ public enum SGSettingsCatalog {
         "secretVaultUseSecretCode",
         "secretVaultChangePin",
         "protectionRecovery",
-        "aiAssistantEnabled",
-        "aiAssistantApiKey",
-        "contentSettings",
-        "autoProxyEnabled",
         "nyStyleSnow",
         "nyStyleLightning",
-    ]
+        ]
+        #if SG_PAYMENTS
+        keys.formUnion(["proSubscription", "proRestorePurchases"])
+        #endif
+        return keys
+    }()
 
     /// Test oracle for the NEW-badge roll-up: the rows of each page born with a NEW badge
     /// (`SGNewBadgeTracker.shouldShow` at the entry site). Never read by the builder — the hub rolls a
@@ -357,7 +363,7 @@ public enum SGSettingsCatalog {
         .translation: [],
         .media: ["autoDownloadDisabled", "sendRoundVideoFromGallery"],
         .colors: [],
-        .callsAdvanced: ["autoProxyEnabled", "aiAssistantEnabled"],
+        .callsAdvanced: [],
     ]
 
     /// The SGLocalizable keys the hub introduced, carried by en, ru and uz: the three hub block headers,
@@ -383,9 +389,15 @@ public enum SGSettingsCatalog {
     ]
 
     /// Existing keys whose text changed with the hub because it named a place in the old flat list.
-    public static let editedStringKeys: [String] = [
-        "Settings.Pro.Notice",
-        "Settings.Tabs.ShowTasks.Desc",
-        "Settings.Translation.EntireChat.PremiumRequired",
-    ]
+    public static let editedStringKeys: [String] = {
+        var keys = [
+            "Settings.Tabs.ShowTasks.Desc",
+            "Settings.Translation.EntireChat.PremiumRequired",
+        ]
+        // The Pro notice exists (and is bundled) only in a build that sells.
+        #if SG_PAYMENTS
+        keys.insert("Settings.Pro.Notice", at: 0)
+        #endif
+        return keys
+    }()
 }

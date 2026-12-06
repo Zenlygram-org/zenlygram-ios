@@ -16,7 +16,10 @@ Checks (each printed as ok / FAIL):
            "does not support the minimum OS Version specified in the Info.plist"; Telegram/PatchMinOSVersion.source.sh
            once wrote 14.0 into a widget extension built for 15.0)
   export   ITSAppUsesNonExemptEncryption is false (owner decision 2026-11-09)
-  privacy  exactly 11 PrivacyInfo.xcprivacy files (app + 6 extensions + 4 frameworks)
+  privacy  exactly 11 PrivacyInfo.xcprivacy files (app + 6 extensions + 4 frameworks); none carries an XML comment (a
+           comment ships as plain text in the bundle); the app's and TelegramUIFramework's declare exactly the App
+           Privacy label of the store record (APP_PRIVACY_LABEL: each type linked, none tracking, the purposes equal),
+           every other manifest no collected data, and none declares tracking or a tracking domain
   watch    no embedded Watch app unless --expect-watch
   signing  (IPA / device .app only) each of the 7 bundles has an embedded.mobileprovision; the main app's signed
            entitlements carry aps-environment=production, application-groups group.<bundle>, no get-task-allow
@@ -27,6 +30,36 @@ Checks (each printed as ok / FAIL):
            and sg_config.iaps empty. The family prefix follows the configuration's bundle_id, the same anchor the
            Make preflight enforces (org.zenlygram.ios.pro. for the store configuration)
   lenta    scripts/lenta-boundary-check.sh passes (no Lenta string, symbol, plist key or entitlement)
+  payments (only for a configuration that sells nothing: sg_config.apple_backend_enabled not true and sg_config.iaps
+           empty — the pair Make.py turns into --//Telegram:enablePayments; App Store Guideline 5.6) the purchase
+           code is not in the binary at all:
+             modules  no SGIAP / SGPayWall / SGProUI module or symbol name in any Mach-O, and no bundle path naming
+                      one (a name followed by anything counts: SGIAPManager, 5SGIAP, SGPayWallAssets)
+             storekit StoreKit is linked only by binaries that carry upstream Telegram's own StoreKit user
+                      (InAppPurchaseManager, StoreKit 1), nothing links _StoreKit_SwiftUI, and no binary references a
+                      StoreKit Swift API other than the one upstream calls, AppStore.showManageSubscriptions(in:):
+                      Product, Transaction, VerificationResult, AppStore.sync, StoreKitError … are SGIAP's
+             strings  no .strings / .stringsdict key starting with PayWall., IAP. or Settings.Pro (Settings.Pro.* or
+                      exactly Settings.Pro; Settings.Profiles.* is not a Pro key)
+             assets   no image named `pro` (SGPayWallAssets) in any Assets.car (`xcrun assetutil --info`)
+             literals no sandboxReceipt, "due to App Store Guidelines", novagram (any case), api.anthropic.com,
+                      --delete-test-account, --ui-test or autoproxy (any case) in any Mach-O — as bytes, and as a Swift short string
+                      (<= 15 UTF-8 bytes), which an optimized arm64 build materializes with MOVZ/MOVK immediates
+                      instead of a C string, so a plain byte search would miss "--ui-test" or "sandboxReceipt"
+             engine   no name of Zenlygram's own purchase engine in any Mach-O (PURCHASE_ENGINE_NAMES): the wire,
+                      storage, caption and analytics names of the monetization policy, the trial, the App Store
+                      purchase requests, the StoreKit snapshot, the Apple ledger, the attach outbox, the local
+                      grace and the Tasks sponsor proof, and the type and member names that carry them — all
+                      compiled only under SG_PAYMENTS; searched as bytes and, for the short ones, as Swift
+                      short-string immediates
+  consent  texts    (only for a configuration that sells nothing) every SGCustomerSyncResources.bundle holds the
+                    current consent text alone: consent/ is exactly manifest.json + v<current>/{uz,ru,en}.md, the
+                    manifest lists that one version (current_version = min_valid_version) with the vendored
+                    entry, each text is byte for byte the vendored one and names no subscription wording
+                    (CONSENT_PURCHASE_WORDING) — versions 1 and 2 describe Zenlygram Pro and the purchase flows
+                    (//Swiftgram/SGCustomerSync:SGCustomerSyncResourcesCurrentText, owner decision 2026-12-06)
+           mode     (every configuration) the sg_config embedded in the binaries carries the configuration's
+                    consent_mode, and only that one (none when the configuration has none: the app reads required)
 """
 
 import argparse
@@ -230,6 +263,693 @@ def configuration_sg_config(cfg):
     return raw if isinstance(raw, dict) else {}
 
 
+# ---- A build that sells nothing (Guideline 5.6) --------------------------------------------------------------------
+
+# The fork's purchase modules. A token counts when no letter precedes it, whatever follows: the module context
+# descriptor's C string "SGIAP", the mangled "5SGIAP12SGIAPManagerC", a #fileID "SGPayWall/…", a type name
+# "SGPayWallStatusScreen" and a resource name "SGPayWallAssets" all match; "MSGIAPx" does not.
+PAYMENT_MODULE_PATTERN = re.compile(rb'(?<![A-Za-z])(SGIAP|SGPayWall|SGProUI)')
+# The .strings keys the purchase code owns. `Settings.Pro` ends at a dot or the key's end, so the Profiles keys
+# (Settings.Profiles.Header) are not caught.
+PAYMENT_STRING_KEY = re.compile(r'^(PayWall\.|IAP\.|Settings\.Pro(\.|$))')
+# The paywall's image (Swiftgram/SGPayWall/Images.xcassets/pro.imageset), the only asset named exactly `pro`.
+PAYWALL_IMAGE_NAME = 'pro'
+STOREKIT_DYLIB = '/StoreKit.framework/'
+STOREKIT_SWIFTUI_DYLIB = '/_StoreKit_SwiftUI.framework/'
+# Upstream Telegram's StoreKit user. InAppPurchaseManager (StoreKit 1: SKPaymentQueue, SKProductsRequest,
+# SKMutablePayment, SKErrorDomain) and AuthorizationSequencePaymentScreen / AppDelegate link into the same
+# framework as TelegramUI; rules_apple autolinks StoreKit there. A binary that links StoreKit without carrying
+# this module links it for fork code.
+UPSTREAM_STOREKIT_MODULE = b'InAppPurchaseManager'
+# The only StoreKit Swift API upstream calls (AppDelegate openSubscriptions: AppStore.showManageSubscriptions(in:),
+# iOS 15+) and its async function pointer. StoreKit 1 is Objective-C (_OBJC_CLASS_$_SK…, _SKErrorDomain) and
+# never mangles as 8StoreKit. Every other Swift StoreKit reference — Product, Transaction, VerificationResult,
+# AppStore.sync, AppStore.canMakePayments, StoreKitError (0aB5ErrorO), String(BackingValue) — is SGIAP's
+# StoreKit 2 code (read from the symbols of a flag-off device build of release/appstore, 2026-11-13).
+UPSTREAM_STOREKIT_SWIFT = (
+    b'$s8StoreKit03AppA0O23showManageSubscriptions2inySo13UIWindowSceneC_tYaKFZ',
+    b'$s8StoreKit03AppA0O23showManageSubscriptions2inySo13UIWindowSceneC_tYaKFZTu',
+)
+UPSTREAM_STOREKIT_TYPEREF_PREFIX = b'8StoreKit03AppA0O23showManageSubscriptions'
+MANGLED_TOKEN_BYTES = frozenset(b'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$')
+# Text the release binary must not contain: the receipt-based environment check, the restriction-bypass
+# caption, the inherited brand and bot list, the AI assistant's endpoint, the test launch arguments and the
+# removed Auto Proxy. (needle, case-insensitive)
+FORBIDDEN_LITERALS = (
+    ('sandboxReceipt', False),
+    ('due to App Store Guidelines', False),
+    ('novagram', True),
+    ('api.anthropic.com', False),
+    ('--delete-test-account', False),
+    ('--ui-test', False),
+    ('autoproxy', True),
+)
+
+# Zenlygram's own purchase engine, by name (App Store Guideline 5.6). The monetization policy (the server's free /
+# paid switch), the trial, the App Store purchase requests, the StoreKit snapshot, the Apple provenance ledger, the
+# attach outbox, the local grace, the Tasks sponsor proof, the purchase analytics and the subscription rows are
+# compiled only under SG_PAYMENTS (Swiftgram/SGEntitlement, SGCustomerSync, SGTasks, SGSettingsCatalog, SGSettingsUI, SGConfig), so a
+# payments-off binary holds none of these names — not in a string section, not in Swift reflection metadata, not
+# in a symbol name, and not as a Swift short-string immediate. Upstream Telegram's own Premium / Stars code uses
+# none of them (checked against a payments-off release build when the list was written). Plain byte needles; the
+# two that need a boundary are regular expressions (PURCHASE_ENGINE_PATTERNS).
+PURCHASE_ENGINE_NAMES = (
+    # the monetization policy: its endpoint, media types, audience and slot
+    '/v1/monetization', 'zenlygram.monetization', 'zenlygram-monetization', 'zg.ent.policy.v1',
+    'trial_days', 'local_grace_days',
+    # the trial and the App Store purchase requests, their proofs, fields and refusals
+    'trial/start', 'apple/prepare', 'apple/attach', 'apple-orphan', 'apple-restore',
+    'signed_transaction', 'original_transaction_id', 'revoked_transactions', 'apple_source', 'trial_ends_at',
+    'trial_already_used', 'trial_device_cap', 'trial_device_blocked', 'trial_paused', 'trial_disabled',
+    'invalid_product', 'unknown_product', 'invalid_transaction', 'fallback_until',
+    'apple_jws_invalid', 'apple_subscription_conflict', 'apple_family_shared', 'apple_environment_mismatch',
+    'apple_transaction_invalid', 'apple_temporarily_unavailable',
+    # what the purchase code stores
+    'zg.ent.storekit.v1', 'zg.ent.apple.provenance', 'apple.outbox.v1', 'grace.firstlaunch.v1', 'grace.firstpaid.v1',
+    # its captions
+    'Entitlement.Message.SubscriptionEnded', 'Entitlement.Message.PaidModeNotice',
+    'Entitlement.Message.ReconnectToRestore', 'Entitlement.Message.Trial', 'Entitlement.Message.PurchaseNeedsHelp',
+    'Entitlement.Message.NotLinked',
+    # the purchase analytics
+    'pro.screen_view', 'pro.plan_select', 'pro.purchase_', 'pro.trial_start', 'zg.paywall',
+    # the build configuration's purchase pair (Make.py leaves both out of a payments-off sg_config)
+    'apple_backend_enabled',
+    # the Tasks sponsor proof: another signed-in account's genuine grant sent beside a list / task create — its body
+    # field, its type (build 6760 still carried both) and the member that picks it (internal: a debug build names it).
+    # Not `account_ent` / `account_until`: every build decodes them from its own token (SGEntitlementClaims), and not
+    # `creationProof`: SGTasks' batch reserve (`creationProofReserve`) is in every build
+    'creation_proof', 'SGTasksCreationProof', 'tasksCreationProof',
+    # the types
+    'SGEntitlementStoreKit', 'SGEntitlementLocalGrace', 'SGEntitlementPaidModeMark', 'SGEntitlementApple',
+    'SGEntitlementOutbox', 'SGEntitlementPolicyMode', 'SGEntitlementPolicyVerifier', 'SGEntitlementPolicyState',
+    'SGEntitlementPurchaseAuthorization', 'SGEntitlementTrialResult', 'SGEntitlementMirrorDecision',
+    'SGEntitlementPolicyOutcome', 'SGEntitlementPolicyAcceptance', 'SGEntitlementPolicyRejection',
+    'SGAnalyticsProSource', 'SGAnalyticsProMode', 'SGAnalyticsProductId', 'SGAnalyticsBasePlanId',
+    'SGAnalyticsPurchaseFailReason', 'SGAnalyticsRail', 'SGAnalyticsRestoreOutcome', 'SGAnalyticsTrialOutcome',
+    # the members
+    'paywallEntry', 'PaywallEntry', 'storeKitWithheld', 'storeKitFallback', 'StoreKitFallback', 'offersNewSubscriptions',
+    'storeKitTransactionsDidChange', 'refreshMonetizationPolicy', 'takePaidModeNotice', 'purchaseRowKeys',
+    'serverTrialDays', 'monetizationMode', 'isAppleBackendEnabled', 'appleBackendEnabled', 'localGraceEndsAt',
+    'paidModeMark', 'proSubscription', 'proRestorePurchases', 'postSGReceipt', 'namesSubscription',
+    'showsSubscriptionWithoutGrant', 'billingEmphasised', 'zenlygramPro', 'sgProEntry', 'showsProSurfaces',
+    'knowsProducts',
+)
+# (label, pattern): `pro.restore`, the `zg.pro` screen and the `Settings.Pro` caption keys, which a longer name
+# may legitimately start with (`Settings.Profiles.Header` is not a Pro key).
+PURCHASE_ENGINE_PATTERNS = (
+    ('pro.restore', re.compile(rb'(?<![A-Za-z0-9_])pro\.restore(?![A-Za-z0-9_])')),
+    ('zg.pro', re.compile(rb'(?<![A-Za-z0-9_.])zg\.pro(?![A-Za-z0-9_.])')),
+    ('Settings.Pro', re.compile(rb'Settings\.Pro(?![A-Za-z0-9_])')),
+)
+
+MH_MAGIC_64 = 0xFEEDFACF
+FAT_MAGIC = 0xCAFEBABE
+FAT_MAGIC_64 = 0xCAFEBABF
+CPU_TYPE_ARM64 = 0x0100000C
+LC_SEGMENT_64 = 0x19
+DYLIB_COMMANDS = (0x0C, 0x80000018, 0x8000001F, 0x20, 0x80000023)  # LOAD, LOAD_WEAK, REEXPORT, LAZY_LOAD, LOAD_UPWARD
+S_ATTR_PURE_INSTRUCTIONS = 0x80000000
+S_ATTR_SOME_INSTRUCTIONS = 0x00000400
+
+
+def builds_without_payments(sg_config):
+    """The configuration sells nothing: the pair from which Make.py derives --//Telegram:enablePayments is off."""
+    configured = [item for item in (sg_config.get('iaps') or []) if isinstance(item, str) and item]
+    return sg_config.get('apple_backend_enabled') is not True and not configured
+
+
+def macho_slices(data):
+    """(cputype, offset) of each 64-bit Mach-O image in `data` (thin or fat); [] for anything else."""
+    if len(data) < 32:
+        return []
+    magic_le = int.from_bytes(data[:4], 'little')
+    if magic_le == MH_MAGIC_64:
+        return [(int.from_bytes(data[4:8], 'little'), 0)]
+    magic_be = int.from_bytes(data[:4], 'big')
+    if magic_be not in (FAT_MAGIC, FAT_MAGIC_64):
+        return []
+    count = int.from_bytes(data[4:8], 'big')
+    entry = 20 if magic_be == FAT_MAGIC else 32
+    slices = []
+    for index in range(min(count, 64)):
+        base = 8 + index * entry
+        if base + entry > len(data):
+            break
+        cputype = int.from_bytes(data[base:base + 4], 'big')
+        if magic_be == FAT_MAGIC:
+            offset = int.from_bytes(data[base + 8:base + 12], 'big')
+        else:
+            offset = int.from_bytes(data[base + 8:base + 16], 'big')
+        if offset + 32 <= len(data) and int.from_bytes(data[offset:offset + 4], 'little') == MH_MAGIC_64:
+            slices.append((cputype, offset))
+    return slices
+
+
+def macho_load_commands(data, base):
+    """(cmd, offset, size) of the load commands of the 64-bit image at `base`."""
+    ncmds = int.from_bytes(data[base + 16:base + 20], 'little')
+    offset = base + 32
+    commands = []
+    for _ in range(ncmds):
+        if offset + 8 > len(data):
+            break
+        cmd = int.from_bytes(data[offset:offset + 4], 'little')
+        size = int.from_bytes(data[offset + 4:offset + 8], 'little')
+        if size < 8:
+            break
+        commands.append((cmd, offset, size))
+        offset += size
+    return commands
+
+
+def macho_linked_dylibs(data):
+    """Install names of every dylib any slice of the binary links (LC_LOAD_DYLIB and its weak/lazy/re-export kin)."""
+    names = []
+    for _cputype, base in macho_slices(data):
+        for cmd, offset, size in macho_load_commands(data, base):
+            if cmd in DYLIB_COMMANDS and size >= 24:
+                name_offset = int.from_bytes(data[offset + 8:offset + 12], 'little')
+                raw = data[offset + name_offset:offset + size].split(b'\0', 1)[0]
+                names.append(raw.decode('utf-8', 'replace'))
+    return names
+
+
+def macho_arm64_code(data):
+    """The bytes of every instruction section of each arm64 slice."""
+    chunks = []
+    for cputype, base in macho_slices(data):
+        if cputype != CPU_TYPE_ARM64:
+            continue
+        for cmd, offset, size in macho_load_commands(data, base):
+            if cmd != LC_SEGMENT_64:
+                continue
+            nsects = int.from_bytes(data[offset + 64:offset + 68], 'little')
+            for index in range(nsects):
+                section = offset + 72 + index * 80
+                if section + 80 > offset + size:
+                    break
+                sect_size = int.from_bytes(data[section + 40:section + 48], 'little')
+                sect_offset = int.from_bytes(data[section + 48:section + 52], 'little')
+                flags = int.from_bytes(data[section + 64:section + 68], 'little')
+                if flags & (S_ATTR_PURE_INSTRUCTIONS | S_ATTR_SOME_INSTRUCTIONS) and sect_size:
+                    chunks.append(data[base + sect_offset:base + sect_offset + sect_size])
+    return chunks
+
+
+MOV_WIDE = re.compile(rb'[\x80-\xff][\x52\x72\xd2\xf2]')  # bytes 2–3 of MOVZ/MOVK (W and X), little endian
+
+
+def swift_short_string_immediates(code, window=24):
+    """The Swift small strings an arm64 instruction stream builds in registers.
+
+    An optimized Swift build keeps a literal of at most 15 UTF-8 bytes out of __cstring: it materializes the two
+    64-bit words of the String with MOVZ + MOVK chains — the first word holds bytes 0–7, the second bytes 8–14 and,
+    in its top byte, the discriminator 0xE0 | count (0xA0 | count when not ASCII). Every register value a chain
+    completes is collected; each discriminator word is paired with every completed word within `window`
+    instructions, and the pair is decoded. Returns the set of decoded strings (bytes)."""
+    values = []      # (instruction index, value) of each completed chain
+    chains = {}      # register -> (instruction index, value) of the chain being built
+    for match in MOV_WIDE.finditer(code):
+        position = match.start() - 2
+        if position % 4:
+            continue
+        word = int.from_bytes(code[position:position + 4], 'little')
+        top = word >> 23
+        register = word & 31
+        shift = 16 * ((word >> 21) & 3)
+        immediate = (word >> 5) & 0xFFFF
+        index = position // 4
+        if top in (0x1A5, 0xA5):            # MOVZ X / W: a new chain
+            if register in chains:
+                values.append(chains[register])
+            if top == 0xA5 and shift > 16:
+                continue
+            chains[register] = (index, immediate << shift)
+        elif top in (0x1E5, 0xE5):          # MOVK X / W: insert 16 bits
+            if register not in chains or (top == 0xE5 and shift > 16):
+                continue
+            _start, value = chains[register]
+            chains[register] = (index, (value & ~(0xFFFF << shift)) | (immediate << shift))
+    values.extend(chains.values())
+    values.sort()
+    found = set()
+    for position, (index, value) in enumerate(values):
+        discriminator = value >> 56
+        count = discriminator & 0x0F
+        if discriminator >> 4 not in (0xE, 0xA) or count == 0:
+            continue
+        second = value.to_bytes(8, 'little')
+        tail = second[:max(0, count - 8)]
+        if any(second[max(0, count - 8):7]):
+            continue
+        low = position
+        while low > 0 and index - values[low - 1][0] <= window:
+            low -= 1
+        high = position
+        while high + 1 < len(values) and values[high + 1][0] - index <= window:
+            high += 1
+        for other in range(low, high + 1):
+            if other == position:
+                continue
+            text = values[other][1].to_bytes(8, 'little')[:min(count, 8)] + tail
+            if len(text) == count and b'\0' not in text:
+                found.add(text)
+    return found
+
+
+def macho_mangled_tokens(data, needle):
+    """Each maximal run of mangled-name characters ([0-9A-Za-z_$]) containing `needle`, deduplicated, as
+    (token, offset of the needle in it, the byte before the run: -1 at the start of the data)."""
+    tokens = set()
+    for match in re.finditer(re.escape(needle), data):
+        start = match.start()
+        while start > 0 and data[start - 1] in MANGLED_TOKEN_BYTES and match.start() - start < 2048:
+            start -= 1
+        end = match.end()
+        while end < len(data) and data[end] in MANGLED_TOKEN_BYTES and end - match.end() < 2048:
+            end += 1
+        tokens.add((data[start:end], match.start() - start, data[start - 1] if start > 0 else -1))
+    return tokens
+
+
+def storekit_swift_references(data):
+    """The StoreKit Swift references (symbol names and type references) upstream Telegram does not make."""
+    stray = set()
+    for token, at, before in macho_mangled_tokens(data, b'8StoreKit'):
+        if at > 0 and token[at - 1:at].isdigit():
+            continue  # "18StoreKit…" is another identifier's length prefix, not the StoreKit module
+        if at == 0 and before >= 0x80:
+            # A fragment of the export trie (its edges are cut anywhere and follow ULEB128 bytes), e.g. the
+            # tail "8StoreKit…" of SGEntitlement's own `cachedStoreKit` property: never the StoreKit module.
+            # Type references in __swift5_* metadata follow a NUL or a symbolic-reference byte (0x01–0x1F).
+            continue
+        dollar = token.rfind(b'$s', 0, at)
+        if dollar >= 0:
+            # A symbol name (an import in the chained fixups / symbol table, or a local symbol of a debug build).
+            symbol = token[dollar:]
+            if symbol not in UPSTREAM_STOREKIT_SWIFT:
+                stray.add(symbol.decode('ascii', 'replace'))
+        elif not (at == 0 and token.startswith(UPSTREAM_STOREKIT_TYPEREF_PREFIX)):
+            # A mangled type reference (__swift5_typeref, reflection): upstream names no StoreKit Swift type.
+            stray.add(token.decode('ascii', 'replace'))
+    for token, _at, _before in macho_mangled_tokens(data, b'17_StoreKit_SwiftUI'):
+        stray.add(token.decode('ascii', 'replace'))
+    return stray
+
+
+def find_literals(data, code_strings):
+    """Which FORBIDDEN_LITERALS a binary carries: needle -> 'bytes' / 'immediate'."""
+    hits = {}
+    for needle, folded in FORBIDDEN_LITERALS:
+        raw = needle.encode('ascii')
+        pattern = re.compile(re.escape(raw), re.I if folded else 0)
+        if pattern.search(data):
+            hits[needle] = 'bytes'
+        elif any(pattern.search(text) for text in code_strings):
+            hits[needle] = 'Swift short-string immediate'
+    return hits
+
+
+def find_purchase_engine_names(data, code_strings):
+    """Which PURCHASE_ENGINE_NAMES / PURCHASE_ENGINE_PATTERNS a binary carries: name -> 'bytes' / 'immediate'."""
+    hits = {}
+    for name in PURCHASE_ENGINE_NAMES:
+        raw = name.encode('ascii')
+        if data.find(raw) != -1:
+            hits[name] = 'bytes'
+        elif any(raw in text for text in code_strings):
+            hits[name] = 'Swift short-string immediate'
+    for label, pattern in PURCHASE_ENGINE_PATTERNS:
+        if pattern.search(data):
+            hits[label] = 'bytes'
+        elif any(pattern.search(text) for text in code_strings):
+            hits[label] = 'Swift short-string immediate'
+    return hits
+
+
+def read_strings_table(path):
+    """The keys of a .strings / .stringsdict file (binary, XML or old-style text plist), or None when unreadable."""
+    with open(path, 'rb') as f:
+        raw = f.read()
+    try:
+        table = plistlib.loads(raw)
+    except Exception:
+        proc = subprocess.run(['plutil', '-convert', 'xml1', '-o', '-', path], capture_output=True)
+        if proc.returncode != 0:
+            return None
+        try:
+            table = plistlib.loads(proc.stdout)
+        except Exception:
+            return None
+    return list(table.keys()) if isinstance(table, dict) else None
+
+
+def asset_catalog_names(car):
+    """The asset names of an Assets.car (`xcrun assetutil --info`), or None when it cannot be read."""
+    proc = subprocess.run(['xcrun', 'assetutil', '--info', car], capture_output=True)
+    if proc.returncode != 0:
+        return None
+    try:
+        entries = json.loads(proc.stdout.decode('utf-8', 'replace'))
+    except ValueError:
+        return None
+    if not isinstance(entries, list):
+        return None
+    return {entry['Name'] for entry in entries if isinstance(entry, dict) and isinstance(entry.get('Name'), str)}
+
+
+def bundle_files(app, suffixes):
+    found = []
+    for dirpath, _dirs, files in os.walk(app):
+        for name in sorted(files):
+            if name.endswith(suffixes):
+                found.append(os.path.join(dirpath, name))
+    return sorted(found)
+
+
+def check_no_payments(report, app):
+    """Guideline 5.6: a build that sells nothing carries no purchase code, no purchase text and no paywall image."""
+    rel = lambda path: os.path.relpath(path, app)
+    binaries = bundle_binaries(app)
+    module_hits, storekit_links, swiftui_links, stray_storekit, literal_hits, engine_hits = {}, [], [], {}, {}, {}
+    for path in binaries:
+        with open(path, 'rb') as f:
+            data = f.read()
+        name = os.path.basename(path)
+        modules = sorted({m.group(1).decode('ascii') for m in PAYMENT_MODULE_PATTERN.finditer(data)})
+        if modules:
+            module_hits[name] = modules
+        dylibs = macho_linked_dylibs(data)
+        if any(STOREKIT_DYLIB in d for d in dylibs):
+            storekit_links.append((name, UPSTREAM_STOREKIT_MODULE in data))
+        if any(STOREKIT_SWIFTUI_DYLIB in d for d in dylibs):
+            swiftui_links.append(name)
+        stray = storekit_swift_references(data)
+        if stray:
+            stray_storekit[name] = sorted(stray)
+        code_strings = set()
+        for chunk in macho_arm64_code(data):
+            code_strings |= swift_short_string_immediates(chunk)
+        hits = find_literals(data, code_strings)
+        if hits:
+            literal_hits[name] = hits
+        hits = find_purchase_engine_names(data, code_strings)
+        if hits:
+            engine_hits[name] = hits
+
+    paths = [rel(os.path.join(d, n)) for d, dirs, files in os.walk(app) for n in dirs + files]
+    named_paths = sorted(p for p in paths if PAYMENT_MODULE_PATTERN.search(p.encode('utf-8')))
+    notes = ['{} ({})'.format(name, ', '.join(mods)) for name, mods in sorted(module_hits.items())]
+    if named_paths:
+        notes.append('bundle paths ' + ', '.join(named_paths[:5]) + (' …' if len(named_paths) > 5 else ''))
+    report.check('payments', bool(binaries) and not notes, 'no SGIAP / SGPayWall / SGProUI module or symbol in {} Mach-O binaries'.format(len(binaries))
+                 if not notes else 'purchase modules in the binary: ' + '; '.join(notes) + ' — a build without payments must not link them')
+
+    foreign = [name for name, upstream in storekit_links if not upstream]
+    upstream = [name for name, carries in storekit_links if carries]
+    notes = []
+    if foreign:
+        notes.append('StoreKit linked by {} without upstream InAppPurchaseManager'.format(', '.join(foreign)))
+    if swiftui_links:
+        notes.append('_StoreKit_SwiftUI linked by ' + ', '.join(swiftui_links))
+    report.check('payments', not notes, 'StoreKit linked only where upstream InAppPurchaseManager is ({})'.format(', '.join(upstream) or 'nowhere')
+                 if not notes else '; '.join(notes))
+    notes = []
+    for name, refs in sorted(stray_storekit.items()):
+        notes.append('{}: {} reference(s), e.g. {}'.format(name, len(refs), ', '.join(refs[:3])))
+    report.check('payments', not notes, 'no StoreKit Swift API beyond upstream AppStore.showManageSubscriptions(in:)'
+                 if not notes else 'StoreKit 2 code in the binary (not upstream Telegram\'s): ' + '; '.join(notes))
+
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    unreadable, keyed = [], {}
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and PAYMENT_STRING_KEY.match(k))
+        if bad:
+            keyed[rel(path)] = bad
+    notes = ['{}: {} key(s), e.g. {}'.format(path, len(keys), ', '.join(keys[:3])) for path, keys in sorted(keyed.items())]
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    report.check('payments', not notes, 'no PayWall. / IAP. / Settings.Pro key in {} string tables'.format(len(tables))
+                 if not notes else 'purchase strings shipped: ' + '; '.join(notes))
+
+    cars = bundle_files(app, ('Assets.car',))
+    unreadable, holders = [], []
+    for car in cars:
+        names = asset_catalog_names(car)
+        if names is None:
+            unreadable.append(rel(car))
+        elif PAYWALL_IMAGE_NAME in names:
+            holders.append(rel(car))
+    notes = []
+    if holders:
+        notes.append("the paywall image '{}' (SGPayWallAssets) is in {}".format(PAYWALL_IMAGE_NAME, ', '.join(holders)))
+    if unreadable:
+        notes.append('assetutil could not read ' + ', '.join(unreadable))
+    if not cars:
+        notes.append('no Assets.car found')
+    report.check('payments', not notes, "no '{}' image in {} Assets.car".format(PAYWALL_IMAGE_NAME, len(cars))
+                 if not notes else '; '.join(notes))
+
+    notes = ['{}: {}'.format(name, ', '.join('{} ({})'.format(needle, how) for needle, how in hits.items()))
+             for name, hits in sorted(literal_hits.items())]
+    report.check('payments', not notes, 'none of {} in the binaries (bytes and Swift short-string immediates)'.format(
+        ', '.join(needle for needle, _ in FORBIDDEN_LITERALS)) if not notes else 'forbidden literals: ' + '; '.join(notes))
+
+    notes = ['{}: {}'.format(name, ', '.join('{} ({})'.format(needle, how) for needle, how in sorted(hits.items())))
+             for name, hits in sorted(engine_hits.items())]
+    report.check('payments', not notes, "no name of Zenlygram's purchase engine in the binaries ({} names: the monetization policy, the trial, "
+                 'the App Store purchase requests, StoreKit snapshot, Apple ledger, attach outbox, local grace, Tasks sponsor proof, '
+                 'purchase analytics)'.format(
+                     len(PURCHASE_ENGINE_NAMES) + len(PURCHASE_ENGINE_PATTERNS))
+                 if not notes else 'purchase-engine names in the binary: ' + '; '.join(notes) + ' — they compile only under SG_PAYMENTS')
+
+
+# The App Privacy label of the App Store record (appstore/CHECKLIST.md "App Privacy"; owner decision 2026-12-06: 8
+# types, each linked to the user, none used for tracking), as the two manifests that carry Zenlygram's own collection
+# declare it: the app's (Telegram/Telegram-iOS/PrivacyInfo.xcprivacy) and TelegramUIFramework's
+# (Telegram/ExtensionPrivacy/TelegramUI/PrivacyInfo.xcprivacy, byte-identical). Every other manifest declares no
+# collected data. App Store Connect never takes its answers from a manifest, so a label change is made on the record,
+# here, in both manifests and in the CHECKLIST table at once (tests/test_ipa_check_privacy.py pins the last three to
+# this table).
+APP_FUNCTIONALITY = 'NSPrivacyCollectedDataTypePurposeAppFunctionality'
+ANALYTICS = 'NSPrivacyCollectedDataTypePurposeAnalytics'
+APP_PRIVACY_LABEL = {
+    'NSPrivacyCollectedDataTypeName': frozenset({APP_FUNCTIONALITY}),
+    'NSPrivacyCollectedDataTypePhoneNumber': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+    'NSPrivacyCollectedDataTypeUserID': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+    'NSPrivacyCollectedDataTypeDeviceID': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+    'NSPrivacyCollectedDataTypeProductInteraction': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+    'NSPrivacyCollectedDataTypeOtherUserContent': frozenset({APP_FUNCTIONALITY}),
+    'NSPrivacyCollectedDataTypeOtherDiagnosticData': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+    'NSPrivacyCollectedDataTypeOtherDataTypes': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
+}
+PRIVACY_MANIFEST = 'PrivacyInfo.xcprivacy'
+# Relative to the .app: the two manifests that carry the label.
+LABEL_MANIFESTS = (PRIVACY_MANIFEST, 'Frameworks/TelegramUIFramework.framework/' + PRIVACY_MANIFEST)
+
+
+def privacy_short_name(value, prefix):
+    return value[len(prefix):] if isinstance(value, str) and value.startswith(prefix) else repr(value)
+
+
+def privacy_purposes_text(purposes):
+    if not isinstance(purposes, (list, tuple, set, frozenset)):
+        return repr(purposes)
+    return ', '.join(sorted(privacy_short_name(p, 'NSPrivacyCollectedDataTypePurpose') for p in purposes)) or 'none'
+
+
+def collected_data_problems(manifest, label):
+    """How a parsed manifest's NSPrivacyCollectedDataTypes differs from `label` ({type: purposes}, every type linked
+    and not tracking), as short phrases; [] when they agree. An empty label means: nothing collected."""
+    entries = manifest.get('NSPrivacyCollectedDataTypes', [])
+    if not isinstance(entries, list):
+        return ['NSPrivacyCollectedDataTypes is not an array']
+    problems, seen = [], set()
+    for entry in entries:
+        kind = entry.get('NSPrivacyCollectedDataType') if isinstance(entry, dict) else None
+        if not isinstance(kind, str):
+            problems.append('an entry without NSPrivacyCollectedDataType')
+            continue
+        name = privacy_short_name(kind, 'NSPrivacyCollectedDataType')
+        if kind in seen:
+            problems.append(name + ' declared twice')
+            continue
+        seen.add(kind)
+        if kind not in label:
+            problems.append(name + ' is not on the label' if label else 'collects ' + name)
+            continue
+        if entry.get('NSPrivacyCollectedDataTypeLinked') is not True:
+            problems.append(name + ' is not linked')
+        if entry.get('NSPrivacyCollectedDataTypeTracking') is not False:
+            problems.append(name + ' is not declared tracking = false')
+        purposes = entry.get('NSPrivacyCollectedDataTypePurposes')
+        exact = (isinstance(purposes, list) and all(isinstance(p, str) for p in purposes)
+                 and len(set(purposes)) == len(purposes) and set(purposes) == set(label[kind]))
+        if not exact:
+            problems.append('{} purposes {} (label: {})'.format(name, privacy_purposes_text(purposes), privacy_purposes_text(label[kind])))
+    for kind in sorted(set(label) - seen):
+        problems.append(privacy_short_name(kind, 'NSPrivacyCollectedDataType') + ' missing')
+    return problems
+
+
+def check_privacy_manifests(report, app):
+    """A manifest ships as written: an XML comment is plain text in the bundle (6760 carried descriptions of the removed
+    purchase code that way), so none may have one. The app's and TelegramUIFramework's declare exactly
+    APP_PRIVACY_LABEL; every other one collects nothing; none tracks."""
+    rel = lambda path: os.path.relpath(path, app)
+    paths = [path for path in bundle_files(app, (PRIVACY_MANIFEST,)) if os.path.basename(path) == PRIVACY_MANIFEST]
+    commented, notes = [], []
+    for path in paths:
+        with open(path, 'rb') as f:
+            data = f.read()
+        if b'<!--' in data:
+            commented.append(rel(path))
+        try:
+            manifest = plistlib.loads(data)
+        except Exception:
+            notes.append('{}: not a property list'.format(rel(path)))
+            continue
+        if not isinstance(manifest, dict):
+            notes.append('{}: not a dictionary'.format(rel(path)))
+            continue
+        problems = []
+        if manifest.get('NSPrivacyTracking', False) is not False:
+            problems.append('NSPrivacyTracking is not false')
+        if manifest.get('NSPrivacyTrackingDomains'):
+            problems.append('tracking domains {}'.format(manifest.get('NSPrivacyTrackingDomains')))
+        problems += collected_data_problems(manifest, APP_PRIVACY_LABEL if rel(path) in LABEL_MANIFESTS else {})
+        if problems:
+            notes.append('{}: {}'.format(rel(path), ', '.join(problems)))
+    for missing in (m for m in LABEL_MANIFESTS if not os.path.isfile(os.path.join(app, m))):
+        notes.append('{}: missing'.format(missing))
+
+    if not paths:
+        report.check('privacy', False, 'no PrivacyInfo.xcprivacy found')
+    else:
+        report.check('privacy', not commented, 'no XML comment in {} PrivacyInfo.xcprivacy files'.format(len(paths)) if not commented
+                     else 'XML comments ship as plain text in ' + ', '.join(commented) + ' — remove them (the explanations belong in appstore/CHECKLIST.md)')
+    report.check('privacy', not notes, 'collected data = the App Privacy label ({} types, linked, not tracking) in the app and TelegramUIFramework '
+                 'manifests, none in the other {}; no tracking'.format(len(APP_PRIVACY_LABEL), max(0, len(paths) - len(LABEL_MANIFESTS)))
+                 if not notes else 'the privacy manifests differ from the App Privacy label (APP_PRIVACY_LABEL, appstore/CHECKLIST.md): ' + '; '.join(notes))
+
+
+# The consent texts a build that sells nothing bundles (App Store Guideline 5.6; owner decision 2026-12-06): the current
+# text alone. Versions 1 and 2 describe Zenlygram Pro, the subscription and the purchase flows, so such a build bundles
+# //Swiftgram/SGCustomerSync:SGCustomerSyncResourcesCurrentText (written by Tools/consent-shipped-tree.py) under the
+# bundle name of the whole vendored tree. The wording below is in v1 / v2 and in no current text.
+CONSENT_BUNDLE_NAME = 'SGCustomerSyncResources.bundle'
+CONSENT_LOCALES = ('uz', 'ru', 'en')
+CONSENT_SOURCE = os.path.join(ROOT, 'Swiftgram', 'SGCustomerSync', 'Resources', 'consent')
+CONSENT_PURCHASE_WORDING = ('Zenlygram Pro', 'ZenlyPayBot', 'free or paid', 'subscri', 'подписк', 'obuna')
+# sg_config as BuildConfig embeds it (a JSON C string): its consent_mode, whatever the value.
+CONSENT_MODE_PATTERN = re.compile(rb'"consent_mode"\s*:\s*"([^"\x00]{0,32})"')
+
+
+def read_json_file(path):
+    with open(path, 'rb') as f:
+        return json.loads(f.read().decode('utf-8'))
+
+
+def consent_tree_problems(root, source=CONSENT_SOURCE):
+    """How a bundled `consent` directory differs from the current text alone (as short phrases; [] when it is that)."""
+    try:
+        manifest = read_json_file(os.path.join(root, 'manifest.json'))
+    except (OSError, ValueError) as error:
+        return ['consent/manifest.json unreadable ({})'.format(error.__class__.__name__)]
+    if not isinstance(manifest, dict) or type(manifest.get('current_version')) is not int:
+        return ['consent/manifest.json has no integer current_version']
+    current = manifest['current_version']
+    versions = manifest.get('versions')
+    problems = []
+    if manifest.get('min_valid_version') != current:
+        problems.append('min_valid_version {!r} is not current_version {}'.format(manifest.get('min_valid_version'), current))
+    if not isinstance(versions, dict) or set(versions) != {str(current)}:
+        listed = ', '.join(sorted(versions)) if isinstance(versions, dict) else repr(versions)
+        problems.append('the manifest lists versions {} (only {} may ship)'.format(listed, current))
+    try:
+        vendored = read_json_file(os.path.join(source, 'manifest.json'))
+    except (OSError, ValueError):
+        vendored = None
+    if not isinstance(vendored, dict):
+        problems.append('no vendored consent manifest to compare with')
+    else:
+        if vendored.get('current_version') != current:
+            problems.append('version {} is not the vendored current text ({})'.format(current, vendored.get('current_version')))
+        vendored_versions = vendored.get('versions') if isinstance(vendored.get('versions'), dict) else {}
+        if isinstance(versions, dict) and versions.get(str(current)) != vendored_versions.get(str(current)):
+            problems.append('the entry of version {} differs from the vendored one'.format(current))
+    files = sorted(os.path.relpath(os.path.join(d, n), root) for d, _dirs, names in os.walk(root) for n in names)
+    expected = ['manifest.json'] + ['v{}/{}.md'.format(current, locale) for locale in CONSENT_LOCALES]
+    extra = [name for name in files if name not in expected]
+    missing = [name for name in expected if name not in files]
+    if extra:
+        problems.append('also holds ' + ', '.join(extra[:6]) + (' …' if len(extra) > 6 else ''))
+    if missing:
+        problems.append('lacks ' + ', '.join(missing))
+    for locale in CONSENT_LOCALES:
+        name = 'v{}/{}.md'.format(current, locale)
+        path = os.path.join(root, name)
+        if not os.path.isfile(path):
+            continue
+        with open(path, 'rb') as f:
+            data = f.read()
+        try:
+            with open(os.path.join(source, name), 'rb') as f:
+                same = f.read() == data
+        except OSError:
+            same = False
+        if not same:
+            problems.append(name + ' is not the vendored text byte for byte')
+        text = data.decode('utf-8', 'replace').lower()
+        wording = [word for word in CONSENT_PURCHASE_WORDING if word.lower() in text]
+        if wording:
+            problems.append('{} says {}'.format(name, ', '.join(wording)))
+    return problems
+
+
+def check_consent_texts(report, app):
+    """Guideline 5.6: the consent texts of a build that sells nothing are the current text alone (v1 / v2 describe the
+    subscription, Zenlygram Pro and the purchase flows)."""
+    rel = lambda path: os.path.relpath(path, app)
+    bundles = sorted(os.path.join(d, n) for d, dirs, _files in os.walk(app) for n in dirs if n == CONSENT_BUNDLE_NAME)
+    notes, versions = [], set()
+    for bundle in bundles:
+        problems = consent_tree_problems(os.path.join(bundle, 'consent'))
+        if problems:
+            notes.append('{}: {}'.format(rel(bundle), '; '.join(problems)))
+        else:
+            versions.add(read_json_file(os.path.join(bundle, 'consent', 'manifest.json'))['current_version'])
+    if not bundles:
+        notes.append('no ' + CONSENT_BUNDLE_NAME + ' found')
+    report.check('consent', not notes, 'the consent texts are the current text alone (v{}, uz/ru/en, byte for byte the vendored ones) in {} {}'.format(
+        ', v'.join(str(v) for v in sorted(versions)), len(bundles), CONSENT_BUNDLE_NAME)
+                 if not notes else 'consent texts other than the current one ship: ' + ' | '.join(notes)
+                 + ' — a build that sells nothing bundles :SGCustomerSyncResourcesCurrentText (Swiftgram/SGCustomerSync/BUILD)')
+
+
+def check_consent_mode(report, app, sg_config):
+    """The consent mode the binary embeds is the configuration's (owner decision 2026-12-06: optional for 6761)."""
+    configured = sg_config.get('consent_mode')
+    found = {}
+    for path in bundle_binaries(app):
+        with open(path, 'rb') as f:
+            data = f.read()
+        for match in CONSENT_MODE_PATTERN.finditer(data):
+            found.setdefault(match.group(1).decode('utf-8', 'replace'), set()).add(os.path.basename(path))
+    expected = {configured} if isinstance(configured, str) else set()
+    where = '; '.join('{} in {}'.format(mode, ', '.join(sorted(names))) for mode, names in sorted(found.items()))
+    report.check('consent', set(found) == expected,
+                 'embedded sg_config consent_mode = {} (configuration: {})'.format(where or 'none', configured if configured is not None else 'none — the app reads required')
+                 if set(found) == expected else 'embedded consent_mode {} but the configuration says {}'.format(
+                     where or 'none', configured if configured is not None else 'none'))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('artifact', help='.ipa or .app')
@@ -275,6 +995,7 @@ def main():
                 count += files.count('PrivacyInfo.xcprivacy')
             report.check('privacy', count == 11, '{} PrivacyInfo.xcprivacy files (expected 11)'.format(count))
             is_device = os.path.exists(os.path.join(app, 'embedded.mobileprovision'))
+        check_privacy_manifests(report, app)
 
         info = read_plist(os.path.join(app, 'Info.plist'))
         report.check('bundle', os.path.basename(app) == 'Zenlygram.app', 'app bundle is {}'.format(os.path.basename(app)))
@@ -334,6 +1055,12 @@ def main():
             print('info signing  simulator/unsigned bundle: provisioning and signed-entitlement checks skipped')
 
         check_iaps(report, app, sg_config, bundle_id)
+        if builds_without_payments(sg_config):
+            check_no_payments(report, app)
+            check_consent_texts(report, app)
+        else:
+            print('info payments payments on (sg_config.apple_backend_enabled + iaps): the no-purchase-code checks are skipped')
+        check_consent_mode(report, app, sg_config)
 
         if not args.skip_boundary:
             script = os.path.join(ROOT, 'scripts', 'lenta-boundary-check.sh')

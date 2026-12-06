@@ -68,8 +68,10 @@ final class SGTasksRealtimeTransportTests: XCTestCase {
         }
     }
 
+    /// A build that sells (`SG_PAYMENTS`) offers the transport a sponsor proof it must never send on a
+    /// realtime call; a build that sells nothing has none to offer.
     private func transport(_ origin: Origin) -> SGTasksTransport {
-        return SGTasksTransport(environment: SGTasksTransport.Environment(
+        let environment = SGTasksTransport.Environment(
             baseURL: URL(string: "https://tasks.zenlygram.test/v1")!,
             timeout: 5,
             gate: SGEntitlementAccountGate(),
@@ -77,10 +79,16 @@ final class SGTasksRealtimeTransportTests: XCTestCase {
             deviceCredentials: { origin.credentials() },
             noteServerTime: { origin.note($0) },
             adoptServerOffset: { _ in },
-            creationProof: { _ in origin.proof() },
             applySessionFailure: { _, credential in origin.apply(credential) },
             fetch: { request, _, limit in origin.fetch(request, limit: limit) }
-        ))
+        )
+        #if SG_PAYMENTS
+        var sponsored = environment
+        sponsored.creationProof = { _ in origin.proof() }
+        return SGTasksTransport(environment: sponsored)
+        #else
+        return SGTasksTransport(environment: environment)
+        #endif
     }
 
     private static func answer(_ status: Int, _ body: String, retryAfter: Int? = nil) -> Result<SGTasksTransport.HTTPAnswer, SGEntitlementFailureClass> {

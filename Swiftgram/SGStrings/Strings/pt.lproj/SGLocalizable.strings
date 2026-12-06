@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Configurações de Conteúdo";
 
 "Settings.Tabs.Header" = "ABAS";
 "Settings.Tabs.HideTabBar" = "Ocultar Abas de Guias";
@@ -108,7 +107,6 @@
 "Common.UpdateOS" = "Atualização do iOS necessária";
 "Common.KnowWhatYouDo" = "Por favor, mude estas configurações apenas se souber o que elas fazem.";
 
-"Message.HoldToShowOrReport" = "Segure para Mostrar ou Denunciar.";
 
 "Auth.AccountBackupReminder" = "Certifique-se de ter um método de acesso de backup. Mantenha um SIM para SMS ou uma sessão adicional logada para evitar ser bloqueado.";
 "Auth.UnofficialAppCodeTitle" = "Você só pode obter o código com o aplicativo oficial";
@@ -282,6 +280,6 @@
 "Settings.Hub.Translation" = "Tradução e voz";
 "Settings.Hub.Media" = "Mídia";
 "Settings.Hub.Colors" = "Cores e efeitos";
-"Settings.Hub.CallsAdvanced" = "Chamadas e avançado";
+"Settings.Hub.CallsAdvanced" = "Chamadas";
 "Settings.DeletedMessages.Header" = "MENSAGENS APAGADAS";
 "Settings.Reminders.Header" = "LEMBRETES";

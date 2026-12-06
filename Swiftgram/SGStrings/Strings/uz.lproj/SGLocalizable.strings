@@ -1,11 +1,5 @@
-"Settings.ContentSettings" = "Kontent sozlamalari";
 "Settings.UnlimitedPinnedChats" = "Cheksiz mahkamlangan chatlar";
 "Settings.UnlimitedPinnedChats.Notice" = "Telegram limitidan ortiq mahkamlangan chatlar faqat shu qurilmada, sinxronlanganlardan pastda saqlanadi.";
-"Settings.HelperBots" = "Yordamchi botlar";
-"Settings.HelperBots.Downloaders" = "YUKLAB OLUVCHILAR";
-"Settings.HelperBots.MediaTools" = "MEDIA VOSITALAR";
-"Settings.HelperBots.Utilities" = "UTILITALAR";
-"Settings.HelperBots.FunInfo" = "KO'NGILOCHAR VA MA'LUMOT";
 "Settings.Tasks" = "Vazifalar";
 "Settings.ChatLock" = "Chat qulfi";
 "Settings.RoundVideoFromGallery" = "Galereyadan dumaloq video";
@@ -49,7 +43,6 @@
 "Settings.Messages.Header" = "CHATLAR VA XABARLAR";
 "Settings.Media.Header" = "MEDIA VA YUKLAMALAR";
 "Settings.Tools.Header" = "VOSITALAR";
-"Settings.Advanced.Header" = "QO'SHIMCHA";
 "Settings.CompactChatList" = "Ixcham chat ro'yxati";
 "Settings.CompactChatList.Desc" = "Ixcham joylashuv bilan ekranga ko'proq chat sig'adi.";
 "Settings.RestartRequiredHint" = " (qayta ishga tushiring)";
@@ -134,7 +127,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium'ni Zenlygram'da sotib olib bo'lmaydi.";
 "Common.StarsUnavailable" = "Telegram Stars'ni Zenlygram'da sotib olib bo'lmaydi.";
 
-"Message.HoldToShowOrReport" = "Ko'rsatish yoki shikoyat qilish uchun bosib turing.";
 
 "Auth.AccountBackupReminder" = "Zaxira kirish usulingiz borligiga ishonch hosil qiling. Hisobdan ajralib qolmaslik uchun SMS oladigan SIM-kartani saqlang yoki tizimga kirilgan qo'shimcha sessiya qoldiring.";
 "Auth.UnofficialAppCodeTitle" = "Kodni faqat rasmiy ilova orqali olishingiz mumkin";
@@ -201,50 +193,13 @@
 "Settings.swipeForVideoPIP" = "Surish bilan video PIP";
 "Settings.swipeForVideoPIP.Notice" = "Agar yoqilgan bo'lsa, videoni surish uni Tasvir ichida Tasvir rejimida ochadi.";
 
-"Settings.AiAssistant" = "AI YORDAMCHI";
-"Settings.AiAssistant.Enable" = "AI yordamchini yoqish";
-"Settings.AiAssistant.ApiKey" = "Anthropic API kaliti";
-"Settings.AiAssistant.Notice" = "Faqat shu qurilmaning Keychain'ida saqlanadi va to'g'ridan-to'g'ri api.anthropic.com'ga yuboriladi. Kalitni console.anthropic.com'dan oling.";
-"Settings.AiAssistant.Save" = "Saqlash";
-"Settings.AiAssistant.Clear" = "Tozalash";
-"Settings.AiAssistant.Cancel" = "Bekor qilish";
-"Settings.AiAssistant.ApiKey.Missing" = "Avval Anthropic API kalitini kiriting.";
-"Chat.ContextMenu.AiAssistant" = "AI yordamchi";
-"Chat.ContextMenu.AiAssistant.Summarize" = "Xabarni qisqartirish";
-"Chat.ContextMenu.AiAssistant.Translate" = "Tarjima qilish";
-"Chat.ContextMenu.AiAssistant.DraftReply" = "Javob loyihasi";
-"Chat.ContextMenu.AiAssistant.InsertReply" = "Xabarga qo'shish";
-"Chat.ContextMenu.AiAssistant.SetApiKey" = "API kalitini kiritish…";
-"Settings.AiAssistant.ApiKey.MissingDetail" = "AI yordamchiga sizning shaxsiy Anthropic API kalitingiz kerak. U faqat shu qurilmaning Keychain'ida saqlanadi va so'rovlarni to'g'ridan-to'g'ri api.anthropic.com'ga yuborish uchun ishlatiladi. Kalitni console.anthropic.com'dan oling.";
-"Chat.ContextMenu.AiAssistant.SendNotice" = "Tanlangan xabar matni qayta ishlash uchun Anthropic'ga (api.anthropic.com) yuboriladi. Faqat ulashishga tayyor bo'lgan kontent bilan davom eting.";
-"Chat.ContextMenu.AiAssistant.SendNotice.Continue" = "Anthropic'ga yuborish";
-"AiAssistant.Disclosure.Text" = "AI yordamchidan foydalanganda tanlangan xabar matni qayta ishlash uchun Anthropic serverlariga (api.anthropic.com) yuboriladi. API kalitingiz faqat shu qurilmaning Keychain'ida saqlanadi va faqat shu so'rovlar uchun ishlatiladi.";
-"AiAssistant.Disclosure.Continue" = "Davom etish";
-"AiAssistant.KeychainError.Title" = "Keychain xatosi";
-"AiAssistant.KeychainError.Save" = "API kalitni qurilma Keychain'iga saqlab bo'lmadi. Qaytadan urinib ko'ring.";
-"AiAssistant.KeychainError.Clear" = "API kalitni qurilma Keychain'idan o'chirib bo'lmadi. Qaytadan urinib ko'ring.";
-"AiAssistant.Error.KeychainRead" = "API kalitni qurilma Keychain'idan o'qib bo'lmadi. Qurilma qulfini ochib, qaytadan urinib ko'ring.";
-"AiAssistant.Error.InvalidKey" = "Anthropic API kalitingiz rad etildi: u yaroqsiz yoki muddati o'tgan. Kalitni tekshirib, qaytadan urinib ko'ring.";
-"AiAssistant.Error.RateLimited" = "Hozir so'rovlar juda ko'p. Keyinroq qaytadan urinib ko'ring.";
-"AiAssistant.Error.RateLimited.Retry" = "Hozir so'rovlar juda ko'p. %@ soniyadan keyin qaytadan urinib ko'ring.";
-"AiAssistant.Error.Network" = "So'rov bajarilmadi. Internet aloqasini tekshirib, qaytadan urinib ko'ring.";
 
-"Settings.AutoProxy" = "Avto-proksi";
 "Settings.DisableAutoDownload" = "Avto-yuklab olishni o'chirish";
 "Settings.DisableAutoDownload.Desc" = "Barcha tarmoqlarda media avto-yuklab olishni o'chiradi.";
 "Settings.AutoAcceptRequests" = "So'rovlarni avto-qabul";
 "Settings.AutoAcceptRequests.Desc" = "Siz admin bo'lgan guruh va kanallarga qo'shilish so'rovlarini avtomatik qabul qiladi.";
-"Settings.AutoProxy.Notice" = "Yoqilganda, ilova ishga tushganda ichki ro'yxatdan ishlaydigan proksini avtomatik tanlaydi va ushlab turadi. O'zingiz sozlagan proksi hech qachon almashtirilmaydi. Standart holatda o'chirilgan.";
-"AutoProxy.Title" = "Avto-proksi";
-"AutoProxy.Status.On" = "Avto-proksi yoqilgan. Ishlaydigan proksi avtomatik tanlab turiladi.";
-"AutoProxy.Status.Off" = "Avto-proksi o'chirilgan. Ulanish bloklangan bo'lsa, ishlaydigan proksini avtomatik tanlash uchun yoqing.";
-"AutoProxy.Enable" = "Avto-proksini yoqish";
-"AutoProxy.Disable" = "Avto-proksini o'chirish";
 
 // MARK: Novagram-style setting descriptions
-"Settings.AutoProxy.Desc" = "Telegram bloklanganda proksini avtomatik yoqadi.";
-"Settings.HelperBots.Desc" = "Tez kirish uchun yordamchi botlarni boshqaring.";
-"Settings.HelperBots.Unavailable" = "Bu yordamchi bot hozircha mavjud emas.";
 "Settings.Tasks.Desc" = "Ilova ichida shaxsiy vazifalar ro'yxatini yuriting.";
 "Settings.ChatLock.Desc" = "Tanlangan chatlarni alohida pinkod bilan himoyalang — bu pinkod qurilma kod-parolidan boshqa.";
 "Settings.ChatLock.On" = "Yoniq";
@@ -285,8 +240,6 @@
 "Settings.Stories.WarnBeforeView.Desc" = "Hikoyani ochishdan oldin ogohlantirish, muallif tasodifan xabardor bo'lmasligi uchun.";
 "Settings.Stories.RepostToStory.Desc" = "Xabarlarda hikoyaga qayta joylash tugmasini ko'rsatish.";
 "Settings.Stories.StealthMode.Desc" = "Ko'rganlar ro'yxatida iz qoldirmasdan hikoyalarni ko'rish.";
-"Settings.AiAssistant.Enable.Desc" = "Chatlarda o'rnatilgan sun'iy intellekt yordamchisini yoqish.";
-"Settings.AiAssistant.ApiKey.Desc" = "Sun'iy intellekt yordamchisi uchun API kalitini kiriting.";
 "ContextMenu.SaveToCloud.Desc" = "Xabar kontekst menyusida \"Bulutga saqlash\" ni ko'rsatish.";
 "Settings.ContextShowHideForwardName.Desc" = "Yo'naltirishda jo'natuvchi ismlarini yashirish opsiyasini ko'rsatish.";
 "ContextMenu.SelectFromUser.Desc" = "Menyuda \"Ushbu foydalanuvchi xabarlarini tanlash\" ni ko'rsatish.";
@@ -458,7 +411,7 @@
 "Entitlement.Message.SubscriptionEnded" = "Zenlygram Pro obunangiz tugadi. Xazina, qulflangan chatlar va vazifalar ochiq qoladi, allaqachon saqlangan oʻchirilgan va tahrirlangan xabarlarni esa avvalgidek oʻqish mumkin. Qayta obuna boʻlmaguningizcha yangilari saqlanmaydi.";
 "Entitlement.Message.PaidModeNotice" = "Zenlygram Pro endi obuna asosida ishlaydi. Xazina, qulflangan chatlar va vazifalar ochiq qoladi, allaqachon saqlangan oʻchirilgan va tahrirlangan xabarlarni esa avvalgidek oʻqish mumkin. Yangilarini yaratish uchun Zenlygram Pro kerak.";
 "Entitlement.Message.ReconnectToRestore" = "Zenlygram Pro'ni tiklash uchun qayta ulaning. Xazina, qulflangan chatlar va vazifalar ochiq qoladi, allaqachon saqlangan oʻchirilgan va tahrirlangan xabarlarni esa avvalgidek oʻqish mumkin.";
-"Entitlement.Message.UpdateTheApp" = "Pro imkoniyatlaridan foydalanishda davom etish uchun Zenlygram'ni yangilang.";
+"Entitlement.Message.UpdateTheApp" = "Zenlygram'ning bu versiyasi eskirgan. Ilovani yangilang.";
 "Entitlement.Message.CheckDateAndTime" = "Qurilmangizdagi sana va vaqtni tekshiring va qaytadan urinib ko'ring.";
 "Entitlement.Message.SignInAgain" = "Bu qurilmani bog'lash uchun qaytadan kiring.";
 "Entitlement.Message.SignedOutForSecurity" = "Bu qurilma xavfsizlik uchun tizimdan chiqarildi. Bog'lash uchun qaytadan kiring.";
@@ -467,6 +420,7 @@
 "Entitlement.Message.LinkingCodeExpired" = "Bu kodning muddati tugadi.";
 "Entitlement.Message.LinkingDidNotGoThrough" = "Bu amalga oshmadi. Yangi kod oling va qaytadan urinib ko'ring.";
 "Entitlement.Message.LinkingMergeConflict" = "Siz kirdingiz. Bu qurilmada alohida obuna allaqachon bor edi — hech narsa yo'qolmadi, ikkalasi ham faol qoladi.";
+"Entitlement.Message.LinkingMergeConflict.Free" = "Siz kirdingiz. Bu qurilmada Zenlygram'ning o'z ma'lumotlari bor edi — hech narsa yo'qolmadi.";
 "Entitlement.Message.NoConnection" = "Aloqa yo'q.";
 "Entitlement.Message.TooManyAttempts" = "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
 "Entitlement.Message.TrialAlreadyUsed" = "Bepul sinov muddatidan allaqachon foydalangansiz.";
@@ -487,9 +441,9 @@
 "Settings.Pro.Restore" = "Xaridlarni tiklash";
 "Settings.Pro.Restore.InProgress" = "Tiklanmoqda…";
 "Settings.Pro.Restore.Done" = "Tayyor. Bu Apple Account'da topilgan xaridlar tiklandi.";
-"Settings.Pro.LinkAccount" = "Telegram akkaunti";
-"Settings.Pro.LinkAccount.Linked" = "Ulangan";
-"Settings.Pro.LinkAccount.NotLinked" = "Ulanmagan";
+"Settings.LinkAccount" = "Telegram akkaunti";
+"Settings.LinkAccount.Linked" = "Ulangan";
+"Settings.LinkAccount.NotLinked" = "Ulanmagan";
 "Settings.Pro.Notice" = "Pro Maxfiy seyf, Chat qulfi, Vazifalar va Tahrir tarixini ochadi. Siz yashirgan, qulflagan yoki yozgan hamma narsa — obuna bor-yo'qligidan qat'i nazar — to'liq ochiq qoladi. O'chirilgan va tahrirlangan xabarlar «O'chirilgan xabarlarni ko'rsatish» va «Tahrir tarixini saqlash» yoqilgan («O'chirilgan va tahrirlangan» bo'limida, sukut bo'yicha yoqiq) hamda Pro bepul yoki obunangiz faol bo'lganda saqlanadi; saqlanganlarni har doim o'qish va o'chirish mumkin.";
 "Settings.Pro.Restore.NothingFound" = "Bu Apple Account'da Zenlygram Pro xaridi topilmadi. Boshqa akkaunt bilan to'lagan bo'lsangiz, sozlamalarda unga kiring va qayta urinib ko'ring.";
 /* Zenlygram — «Telegram akkaunti» qatori ustidagi neytral sarlavha: ulash — identifikatsiya qadami
@@ -514,7 +468,7 @@
 "Settings.Hub.Translation" = "Tarjima va ovoz";
 "Settings.Hub.Media" = "Media";
 "Settings.Hub.Colors" = "Ranglar va effektlar";
-"Settings.Hub.CallsAdvanced" = "Qo'ng'iroqlar va qo'shimcha";
+"Settings.Hub.CallsAdvanced" = "Qo'ng'iroqlar";
 "Settings.DeletedMessages.Header" = "O'CHIRILGAN XABARLAR";
 "Settings.Reminders.Header" = "ESLATMALAR";
 
@@ -715,6 +669,8 @@
 "Consent.Wall.Title" = "Maʼlumotlar va rozilik";
 "Consent.Wall.Account" = "Akkaunt: %@";
 "Consent.Wall.Summary" = "Zenlygramdan shu akkaunt bilan foydalanish uchun uning Telegram ID, telefon raqami, ismi, foydalanish statistikasi, obuna holati va sinxronlangan vazifalarini Toshkentdagi serverimizda saqlashga roziligingiz kerak.";
+"Consent.Wall.Summary.Free" = "Zenlygramdan shu akkaunt bilan foydalanish uchun uning Telegram ID, telefon raqami, ismi, foydalanish statistikasi va sinxronlangan vazifalarini Toshkentdagi serverimizda saqlashga roziligingiz kerak.";
+"Consent.Wall.Summary.Optional" = "Rozi boʻlsangiz, shu akkauntning Telegram ID, telefon raqami, ismi, foydalanish statistikasi va sinxronlangan vazifalari Toshkentdagi serverimizda saqlanadi.";
 "Consent.Wall.Language" = "Matn tili";
 "Consent.Wall.Agree" = "Roziman";
 "Consent.Wall.Decline" = "Rozi emasman";
@@ -729,6 +685,7 @@
 "Consent.Wall.SaveFailed" = "Tanlovingizni saqlab boʻlmadi. Qayta urinib koʻring.";
 "Consent.Declined.Title" = "Rozilik kerak";
 "Consent.Declined.Text" = "Zenlygram obunangizni, sinxronlangan vazifalaringizni va akkaunt maʼlumotlaringizni oʻz serverida saqlaydi va buning uchun roziligingiz kerak. Rozilik boʻlmasa, shu Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi.\n\nRozilik matnini qayta oʻqishingiz, Zenlygram hisobingizni va serverimizdagi maʼlumotlarni oʻchirishingiz yoki shu qurilmada bu akkauntdan chiqishingiz mumkin. Akkauntdan chiqish Telegram akkauntingizni oʻchirmaydi: u boshqa Telegram ilovalarida ishlashda davom etadi. Bu akkauntning faqat shu qurilmada saqlangan Zenlygram maʼlumotlari (masalan, mahalliy vazifalar) chiqishda oʻchishi mumkin.";
+"Consent.Declined.Text.Free" = "Zenlygram sinxronlangan vazifalaringizni va akkaunt maʼlumotlaringizni oʻz serverida saqlaydi va buning uchun roziligingiz kerak. Rozilik boʻlmasa, shu Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi.\n\nRozilik matnini qayta oʻqishingiz, Zenlygram hisobingizni va serverimizdagi maʼlumotlarni oʻchirishingiz yoki shu qurilmada bu akkauntdan chiqishingiz mumkin. Akkauntdan chiqish Telegram akkauntingizni oʻchirmaydi: u boshqa Telegram ilovalarida ishlashda davom etadi. Bu akkauntning faqat shu qurilmada saqlangan Zenlygram maʼlumotlari (masalan, mahalliy vazifalar) chiqishda oʻchishi mumkin.";
 "Consent.Declined.Back" = "Orqaga";
 "Consent.Declined.Delete" = "Zenlygram hisobim va maʼlumotlarimni oʻchirish";
 "Consent.Declined.Logout" = "Bu akkauntdan chiqish";
@@ -764,6 +721,7 @@
 "DataConsent.ResetDebug" = "Reset consent on this device (debug build)";
 "DataConsent.Withdraw.Confirm.Title" = "Rozilik qaytarib olinsinmi?";
 "DataConsent.Withdraw.Confirm.Text" = "Rozilikni qaytarib olganingiz haqidagi xabar serverimizga yetib kelgach, profilingiz, statistikangiz va sinxronlangan vazifalaringiz keyingi ish kunidan kechiktirmay oʻchiriladi. Sinxronlangan vazifalaringiz shu qurilmada faqat oʻqish uchun nusxa sifatida qoladi. Bu akkaunt bilan Zenlygram hisobingiz oʻrtasidagi bogʻlanish obuna uchun saqlanadi; bogʻlanishni va barcha maʼlumotlarni ham olib tashlash uchun buning oʻrniga Zenlygram hisobingizni oʻchiring.";
+"DataConsent.Withdraw.Confirm.Text.Free" = "Rozilikni qaytarib olganingiz haqidagi xabar serverimizga yetib kelgach, profilingiz, statistikangiz va sinxronlangan vazifalaringiz keyingi ish kunidan kechiktirmay oʻchiriladi. Sinxronlangan vazifalaringiz shu qurilmada faqat oʻqish uchun nusxa sifatida qoladi. Bu akkaunt bilan Zenlygram hisobingiz oʻrtasidagi bogʻlanish saqlanadi; bogʻlanishni va barcha maʼlumotlarni ham olib tashlash uchun buning oʻrniga Zenlygram hisobingizni oʻchiring.";
 "DataConsent.Withdraw.Confirm.Unsent.One" = "Hali yuborilmagan %d ta vazifa oʻzgarishi yoʻqoladi.";
 "DataConsent.Withdraw.Confirm.Unsent.Few" = "Hali yuborilmagan %d ta vazifa oʻzgarishi yoʻqoladi.";
 "DataConsent.Withdraw.Confirm.Unsent.Many" = "Hali yuborilmagan %d ta vazifa oʻzgarishi yoʻqoladi.";
@@ -777,6 +735,7 @@
 "AccountDelete.Title" = "Zenlygram hisobini oʻchirish";
 "AccountDelete.Deleted" = "Zenlygram hisobingiz va u uchun saqlanayotgan maʼlumotlar oʻchiriladi: profil, qurilmalar, statistika, sinxronlangan vazifalar, takliflar va akkaunt bogʻlanishi. Bu hisobga bogʻlangan barcha qurilmalar Zenlygramdan chiqariladi.";
 "AccountDelete.Kept" = "Toʻlov yozuvlari faqat qonun talab qiladigan muddat saqlanadi, ulardan sizni aniqlashga imkon beradigan maʼlumotlar olib tashlanadi. Rozilik berganingiz va qaytarib olganingiz haqidagi yozuv (hisob raqami, matn versiyalari va sanalar) 3 yil saqlanadi.";
+"AccountDelete.KeptConsent" = "Rozilik berganingiz va qaytarib olganingiz haqidagi yozuv (hisob raqami, matn versiyalari va sanalar) 3 yil saqlanadi.";
 "AccountDelete.Telegram" = "Telegram akkauntingiz oʻchirilmaydi.";
 "AccountDelete.Timing" = "Oʻchirish darhol boshlanadi va keyingi ish kunidan kechiktirmay yakunlanadi. Shifrlangan zaxira nusxalar va server jurnallaridagi nusxalar 14 kun ichida yoʻqoladi.";
 "AccountDelete.Billing" = "Obunangiz boʻlsa, uni %@ ilovasida bekor qilmaguningizcha u yangilanib, toʻlov olinishda davom etadi. Kerak boʻlmasa, avval obunani bekor qiling.";
@@ -862,7 +821,6 @@
 "AppUpdate.Required.Title" = "Yangilash talab qilinadi";
 "AppUpdate.Required.Text" = "Zenlygram'ning bu versiyasi endi qo'llab-quvvatlanmaydi. Davom etish uchun ilovani yangilang.";
 "AppUpdate.Required.Button" = "App Store'ni ochish";
-"AppUpdate.Required.TestFlightButton" = "TestFlight'ni ochish";
 "AppUpdate.Required.Help" = "Yordam";
 "AppUpdate.Required.DeviceNote" = "Yangilanish bu qurilma uchun taklif qilinmasa, yangiroq iOS kerak bo'lishi mumkin; App Store ham uni kechikib ko'rsatishi mumkin.";
 "AppUpdate.Available.Title" = "Yangilanish mavjud";

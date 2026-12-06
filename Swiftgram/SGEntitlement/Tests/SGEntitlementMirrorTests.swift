@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 final class SGEntitlementMirrorTests: XCTestCase {
     private let iat: Int64 = 1790000000
 
@@ -324,3 +326,5 @@ final class SGEntitlementMirrorTests: XCTestCase {
         }
     }
 }
+
+#endif

@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Cài đặt nội dung";
 
 "Settings.Tabs.Header" = "THẺ";
 "Settings.Tabs.HideTabBar" = "Ẩn thanh Tab";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Không thể mua Telegram Premium trong Zenlygram.";
 "Common.StarsUnavailable" = "Không thể mua Telegram Stars trong Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Nhấn giữ để Hiển thị hoặc Báo cáo.";
 
 "Auth.AccountBackupReminder" = "Hãy đảm bảo bạn có một phương pháp truy cập dự phòng. Giữ lại một SIM để nhận SMS hoặc một phiên đăng nhập bổ sung để tránh bị khóa tài khoản.";
 "Auth.UnofficialAppCodeTitle" = "Bạn chỉ có thể nhận được mã thông qua ứng dụng chính thức";

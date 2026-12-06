@@ -12,8 +12,10 @@ import Foundation
 /// 2. Immediately before EACH network attempt the call must not be cancelled, the caller's
 ///    `stillWanted` (when given) must still hold, and the token is re-read and must still be the
 ///    captured one; DeviceAuth headers (fresh nonce, transmit timestamp, signature) and, for a
-///    create, the sponsor proof are produced for that attempt only. A call no longer wanted ends
-///    exactly like one cancelled before sending (`.transport(.cancelled)`, nothing sent).
+///    create in a build that sells (`SG_PAYMENTS`), the sponsor proof are produced for that attempt
+///    only. A build that sells nothing has no sponsor proof: its creates carry no `creation_proof`.
+///    A call no longer wanted ends exactly like one cancelled before sending
+///    (`.transport(.cancelled)`, nothing sent).
 /// 3. The request goes out with exactly `Authorization: Bearer`, `X-Device-Id/Nonce/Ts/Sig`,
 ///    `Accept`, `X-Tasks-Wire` = the build's request wire (`Environment.requestWire`: 4, or 5 for a
 ///    build made for a wire-5 backend), and for a mutation `Content-Type` plus `Idempotency-Key` = the
@@ -83,8 +85,11 @@ struct SGTasksTransport {
         let noteServerTime: (Date) -> Void
         /// `clock_skew`: adopt the server's offset before the single re-signed retry.
         let adoptServerOffset: (Date) -> Void
-        /// The sponsor JWS for a create by this owner, chosen now (`SGTasksCreationProof`).
-        let creationProof: (Int64) -> String?
+        #if SG_PAYMENTS
+        /// The sponsor JWS for a create by this owner, chosen now (`SGTasksCreationProof`). A build
+        /// that sells only; the facade sets it after making the environment (none: no proof is sent).
+        var creationProof: (Int64) -> String? = { _ in nil }
+        #endif
         /// `SGEntitlement.apply` for the exact captured credential.
         let applySessionFailure: (SGEntitlementRequestError, SGEntitlementSessionCredential) -> Void
         let fetch: Fetch
@@ -440,13 +445,21 @@ struct SGTasksTransport {
         case let .mutation(mutation):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(mutation.mutationId.rawValue, forHTTPHeaderField: "Idempotency-Key")
+            #if SG_PAYMENTS
             let proof = mutation.kind.isCreation ? self.environment.creationProof(accountPeerId) : nil
             request.httpBody = SGTasksTransport.body(mutation, creationProof: proof)
+            #else
+            request.httpBody = SGTasksTransport.body(mutation)
+            #endif
         case let .mutationBatch(batch):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(batch.batchId.rawValue, forHTTPHeaderField: "Idempotency-Key")
+            #if SG_PAYMENTS
             let proof = batch.containsCreation ? self.environment.creationProof(accountPeerId) : nil
             request.httpBody = SGTasksTransport.batchBody(batch, creationProof: proof)
+            #else
+            request.httpBody = SGTasksTransport.batchBody(batch)
+            #endif
         case let .realtimeAuth(socketId):
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = SGTasksRealtime.authRequestBody(socketId)
@@ -456,6 +469,22 @@ struct SGTasksTransport {
         return request
     }
 
+    /// `{"mutation":<sealed bytes>}`: the body of every mutation in a build that sells nothing, a
+    /// create included — the server reads a create without `creation_proof` as one no other account
+    /// vouches for.
+    static func body(_ mutation: SGTasksWire.SealedMutation) -> Data {
+        var bytes = self.bodyOpening(mutation)
+        bytes.append(UInt8(ascii: "}"))
+        return Data(bytes)
+    }
+
+    /// The batch body, byte for byte (`SGTasksWireCodec.batchBody`): every item's sealed bytes, a
+    /// `migration` item behind `"origin":"migration",`, and no proof.
+    static func batchBody(_ batch: SGTasksWire.MutationBatchRequest) -> Data {
+        return SGTasksWireCodec.batchBody(batch)
+    }
+
+    #if SG_PAYMENTS
     /// `{"mutation":<sealed bytes>[,"creation_proof":{"jws":...}]}`. A proof that would push the
     /// request past the 64 KiB ceiling is left out: it is optional evidence, the mutation is not.
     static func body(_ mutation: SGTasksWire.MutationRequest, creationProof: String?) -> Data {
@@ -463,8 +492,7 @@ struct SGTasksTransport {
     }
 
     static func body(_ mutation: SGTasksWire.SealedMutation, creationProof: String?) -> Data {
-        var bytes = Array("{\"mutation\":".utf8)
-        bytes.append(contentsOf: mutation.wireJSON)
+        var bytes = self.bodyOpening(mutation)
         if let creationProof, mutation.kind.isCreation, creationProof.utf8.count <= SGTasksCreationProof.maxJWSLength {
             var proof = Array(",\"creation_proof\":{\"jws\":".utf8)
             SGTasksJSON.appendString(creationProof, to: &proof)
@@ -483,6 +511,14 @@ struct SGTasksTransport {
     static func batchBody(_ batch: SGTasksWire.MutationBatchRequest, creationProof: String?) -> Data {
         let proof = creationProof.flatMap { $0.utf8.count <= SGTasksCreationProof.maxJWSLength ? $0 : nil }
         return SGTasksWireCodec.batchBody(batch, creationProof: proof)
+    }
+    #endif
+
+    /// `{"mutation":<sealed bytes>`: a single mutation's body up to its closing brace.
+    private static func bodyOpening(_ mutation: SGTasksWire.SealedMutation) -> [UInt8] {
+        var bytes = Array("{\"mutation\":".utf8)
+        bytes.append(contentsOf: mutation.wireJSON)
+        return bytes
     }
 
     static func encodeQueryValue(_ value: String) -> String? {

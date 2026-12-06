@@ -363,6 +363,8 @@ public struct SGEntitlementFetchResult: Equatable, Decodable {
     public let until: String?
 }
 
+// The answers to the trial and App Store purchase requests: a build that sells only (`SG_PAYMENTS`).
+#if SG_PAYMENTS
 /// `POST /v1/trial/start`
 public struct SGEntitlementTrialResult: Equatable, Decodable {
     public let entitlement: String
@@ -422,6 +424,8 @@ public struct SGEntitlementAppleAttach: Equatable, Decodable {
     public let account: SGEntitlementAppleAccount?
     public let transaction: SGEntitlementAppleTransaction?
 }
+
+#endif
 
 /// `GET /v1/health`. Always 200, even when degraded. Never gate anything on it and never call it on
 /// launch.

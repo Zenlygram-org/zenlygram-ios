@@ -27,7 +27,6 @@ public struct SGAppUpdateBlockPreviewScenario: Hashable {
 
     public enum StoreButton: String, CaseIterable {
         case appStore
-        case testFlight
     }
 
     public enum TextSize: String, CaseIterable {
@@ -63,7 +62,7 @@ public struct SGAppUpdateBlockPreviewScenario: Hashable {
     }
 
     /// The catalog for the device the test runs on: every geometry in both orientations, every language, at AX5
-    /// with both store buttons and at the regular size with the App Store button. The 4.7-inch frame is laid out
+    /// and at the regular size with the App Store button. The 4.7-inch frame is laid out
     /// on the iPhone runner only (on the iPad runner the window is the case that matters).
     public static func catalog(forPad: Bool) -> [SGAppUpdateBlockPreviewScenario] {
         let screens: [Screen] = forPad ? [.window] : [.fourPointSevenInch, .window]
@@ -90,7 +89,7 @@ public struct SGAppUpdateBlockPreviewScenario: Hashable {
         return "\(self.screen.rawValue)-\(self.orientation.rawValue)-\(self.storeButton.rawValue)-\(self.lang)"
     }
 
-    /// `-screen se|window -orientation portrait|landscape -store appStore|testFlight -lang en|ru|uz -textSize
+    /// `-screen se|window -orientation portrait|landscape -store appStore -lang en|ru|uz -textSize
     /// regular|ax5`, plus UIKit's own `-UIPreferredContentSizeCategoryName`, which sets the host's Dynamic Type size.
     public var launchArguments: [String] {
         return [

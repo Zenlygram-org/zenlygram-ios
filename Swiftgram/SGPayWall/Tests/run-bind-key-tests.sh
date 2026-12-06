@@ -10,7 +10,7 @@ xcrun swiftc -parse-as-library -warnings-as-errors \
     -module-cache-path "$test_temp/module-cache" \
     "$entitlement_sources/SGEntitlementCrypto.swift" \
     "$entitlement_sources/SGEntitlementDeviceProof.swift" \
-    "$test_root/../Sources/SGLinkAccountLifecycle.swift" \
+    "$test_root/../../SGLinkAccount/Sources/SGLinkAccountLifecycle.swift" \
     "$test_root/BindKeyChangeTests.swift" \
     -o "$test_temp/bind-key-tests"
 "$test_temp/bind-key-tests"

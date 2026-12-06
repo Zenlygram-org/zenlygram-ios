@@ -1,6 +1,5 @@
 import SGStrings
 import SGSimpleSettings
-import SGAIAssistant
 import SGEditedHistory
 import SGEntitlement
 import ChatMessageDateAndStatusNode // SG: sgMessageHasVisibleEditHistory
@@ -517,17 +516,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
     if case .standard(.embedded) = chatPresentationInterfaceState.mode {
         isEmbeddedMode = true
     }
-    // MARK: Swiftgram
-    var canReveal = false
-    if !chatPresentationInterfaceState.copyProtectionEnabled {
-        outer: for message in messages {
-            if message.canRevealContent(contentSettings: context.currentContentSettings.with { $0 }), !message.sgIsKeptDeleted /* SG: reveal forwards to Saved Messages, impossible for a kept-deleted copy (#84) */ {
-                canReveal = true
-                break outer
-            }
-        }
-    }
-
     if case let .customChatContents(customChatContents) = chatPresentationInterfaceState.subject, case .hashTagSearch = customChatContents.kind {
         isEmbeddedMode = true
     }
@@ -682,7 +670,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                             messageEntities = attribute.entities
                         }
                         if let attribute = attribute as? RestrictedContentMessageAttribute {
-                            restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }, chatId: message.author?.id.id._internalGetInt64Value()) ?? ""
+                            restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) ?? ""
                         }
                     }
                     
@@ -1384,7 +1372,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                                             messageEntities = attribute.entities
                                         }
                                         if let attribute = attribute as? RestrictedContentMessageAttribute {
-                                            restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }, chatId: message.author?.id.id._internalGetInt64Value()) ?? ""
+                                            restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) ?? ""
                                         }
                                         if let attribute = attribute as? AudioTranscriptionMessageAttribute {
                                             messageText = attribute.text
@@ -1480,158 +1468,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                         
                         controllerInteraction.performTextSelectionAction(message, !isCopyProtected, NSAttributedString(string: messageText), messageEntities, .translate)
                         f(.default)
-                    })))
-                }
-
-                // Only offer the AI Assistant when there is text to send, the content isn't copy-protected,
-                // and this is NOT a secret (end-to-end) chat — the message text is POSTed to api.anthropic.com,
-                // so it must respect the same content-protection and secret-chat guards as Translate/Copy above.
-                // MARK: Zenlygram — the AI Assistant is the fifth Pro feature and the only one gated as a
-                // WHOLE rather than at its create path: it holds no pre-existing user data, so there is
-                // nothing a lapse could lock someone out of. This build refuses it whatever the server
-                // sends (`SGEntitlementCapability.refusedByThisBuild` contains `.ai`), so `can(_:)` is
-                // false here until a release removes `.ai` from that set. `can(_:)` is synchronous and
-                // never touches the network, so building this menu still waits for nothing.
-                var aiAssistantAllowed = SGEntitlement.can(.useAIAssistant) && SGSimpleSettings.shared.aiAssistantEnabled && !messageText.isEmpty && !isCopyProtected
-                if let peerId = chatPresentationInterfaceState.chatLocation.peerId, peerId.namespace == Namespaces.Peer.SecretChat {
-                    aiAssistantAllowed = false
-                }
-                if aiAssistantAllowed {
-                    let performAIAssistant: (SGAIAssistantMode) -> Void = { mode in
-                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                        let lang = presentationData.strings.baseLanguageCode
-                        let disposable = MetaDisposable()
-                        let statusController = OverlayStatusController(theme: presentationData.theme, type: .loading(cancelled: {
-                            disposable.dispose()
-                        }))
-                        controllerInteraction.presentController(statusController, nil)
-                        disposable.set((sgAIAssistant(mode, text: messageText, lang: lang)
-                        |> deliverOnMainQueue).start(next: { [weak statusController] result in
-                            statusController?.dismiss()
-                            if case .draftReply = mode {
-                                controllerInteraction.presentController(textAlertController(context: context, title: i18n("Chat.ContextMenu.AiAssistant.DraftReply", lang), text: result, actions: [
-                                    TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                                    TextAlertAction(type: .defaultAction, title: i18n("Chat.ContextMenu.AiAssistant.InsertReply", lang), action: {
-                                        interfaceInteraction.insertText(NSAttributedString(string: result))
-                                    })
-                                ]), nil)
-                            } else {
-                                controllerInteraction.presentController(textAlertController(context: context, title: nil, text: result, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                            }
-                        }, error: { [weak statusController] error in
-                            statusController?.dismiss()
-                            let presentApiKeyEntry: () -> Void = {
-                                presentAIAssistantApiKeyEntry(
-                                    title: i18n("Settings.AiAssistant.ApiKey", lang),
-                                    message: i18n("Settings.AiAssistant.Notice", lang),
-                                    saveTitle: i18n("Settings.AiAssistant.Save", lang),
-                                    clearTitle: i18n("Settings.AiAssistant.Clear", lang),
-                                    cancelTitle: i18n("Settings.AiAssistant.Cancel", lang),
-                                    errorTitle: i18n("AiAssistant.KeychainError.Title", lang),
-                                    saveErrorText: i18n("AiAssistant.KeychainError.Save", lang),
-                                    clearErrorText: i18n("AiAssistant.KeychainError.Clear", lang),
-                                    okTitle: presentationData.strings.Common_OK
-                                )
-                            }
-                            // A missing key and a rejected (401) key both offer jumping
-                            // straight to the key entry; the remaining cases get a
-                            // differentiated plain alert.
-                            switch error {
-                                case .missingApiKey:
-                                    controllerInteraction.presentController(textAlertController(context: context, title: i18n("Settings.AiAssistant.ApiKey", lang), text: i18n("Settings.AiAssistant.ApiKey.MissingDetail", lang), actions: [
-                                        TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                                        TextAlertAction(type: .defaultAction, title: i18n("Chat.ContextMenu.AiAssistant.SetApiKey", lang), action: {
-                                            presentApiKeyEntry()
-                                        })
-                                    ]), nil)
-                                case .invalidApiKey:
-                                    controllerInteraction.presentController(textAlertController(context: context, title: i18n("Settings.AiAssistant.ApiKey", lang), text: i18n("AiAssistant.Error.InvalidKey", lang), actions: [
-                                        TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                                        TextAlertAction(type: .defaultAction, title: i18n("Chat.ContextMenu.AiAssistant.SetApiKey", lang), action: {
-                                            presentApiKeyEntry()
-                                        })
-                                    ]), nil)
-                                case let .keychainRead(status):
-                                    controllerInteraction.presentController(textAlertController(context: context, title: i18n("AiAssistant.KeychainError.Title", lang), text: i18n("AiAssistant.Error.KeychainRead", lang) + " (\(status))", actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                                case let .rateLimited(retryAfterSeconds):
-                                    let errorText: String
-                                    if let retryAfterSeconds = retryAfterSeconds {
-                                        errorText = i18n("AiAssistant.Error.RateLimited.Retry", lang, "\(retryAfterSeconds)")
-                                    } else {
-                                        errorText = i18n("AiAssistant.Error.RateLimited", lang)
-                                    }
-                                    controllerInteraction.presentController(textAlertController(context: context, title: nil, text: errorText, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                                case .network:
-                                    controllerInteraction.presentController(textAlertController(context: context, title: nil, text: i18n("AiAssistant.Error.Network", lang), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                                case .decoding:
-                                    controllerInteraction.presentController(textAlertController(context: context, title: nil, text: presentationData.strings.Login_UnknownError, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                                case let .api(message):
-                                    controllerInteraction.presentController(textAlertController(context: context, title: nil, text: message, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
-                            }
-                        }))
-                    }
-
-                    // Point-of-use privacy gate: a one-time (persisted) data-collection
-                    // disclosure that the selected message content is sent to Anthropic
-                    // and the API key stays in the local Keychain. Normally it is already
-                    // accepted from the enable toggle in settings; this covers accounts
-                    // that enabled the feature before the disclosure existed. Cancel
-                    // aborts the action.
-                    let runAIAssistant: (SGAIAssistantMode) -> Void = { mode in
-                        if SGSimpleSettings.shared.aiAssistantDisclosureAccepted {
-                            performAIAssistant(mode)
-                            return
-                        }
-                        let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                        let lang = presentationData.strings.baseLanguageCode
-                        controllerInteraction.presentController(textAlertController(context: context, title: i18n("Chat.ContextMenu.AiAssistant", lang), text: i18n("AiAssistant.Disclosure.Text", lang), actions: [
-                            TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}),
-                            TextAlertAction(type: .defaultAction, title: i18n("AiAssistant.Disclosure.Continue", lang), action: {
-                                SGSimpleSettings.shared.aiAssistantDisclosureAccepted = true
-                                performAIAssistant(mode)
-                            })
-                        ]), nil)
-                    }
-
-                    actions.append(.action(ContextMenuActionItem(text: i18n("Chat.ContextMenu.AiAssistant", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
-                        return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Translate"), color: theme.actionSheet.primaryTextColor)
-                    }, action: { c, _ in
-                        let lang = chatPresentationInterfaceState.strings.baseLanguageCode
-                        var subItems: [ContextMenuItem] = []
-                        subItems.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Common_Back, icon: { theme in
-                            return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Back"), color: theme.actionSheet.primaryTextColor)
-                        }, action: { c, _ in
-                            c?.popItems()
-                        })))
-                        subItems.append(.separator)
-                        subItems.append(.action(ContextMenuActionItem(text: i18n("Chat.ContextMenu.AiAssistant.Summarize", lang), icon: { _ in nil }, action: { _, f in
-                            f(.default)
-                            runAIAssistant(.summarize)
-                        })))
-                        subItems.append(.action(ContextMenuActionItem(text: i18n("Chat.ContextMenu.AiAssistant.Translate", lang), icon: { _ in nil }, action: { _, f in
-                            f(.default)
-                            runAIAssistant(.translate)
-                        })))
-                        subItems.append(.action(ContextMenuActionItem(text: i18n("Chat.ContextMenu.AiAssistant.DraftReply", lang), icon: { _ in nil }, action: { _, f in
-                            f(.default)
-                            runAIAssistant(.draftReply)
-                        })))
-                        subItems.append(.action(ContextMenuActionItem(text: i18n("Chat.ContextMenu.AiAssistant.SetApiKey", lang), icon: { _ in nil }, action: { _, f in
-                            f(.default)
-                            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-                            presentAIAssistantApiKeyEntry(
-                                title: i18n("Settings.AiAssistant.ApiKey", lang),
-                                message: i18n("Settings.AiAssistant.Notice", lang),
-                                saveTitle: i18n("Settings.AiAssistant.Save", lang),
-                                clearTitle: i18n("Settings.AiAssistant.Clear", lang),
-                                cancelTitle: i18n("Settings.AiAssistant.Cancel", lang),
-                                errorTitle: i18n("AiAssistant.KeychainError.Title", lang),
-                                saveErrorText: i18n("AiAssistant.KeychainError.Save", lang),
-                                clearErrorText: i18n("AiAssistant.KeychainError.Clear", lang),
-                                okTitle: presentationData.strings.Common_OK
-                            )
-                        })))
-                        c?.pushItems(items: .single(ContextController.Items(content: .list(subItems))))
                     })))
                 }
 
@@ -2162,15 +1998,6 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     sgActions.append(action)
                 }
             }
-        }
-        
-        if canReveal {
-            actions.insert(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Username_ActivateAlertShow, icon: { theme in
-                return generateTintedImage(image: UIImage(bundleImageName: "Premium/Stories/Views" /*"Chat/Context Menu/Eye"*/ ), color: theme.actionSheet.primaryTextColor)
-            }, action: { _, f in
-                interfaceInteraction.forwardMessages(selectAll || isImage ? messages : [message], "forwardMessagesToCloudWithNoNamesAndOpen")
-                f(.dismissWithoutContent)
-            })), at: 0)
         }
         
         if data.messageActions.options.contains(.report) || context.account.testingEnvironment {
@@ -2730,7 +2557,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                                 messageEntities = attribute.entities
                             }
                             if let attribute = attribute as? RestrictedContentMessageAttribute {
-                                restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }, chatId: message.author?.id.id._internalGetInt64Value()) ?? ""
+                                restrictedText = attribute.platformText(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) ?? ""
                             }
                         }
                         

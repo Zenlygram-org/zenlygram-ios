@@ -41,11 +41,15 @@ public struct SGEntitlementClaims: Equatable, Decodable {
     public let exp: Int64
     public let jti: String?
     public let ver: Int?
+    // The Apple provenance claim is read only by a build that sells (`SG_PAYMENTS`): a build that
+    // sells nothing has no receipt to match it against and does not parse it.
+    #if SG_PAYMENTS
     /// P7: the Apple original this account owns, the server event its state is at, and the exact
     /// receipts revoked (`SGEntitlementAppleSourceClaim`). Strict, unlike the claims above: a
     /// malformed `apple_source` makes the whole token malformed, so a token whose provenance cannot be
     /// read never replaces the last verified one.
     public let appleSource: SGEntitlementAppleSourceClaim
+    #endif
     /// The account's GENUINE rights (`account_ent` / `account_until`): paid, trial, manual or VIP,
     /// independent of the monetization mode and never widened by the operator wildcard. nil on a
     /// legacy token that predates them, or when either claim is missing or malformed. In paid mode
@@ -66,7 +70,9 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         case exp
         case jti
         case ver
+        #if SG_PAYMENTS
         case appleSource = "apple_source"
+        #endif
         case accountEnt = "account_ent"
         case accountUntil = "account_until"
     }
@@ -85,6 +91,7 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         self.exp = try container.decode(Int64.self, forKey: .exp)
         self.jti = try container.decodeIfPresent(String.self, forKey: .jti)
         self.ver = try container.decodeIfPresent(Int.self, forKey: .ver)
+        #if SG_PAYMENTS
         if !container.contains(.appleSource) {
             self.appleSource = .omitted
         } else if try container.decodeNil(forKey: .appleSource) {
@@ -92,9 +99,11 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         } else {
             self.appleSource = .source(try container.decode(SGEntitlementAppleSource.self, forKey: .appleSource))
         }
+        #endif
         self.accountGrant = SGEntitlementAccountGrant.decode(from: container)
     }
 
+    #if SG_PAYMENTS
     public init(
         iss: String = SGEntitlementClaims.expectedIssuer,
         sub: String,
@@ -126,6 +135,37 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         self.appleSource = appleSource
         self.accountGrant = accountGrant
     }
+    #else
+    public init(
+        iss: String = SGEntitlementClaims.expectedIssuer,
+        sub: String,
+        tgid: Int64? = nil,
+        dev: String,
+        tier: String? = nil,
+        ent: [String],
+        until: String?,
+        graceDays: Int = SGEntitlementClaims.defaultGraceDays,
+        iat: Int64,
+        exp: Int64,
+        jti: String? = nil,
+        ver: Int? = 1,
+        accountGrant: SGEntitlementAccountGrant? = nil
+    ) {
+        self.iss = iss
+        self.sub = sub
+        self.tgid = tgid
+        self.dev = dev
+        self.tier = tier
+        self.ent = ent
+        self.until = until
+        self.graceDays = graceDays
+        self.iat = iat
+        self.exp = exp
+        self.jti = jti
+        self.ver = ver
+        self.accountGrant = accountGrant
+    }
+    #endif
 
     /// The legacy subscription horizon, or nil for "locked" / unparseable. Kept for old clients and
     /// for the free phase; in paid mode `accountGrant.untilDate` is the horizon. It can

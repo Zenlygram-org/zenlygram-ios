@@ -11,6 +11,7 @@ import SGEntitlement
 import SGStrings
 import SGSwiftUI
 
+
 // MARK: Zenlygram — "Link Telegram Account" (design §3.2).
 //
 // The app knows the user's Telegram id but cannot prove it: the source is public, so a two-line
@@ -526,24 +527,44 @@ struct SGLinkAccountView: View {
     let isModal: Bool
     /// The app's own strings, resolved by the factory.
     let strings: PresentationStrings
+    // The two copy flags exist only in a build that sells (SG_PAYMENTS): a build that sells nothing
+    // has one copy of this screen, the identity-only one, and no merge-conflict notice to show.
+    #if SG_PAYMENTS
     /// Whether a Pro surface may be shown right now (`sgProSurfacesVisible`, D1 2026-11-11). Linking
     /// is an IDENTITY step — it is the one Zenlygram row a non-holder still sees while the policy is
     /// free — so while false the intro, the success line and the unlink note describe it as identity
     /// for the data consent and Cloud Tasks, with no subscription, Pro or paid period in the copy.
     let showsProSurfaces: Bool
+    /// `SGEntitlement.isAppleBackendEnabled`: this build sells through the App Store. The
+    /// merge-conflict notice speaks of a second subscription on the device, which only such a
+    /// build can have; it follows this build constant alone, never `showsProSurfaces`.
+    var buildSells: Bool = true
+    #endif
 
     private let ticker = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
 
     private var introKey: String {
+        #if SG_PAYMENTS
         return showsProSurfaces ? "LinkAccount.Intro" : "LinkAccount.Intro.Free"
+        #else
+        return "LinkAccount.Intro.Free"
+        #endif
     }
 
     private var successTextKey: String {
+        #if SG_PAYMENTS
         return showsProSurfaces ? "LinkAccount.Success.Text" : "LinkAccount.Success.Text.Free"
+        #else
+        return "LinkAccount.Success.Text.Free"
+        #endif
     }
 
     private var unlinkTextKey: String {
+        #if SG_PAYMENTS
         return showsProSurfaces ? "LinkAccount.Unlink.Text" : "LinkAccount.Unlink.Text.Free"
+        #else
+        return "LinkAccount.Unlink.Text.Free"
+        #endif
     }
 
     var body: some View {
@@ -604,7 +625,7 @@ struct SGLinkAccountView: View {
                 model.disappear()
                 wrapperController?.dismiss(animated: true)
             }) {
-                SGPayWallCloseGlyph()
+                SGAccountCloseGlyph()
             }
             .accessibility(label: Text("Common.Close".i18n(lang)))
             .padding([.top, .trailing], 8)
@@ -638,7 +659,7 @@ struct SGLinkAccountView: View {
     /// surface the notices use, so it is not mistaken for an error or a result.
     private func progressRow(_ text: String) -> some View {
         HStack(spacing: 12) {
-            SGPayWallSpinner()
+            SGAccountSpinner()
                 .accessibility(hidden: true)
             Text(text)
                 .font(.subheadline)
@@ -649,7 +670,7 @@ struct SGLinkAccountView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(minHeight: 44)
-        .sgPayWallGrouped()
+        .sgAccountGrouped()
         .accessibilityElement(children: .combine)
     }
 
@@ -674,12 +695,12 @@ struct SGLinkAccountView: View {
         VStack(alignment: .leading, spacing: 20) {
             header
 
-            SGPayWallNoticeView(notice: SGPayWallNotice(text: "Settings.Pro.LinkAccount.NotLinked".i18n(lang), tone: .info))
+            SGAccountNoticeView(notice: SGAccountNotice(text: "Settings.LinkAccount.NotLinked".i18n(lang), tone: .info))
 
             Button(action: {
                 model.begin()
             }) {
-                SGPayWallPrimaryButtonLabel(title: "LinkAccount.Title".i18n(lang))
+                SGAccountPrimaryButtonLabel(title: "LinkAccount.Title".i18n(lang))
             }
         }
     }
@@ -689,7 +710,7 @@ struct SGLinkAccountView: View {
             header
 
             VStack(alignment: .leading, spacing: 8) {
-                SGPayWallSectionHeader(title: "LinkAccount.Step.Code".i18n(lang), font: .footnote, color: .secondary)
+                SGAccountSectionHeader(title: "LinkAccount.Step.Code".i18n(lang), font: .footnote, color: .secondary)
 
                 codeButton
 
@@ -710,7 +731,7 @@ struct SGLinkAccountView: View {
                 Button(action: {
                     model.telegram.openLink(deeplink, wrapperController?.navigationController as? NavigationController)
                 }) {
-                    SGPayWallPrimaryButtonLabel(title: "Common.OpenTelegram".i18n(lang))
+                    SGAccountPrimaryButtonLabel(title: "Common.OpenTelegram".i18n(lang))
                 }
             } else {
                 Text("LinkAccount.Code.Hint".i18n(lang, args: SG_CONFIG.botUsername))
@@ -723,11 +744,11 @@ struct SGLinkAccountView: View {
             // code stays valid, so the spinner stays and the hint is added under it.
             progressRow("LinkAccount.Waiting".i18n(lang))
             if let hint = model.hint {
-                SGPayWallNoticeView(notice: SGPayWallNotice(text: hint.localizationKey.i18n(lang), tone: .warning))
+                SGAccountNoticeView(notice: SGAccountNotice(text: hint.localizationKey.i18n(lang), tone: .warning))
             }
 
             // The phishing defence the bot's prompt mirrors. One line, and it has to be this one.
-            SGPayWallNoticeView(notice: SGPayWallNotice(text: "LinkAccount.Warning".i18n(lang), tone: .info))
+            SGAccountNoticeView(notice: SGAccountNotice(text: "LinkAccount.Warning".i18n(lang), tone: .info))
         }
     }
 
@@ -748,12 +769,12 @@ struct SGLinkAccountView: View {
                 Spacer(minLength: 8)
                 Image(systemName: model.didCopyCode ? "checkmark" : "doc.on.doc")
                     .font(Font.body.weight(.semibold))
-                    .foregroundColor(sgPayWallAccentText)
+                    .foregroundColor(sgAccountAccentText)
                     .accessibility(hidden: true)
             }
             .padding(16)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-            .sgPayWallGrouped()
+            .sgAccountGrouped()
             .contentShape(Rectangle())
         }
         .buttonStyle(PlainButtonStyle())
@@ -787,12 +808,12 @@ struct SGLinkAccountView: View {
         return VStack(alignment: .leading, spacing: 20) {
             header
 
-            SGPayWallNoticeView(notice: SGPayWallNotice(text: text, tone: .warning))
+            SGAccountNoticeView(notice: SGAccountNotice(text: text, tone: .warning))
 
             Button(action: {
                 model.begin()
             }) {
-                SGPayWallPrimaryButtonLabel(title: (isRequired ? "LinkAccount.Title" : "LinkAccount.GetNewCode").i18n(lang))
+                SGAccountPrimaryButtonLabel(title: (isRequired ? "LinkAccount.Title" : "LinkAccount.GetNewCode").i18n(lang))
             }
         }
     }
@@ -817,18 +838,24 @@ struct SGLinkAccountView: View {
                 Spacer(minLength: 0)
             }
             .padding(16)
-            .sgPayWallGrouped()
+            .sgAccountGrouped()
             // A modal has no title above this card: reserve the whole close-button band (8 pt inset
             // plus its 44 pt target) so no content sits under the close target.
             .padding(.top, isModal ? 32 : 0)
 
-            if mergeConflict {
+            // Only in a build that sells through the App Store (`buildSells`): the notice is about a second
+            // subscription on this device, which a build that cannot sell does not have.
+            #if SG_PAYMENTS
+            if mergeConflict && buildSells {
                 // The sign-in SUCCEEDED. This notice never blocks the session.
-                SGPayWallNoticeView(notice: SGPayWallNotice(text: SGEntitlementMessage.linkingMergeConflict.localizationKey.i18n(lang), tone: .info))
+                SGAccountNoticeView(notice: SGAccountNotice(text: sgLinkingMergeConflictKey.i18n(lang), tone: .info))
             }
+            #else
+            let _ = mergeConflict
+            #endif
 
             VStack(alignment: .leading, spacing: 8) {
-                SGPayWallActionRow(
+                SGAccountActionRow(
                     symbol: "minus.circle",
                     title: "LinkAccount.Unlink".i18n(lang),
                     trailing: .none,
@@ -837,7 +864,7 @@ struct SGLinkAccountView: View {
                         presentUnlinkConfirmation()
                     }
                 )
-                .sgPayWallGrouped()
+                .sgAccountGrouped()
 
                 Text(unlinkTextKey.i18n(lang))
                     .font(.footnote)
@@ -866,6 +893,7 @@ struct SGLinkAccountView: View {
     }
 }
 
+#if SG_PAYMENTS
 /// - Parameters:
 ///   - requiresTelegramProof: Zenlygram Tasks — start a fresh Telegram proof even when a session is
 ///     stored (see `SGLinkAccountProofPolicy`). Existing callers keep the default `false`.
@@ -879,7 +907,8 @@ struct SGLinkAccountView: View {
 ///     status screen pass `sgProEntryIsVisible`; false picks the identity-only copy (data consent,
 ///     Cloud Tasks — no subscription, Pro or paid period) a non-holder sees while the policy is
 ///     free. Callers that are themselves Pro surfaces (the paywall) or not about Pro at all (Tasks,
-///     Lenta) keep the default.
+///     Lenta) keep the default. In a build whose Apple backend is held the identity-only copy is
+///     used whatever the caller passes: such a build has no Pro surface and no subscription to name.
 public func sgLinkTelegramAccountController(
     accountPeerId: Int64,
     presentationData: PresentationData? = nil,
@@ -889,6 +918,34 @@ public func sgLinkTelegramAccountController(
     linked: (@MainActor @Sendable () -> Void)? = nil,
     telegram: SGLinkAccountTelegram,
     showsProSurfaces: Bool = true
+) -> ViewController {
+    return sgMakeLinkTelegramAccountController(accountPeerId: accountPeerId, presentationData: presentationData, asModal: asModal, requiresTelegramProof: requiresTelegramProof, attestationPolicy: attestationPolicy, linked: linked, telegram: telegram, usesCallerCopy: showsProSurfaces)
+}
+#else
+/// The same screen in a build that sells nothing: it has one copy, the identity-only one, so there
+/// is no Pro surface for a caller to speak of.
+public func sgLinkTelegramAccountController(
+    accountPeerId: Int64,
+    presentationData: PresentationData? = nil,
+    asModal: Bool = false,
+    requiresTelegramProof: Bool = false,
+    attestationPolicy: SGLinkAccountAttestationPolicy = .preferred,
+    linked: (@MainActor @Sendable () -> Void)? = nil,
+    telegram: SGLinkAccountTelegram
+) -> ViewController {
+    return sgMakeLinkTelegramAccountController(accountPeerId: accountPeerId, presentationData: presentationData, asModal: asModal, requiresTelegramProof: requiresTelegramProof, attestationPolicy: attestationPolicy, linked: linked, telegram: telegram, usesCallerCopy: false)
+}
+#endif
+
+private func sgMakeLinkTelegramAccountController(
+    accountPeerId: Int64,
+    presentationData: PresentationData?,
+    asModal: Bool,
+    requiresTelegramProof: Bool,
+    attestationPolicy: SGLinkAccountAttestationPolicy,
+    linked: (@MainActor @Sendable () -> Void)?,
+    telegram: SGLinkAccountTelegram,
+    usesCallerCopy: Bool
 ) -> ViewController {
     let theme = presentationData?.theme ?? (UITraitCollection.current.userInterfaceStyle == .dark ? defaultDarkColorPresentationTheme : defaultPresentationTheme)
     let strings = presentationData?.strings ?? defaultPresentationStrings
@@ -909,7 +966,23 @@ public func sgLinkTelegramAccountController(
         legacyController: legacyController,
         manageSafeArea: true,
         content: {
-            SGLinkAccountView(model: model, wrapperController: legacyController, isModal: asModal, strings: strings, showsProSurfaces: showsProSurfaces)
+            #if SG_PAYMENTS
+            SGLinkAccountView(
+                model: model,
+                wrapperController: legacyController,
+                isModal: asModal,
+                strings: strings,
+                showsProSurfaces: sgLinkAccountUsesProCopy(callerShowsProSurfaces: usesCallerCopy, isAppleBackendEnabled: SGEntitlement.shared.isAppleBackendEnabled),
+                buildSells: SGEntitlement.shared.isAppleBackendEnabled
+            )
+            #else
+            SGLinkAccountView(
+                model: model,
+                wrapperController: legacyController,
+                isModal: asModal,
+                strings: strings
+            )
+            #endif
         }
     )
     let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
@@ -917,3 +990,11 @@ public func sgLinkTelegramAccountController(
 
     return legacyController
 }
+
+/// The merge-conflict notice. Its paid copy speaks of "a separate subscription"; a build without
+/// SG_PAYMENTS has none to name (Guideline 5.6 boundary).
+#if SG_PAYMENTS
+private var sgLinkingMergeConflictKey: String {
+    return SGEntitlementMessage.linkingMergeConflict.localizationKey
+}
+#endif

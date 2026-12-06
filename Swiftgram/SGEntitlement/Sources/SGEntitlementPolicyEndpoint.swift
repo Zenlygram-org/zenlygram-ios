@@ -18,11 +18,17 @@ import Foundation
 public struct SGEntitlementPolicyEndpoint {
     /// The contracts' response ceiling, for `GET /v1/monetization` and `GET /v1/app-policy` alike.
     static let responseLimit = 16384
+    // The monetization endpoint — its path, its `Accept`, the configured and the legacy URL — exists
+    // only in a build that sells (`SG_PAYMENTS`): a build that sells nothing never requests that
+    // policy and does not carry its address (App Store Guideline 5.6).
+    #if SG_PAYMENTS
     /// The only path an explicitly configured policy endpoint (`sg_config.public_policy_url`) may
     /// name. The app-update endpoint is never configured: it is derived from that endpoint's origin.
     static let path = "/v1/monetization"
+    #endif
     /// The app-update policy's path on the same origin (`appPolicy(origin:)`).
     static let appPolicyPath = "/v1/app-policy"
+    #if SG_PAYMENTS
     /// What this build can read of the monetization policy, in order of preference: the v3 claim
     /// shape (`trial_days` and `local_grace_days`) by its exact vendor media type, then the v2 shape
     /// (`trial_days`) by its own — what a server that does not know v3 yet answers, exactly as
@@ -31,6 +37,7 @@ public struct SGEntitlementPolicyEndpoint {
     /// `application/json`, `*/*` or `application/*+json` — so a client is never sent a shape it did
     /// not declare, and the verifier (`SGEntitlementPolicyVerifier`) refuses every other one.
     static let monetizationAccept = "application/vnd.zenlygram.monetization.v3+json, application/vnd.zenlygram.monetization.v2+json;q=0.9, application/json;q=0.8"
+    #endif
     /// What this build can read of the app-update policy: its v1 shape by the exact vendor type,
     /// then plain JSON (which the server answers with v1 as well). A future shape is a new vendor
     /// type, never sent to a client that did not declare it; `SGAppUpdatePolicyVerifier` refuses
@@ -53,6 +60,7 @@ public struct SGEntitlementPolicyEndpoint {
         self.protocolClasses = protocolClasses
     }
 
+    #if SG_PAYMENTS
     /// An explicitly configured endpoint (`sg_config.public_policy_url`): exactly
     /// `https://host[:port]/v1/monetization`, with no userinfo, no query and no fragment. Anything
     /// else is no endpoint at all.
@@ -76,6 +84,7 @@ public struct SGEntitlementPolicyEndpoint {
     static func legacy(baseURL: URL, timeout: TimeInterval, protocolClasses: [AnyClass]?) -> SGEntitlementPolicyEndpoint {
         return SGEntitlementPolicyEndpoint(unchecked: baseURL.appendingPathComponent("monetization"), timeout: timeout, accept: SGEntitlementPolicyEndpoint.monetizationAccept, protocolClasses: protocolClasses)
     }
+    #endif
 
     /// The app-update policy endpoint of a canonical HTTPS origin (`origin(of:)`'s form,
     /// `https://host[:port]`): exactly `https://host[:port]/v1/app-policy`, no query, no fragment,
@@ -168,8 +177,10 @@ public struct SGEntitlementPolicyEndpoint {
 /// domain. There is no fallback to `entitlement_keys` or `public_key` — a build that names a public
 /// endpoint names its keys too, or has no public policy at all.
 public struct SGEntitlementPublicPolicyConfiguration {
+    #if SG_PAYMENTS
     /// `GET /v1/monetization`, as configured.
     public let endpoint: SGEntitlementPolicyEndpoint
+    #endif
     /// `GET /v1/app-policy` on the same origin, derived (`SGEntitlementPolicyEndpoint.appPolicy`),
     /// with the configured endpoint's timeout and test origin.
     public let appPolicyEndpoint: SGEntitlementPolicyEndpoint
@@ -178,6 +189,7 @@ public struct SGEntitlementPublicPolicyConfiguration {
     /// The canonical HTTPS origin both accepted policies' caches are scoped by.
     public let origin: String
 
+    #if SG_PAYMENTS
     /// nil unless the endpoint validates and EVERY key parses as P-256 (at least one): a ring with a
     /// damaged key is a misconfiguration, never a partial trust anchor.
     public init?(endpoint: SGEntitlementPolicyEndpoint, keysByKid: [String: String]) {
@@ -193,6 +205,30 @@ public struct SGEntitlementPublicPolicyConfiguration {
         self.pinnedKeys = SGEntitlementPinnedKeys(keysByKid: keysByKid, fallbackKey: nil)
         self.origin = origin
     }
+    #else
+    /// A build that sells nothing reads ONE public policy, the app-update policy, so the configured
+    /// URL (`sg_config.public_policy_url`) only names the ORIGIN that policy is fetched from: its path
+    /// is not read and nothing is ever requested at it — Make.py embeds the origin alone into such a
+    /// build (`BuildConfiguration.sg_config_for_build`). nil unless it is a plain HTTPS URL (no
+    /// userinfo, no query, no fragment) and EVERY key parses as P-256 (at least one): a ring with a
+    /// damaged key is a misconfiguration, never a partial trust anchor.
+    public init?(url: URL, keysByKid: [String: String], timeout: TimeInterval = 5.0) {
+        self.init(url: url, keysByKid: keysByKid, timeout: timeout, protocolClasses: nil)
+    }
+
+    init?(url: URL, keysByKid: [String: String], timeout: TimeInterval = 5.0, protocolClasses: [AnyClass]?) {
+        guard let origin = SGEntitlementPolicyEndpoint.origin(of: url),
+              let appPolicyEndpoint = SGEntitlementPolicyEndpoint.appPolicy(origin: origin, timeout: timeout, protocolClasses: protocolClasses),
+              !keysByKid.isEmpty,
+              keysByKid.allSatisfy({ !$0.key.isEmpty && SGEntitlementCrypto.p256X963(fromPinnedKey: $0.value) != nil })
+        else {
+            return nil
+        }
+        self.appPolicyEndpoint = appPolicyEndpoint
+        self.pinnedKeys = SGEntitlementPinnedKeys(keysByKid: keysByKid, fallbackKey: nil)
+        self.origin = origin
+    }
+    #endif
 }
 
 extension SGEntitlementPolicyTransport {

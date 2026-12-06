@@ -150,8 +150,7 @@ final class SGAppUpdateBlockPreviewController: UIViewController {
     }
 
     private func present() {
-        let storeButton: SGAppUpdateBlockViewModel.StoreButton = self.scenario.storeButton == .testFlight ? .testFlight : .appStore
-        let model = SGAppUpdateBlockViewModel(lang: self.scenario.lang, storeButton: storeButton)
+        let model = SGAppUpdateBlockViewModel(lang: self.scenario.lang, storeButton: .appStore)
         model.actions.openStore = {
             NSLog("SGAppUpdateBlockPreview action: store")
         }

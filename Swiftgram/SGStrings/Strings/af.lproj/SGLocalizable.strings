@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Inhoudinstellings";
 
 "Settings.Tabs.Header" = "OORTJIES";
 "Settings.Tabs.HideTabBar" = "Versteek Tabbalk";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium kan nie in Zenlygram gekoop word nie.";
 "Common.StarsUnavailable" = "Telegram Stars kan nie in Zenlygram gekoop word nie.";
 
-"Message.HoldToShowOrReport" = "Hou vas om te Wys of te Rapporteer.";
 
 "Auth.AccountBackupReminder" = "Maak seker jy het 'n rugsteun toegangsmetode. Hou 'n SIM vir SMS of 'n addisionele sessie aangemeld om te verhoed dat jy uitgesluit word.";
 "Auth.UnofficialAppCodeTitle" = "Jy kan die kode slegs met die amptelike app kry";

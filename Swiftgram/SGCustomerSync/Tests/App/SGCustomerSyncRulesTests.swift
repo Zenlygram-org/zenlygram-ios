@@ -38,12 +38,13 @@ final class SGCustomerSyncRulesTests: XCTestCase {
         return self.tg
     }
 
-    /// The bundled v1 uz text with clearly fake operator values.
+    /// The bundled current uz text (the only one a build without purchase code bundles) with clearly fake
+    /// operator values.
     private func text() throws -> SGConsentRenderedText {
         let root = try XCTUnwrap(SGCustomerSyncConfig.bundledConsentRootURL())
         let repository = try SGConsentTextRepository.load(rootURL: root).get()
         let values = SGConsentOperatorValues.fromConfig(name: "Test Operator LLC", stir: "123456789", responsiblePerson: "Test Person", contactEmail: "privacy@example.test")
-        return try XCTUnwrap(repository.render(version: 1, locale: .uz, operatorValues: values))
+        return try XCTUnwrap(repository.render(version: repository.currentVersion, locale: .uz, operatorValues: values))
     }
 
     @discardableResult

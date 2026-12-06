@@ -15,8 +15,9 @@ public enum SGEntitlementCapability: String, CaseIterable, Hashable {
     /// What was already retained is read and removed with no gate, in every mode. The server's
     /// capability list does not change for this.
     case editHistory = "edithistory"
-    /// AI Assistant. Refused by this build (`refusedByThisBuild`): it ships only in a release that
-    /// removes `.ai` from that set, never by the server alone.
+    /// A server string for an AI assistant. The app has no AI assistant (the module was removed) and
+    /// no action maps to this capability; it is also refused (`refusedByThisBuild`), so a server
+    /// string can never switch anything on.
     case ai = "ai"
 
     /// The operator escape hatch: `ent: ["*"]` grants everything, including strings this build has
@@ -94,9 +95,6 @@ public enum SGEntitlementGatedAction: String, CaseIterable, Hashable {
     /// still decide first. The Postbox replay reads this decision through the app-group flag
     /// (`SGEntitlementRetainedHistoryCapture`), since TelegramCore cannot link this module.
     case createRetainedHistoryRecord
-    /// Anything in `SGAIAssistant`. The feature holds no pre-existing user data, so the whole
-    /// feature is gated rather than only its create path.
-    case useAIAssistant
 
     public var capability: SGEntitlementCapability {
         switch self {
@@ -108,8 +106,6 @@ public enum SGEntitlementGatedAction: String, CaseIterable, Hashable {
             return .tasks
         case .createRetainedHistoryRecord:
             return .editHistory
-        case .useAIAssistant:
-            return .ai
         }
     }
 }

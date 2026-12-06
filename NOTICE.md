@@ -24,13 +24,12 @@ The code inherited from both remains under the copyright of its authors.
 
 Parts of the following features were ported from Novagram (https://github.com/Novagramorg/iOS), another client
 derived from Telegram for iOS: Chat Lock, Secret Vault, Tasks, the unread reminder, auto-accept of join
-requests, the proxy pool, the helper-bot list, the edit history of messages, round video from the gallery, the
-foreign-number filter, and the icons and NEW badge of the settings rows. That code is mainly in
+requests, the edit history of messages, round video from the gallery, the foreign-number filter, and the icons
+and NEW badge of the settings rows. That code is mainly in
 `Swiftgram/SGChatLock`, `Swiftgram/SGSecretVault`, `Swiftgram/SGTasks`, `Swiftgram/SGUnreadReminder`,
-`Swiftgram/SGAutoAccept`, `Swiftgram/SGAutoProxy`, `Swiftgram/SGEditedHistory`,
+`Swiftgram/SGAutoAccept`, `Swiftgram/SGEditedHistory`,
 `Swiftgram/SGRoundVideoFromGallery`, `Swiftgram/SGForeignUserBlock`,
-`Swiftgram/SGItemListUI/Sources/SGSettingsIcons.swift`, `Swiftgram/SGItemListUI/Sources/SGNewBadgeComponent.swift`,
-`Swiftgram/SGSettingsUI/Sources/SGHelperBotsController.swift` and
+`Swiftgram/SGItemListUI/Sources/SGSettingsIcons.swift`, `Swiftgram/SGItemListUI/Sources/SGNewBadgeComponent.swift` and
 `submodules/TelegramCore/Sources/SyncCore/SyncCore_EditedMessageHistoryAttribute.swift`, with smaller pieces in
 the upstream files those features modify. Much of it keeps Novagram's names `Fenixuz` and `fenix` in
 identifiers and comments; some of the ported files carry no such marker.
@@ -55,6 +54,7 @@ the files listed further down that differ are not inputs of the build.
 | 12.9.2 | 6708 | `appstore/12.9.2-6708` | 2026-11-14 |
 | 12.9.2 | 6717 | `appstore/12.9.2-6717` | 2026-11-15 |
 | 12.9.2 | 6722 | `appstore/12.9.2-6722` | 2026-11-17 |
+| 12.9.2 | 6762 | `appstore/12.9.2-6762` | 2026-12-06 |
 
 Left out are files that are not part of the shipped app:
 

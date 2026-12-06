@@ -40,12 +40,20 @@ public func sgEntitlementGate(
         // The subscription is live and this capability is not in it. There is nothing to sell, so
         // say nothing: a feature in this state must not have had a visible entry point to begin with.
         return false
+    #if SG_PAYMENTS
     case let .blocked(reason):
         sgPresentPayWall(context: context, degradedReason: reason, present: present)
         return false
+    #else
+    case .blocked:
+        // Never the answer in a build that sells nothing: its decision cannot degrade, so no create
+        // is ever blocked — and there is no paywall, notice or purchase copy to present.
+        return false
+    #endif
     }
 }
 
+#if SG_PAYMENTS
 /// The paywall, plus the one-line reason the user is seeing it.
 ///
 /// The reason is shown as a toast rather than folded into the paywall copy: the paywall is upstream
@@ -86,6 +94,7 @@ public func sgPresentPayWall(
     SGAnalytics.notePaywallEntry(.featureGate)
     present(payWallController)
 }
+#endif
 
 /// Renders an `SGEntitlementMessage` with the user's language. The module deliberately carries only
 /// the key, so every string stays in `SGStrings` (en + ru + uz).

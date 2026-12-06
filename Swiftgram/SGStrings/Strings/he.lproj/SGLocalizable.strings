@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "הגדרות תוכן";
 
 "Settings.Tabs.Header" = "כרטיסיות";
 "Settings.Tabs.HideTabBar" = "הסתר סרגל לשוניים";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "לא ניתן לרכוש Telegram Premium ב־Zenlygram.";
 "Common.StarsUnavailable" = "לא ניתן לרכוש Telegram Stars ב־Zenlygram.";
 
-"Message.HoldToShowOrReport" = "החזק כדי להציג או לדווח.";
 
 "Auth.AccountBackupReminder" = "ודא שיש לך שיטת גישה לגיבוי. שמור כרטיס SIM ל-SMS או פתח סשן נוסף כדי למנוע חסימה.";
 "Auth.UnofficialAppCodeTitle" = "תוכל לקבל את הקוד רק דרך האפליקציה הרשמית";

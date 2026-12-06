@@ -9,7 +9,7 @@ import PresentationDataUtils
 import AlertUI
 import UndoUI
 import SGEntitlementUI
-import SGPayWall
+import SGLinkAccount
 import SGBindAttest
 #if canImport(SGEntitlement)
 import SGEntitlement

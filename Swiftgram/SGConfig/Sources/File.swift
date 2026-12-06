@@ -13,7 +13,12 @@ public struct SGConfig: Codable {
     public var webappUrl: String = "https://my.swiftgram.app"
     public var botUsername: String = "SwiftgramBot"
     public var publicKey: String?
+    // Zenlygram — the product list and the Apple-backend flag are read only by a build that sells
+    // (`SG_PAYMENTS`, //Telegram:paymentsSetting): a build that sells nothing neither decodes nor
+    // names them, and Make.py leaves both keys out of the sg_config it embeds (Guideline 5.6).
+    #if SG_PAYMENTS
     public var iaps: [String] = []
+    #endif
     // MARK: Zenlygram — entitlement signing keys, `kid` -> PEM (or base64 SPKI DER). Design 4.6 ships
     // TWO pinned keys (the active one and the next one) so a server-side key rotation lands without an
     // App Store release. `publicKey` stays as the single-key fallback (see SGEntitlementPinnedKeys).
@@ -32,12 +37,14 @@ public struct SGConfig: Codable {
     // See `SGEntitlementPublicPolicyConfiguration`.
     public var publicPolicyUrl: String?
     public var publicPolicyKeys: [String: String]?
+    #if SG_PAYMENTS
     // MARK: Zenlygram — the explicit switch for every Apple operation (StoreKit listener, snapshot,
     // provenance re-read, attach outbox drain/delivery, Restore, products, purchase) and for the
     // StoreKit fallback grant. Build-only and false unless `sg_config` says JSON `true`: an
     // authenticated configuration and a product list are NOT activation authority on their own. See
     // `SGEntitlementAppleBackendConfiguration`.
     public var appleBackendEnabled: Bool = false
+    #endif
     // MARK: Zenlygram — customer data (design 40 §3, contract §5.4 / §6.1). `consent_mode` is a build-time
     // fact the server never toggles: `required` (the default, also when absent) or `optional`; any other
     // string is kept as written so the consumer can refuse it (BuildConfiguration.py refuses it first).
@@ -72,12 +79,16 @@ public struct SGConfig: Codable {
         case webappUrl
         case botUsername
         case publicKey
+        #if SG_PAYMENTS
         case iaps
+        #endif
         case entitlementKeys
         case privacyPolicyUrl
         case publicPolicyUrl
         case publicPolicyKeys
+        #if SG_PAYMENTS
         case appleBackendEnabled
+        #endif
         #if SG_LENTA
         case lentaIaps
         #endif
@@ -146,9 +157,11 @@ extension SGConfig {
         if let value = try? container.decodeIfPresent(String.self, forKey: .publicKey) {
             self.publicKey = value
         }
+        #if SG_PAYMENTS
         if let value = try? container.decodeIfPresent([String].self, forKey: .iaps) {
             self.iaps = value
         }
+        #endif
         if let value = try? container.decodeIfPresent([String: String].self, forKey: .entitlementKeys) {
             self.entitlementKeys = value
         }
@@ -161,9 +174,11 @@ extension SGConfig {
         if let value = try? container.decodeIfPresent([String: String].self, forKey: .publicPolicyKeys) {
             self.publicPolicyKeys = value
         }
+        #if SG_PAYMENTS
         if let value = try? container.decodeIfPresent(Bool.self, forKey: .appleBackendEnabled) {
             self.appleBackendEnabled = value
         }
+        #endif
         #if SG_LENTA
         if let value = try? container.decodeIfPresent([String].self, forKey: .lentaIaps) {
             self.lentaIaps = value

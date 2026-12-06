@@ -128,7 +128,7 @@ class DeviceFlagBazelArgumentTests(unittest.TestCase):
             created.append(command_line)
             return command_line
 
-        resolved = SimpleNamespace(lenta_applinks_host=None, lenta_telegram_login_app_id=None)
+        resolved = SimpleNamespace(lenta_applinks_host=None, lenta_telegram_login_app_id=None, sells_in_app_purchases=False)
         with mock.patch.object(Make, 'BazelCommandLine', side_effect=fake_command_line), \
                 mock.patch.object(Make, 'resolve_configuration', return_value=resolved) as resolve:
             Make.build(bazel='synthetic-bazel', arguments=arguments)

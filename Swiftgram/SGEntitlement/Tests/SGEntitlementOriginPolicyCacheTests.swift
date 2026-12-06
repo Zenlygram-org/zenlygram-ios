@@ -3,6 +3,8 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — an authenticated build without an explicit public policy caches the signed monetization
 /// policy under its backend origin's own key (`zg.ent.policy.v1@<authority>`, the store's
 /// `SGEntitlementStoreScope`), like every other origin-bound item. The bare legacy key — and another
@@ -119,3 +121,5 @@ final class SGEntitlementOriginPolicyCacheTests: XCTestCase {
         XCTAssertNil(self.policyDefaults.string(forKey: SGEntitlementPolicyStore.defaultsKey), "the bare legacy key was written")
     }
 }
+
+#endif

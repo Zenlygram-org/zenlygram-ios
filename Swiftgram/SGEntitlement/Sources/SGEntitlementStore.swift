@@ -169,6 +169,9 @@ public final class SGEntitlementStore {
     static let enclaveKeyAccount = "device.enclave.v1"
     static let softwareKeyAccount = "device.softkey.v1"
     static let clockMarkAccount = "clock.mark.v1"
+    // The attach outbox and the two local grace records belong to the purchase code: a build that
+    // sells nothing (`SG_PAYMENTS` off) neither names nor reads nor writes them.
+    #if SG_PAYMENTS
     static let outboxAccount = "apple.outbox.v1"
     /// `SGEntitlementLocalGrace` — per install, like the clock mark; never cleared by a logout and
     /// never scoped by origin.
@@ -177,6 +180,7 @@ public final class SGEntitlementStore {
     /// first evaluation under a PAID policy). Per install, never cleared by a logout and never scoped
     /// by origin, exactly like `localGraceAccount`.
     static let paidModeMarkAccount = "grace.firstpaid.v1"
+    #endif
     static let sessionAccountPrefix = "session.v1."
 
     /// Keychain-less builds only (fake-codesigned simulator / DEBUG, exactly
@@ -190,7 +194,9 @@ public final class SGEntitlementStore {
     private let deviceIdItem: String
     private let enclaveKeyItem: String
     private let softwareKeyItem: String
+    #if SG_PAYMENTS
     private let outboxItem: String
+    #endif
 
     private let defaults: UserDefaults?
     private let keychain: SGEntitlementKeychainAccess
@@ -210,7 +216,9 @@ public final class SGEntitlementStore {
         self.deviceIdItem = scope.scopedKey(SGEntitlementStore.deviceIdAccount)
         self.enclaveKeyItem = scope.scopedKey(SGEntitlementStore.enclaveKeyAccount)
         self.softwareKeyItem = scope.scopedKey(SGEntitlementStore.softwareKeyAccount)
+        #if SG_PAYMENTS
         self.outboxItem = scope.scopedKey(SGEntitlementStore.outboxAccount)
+        #endif
     }
 
     // MARK: - Raw item access
@@ -346,6 +354,7 @@ public final class SGEntitlementStore {
         return false
     }
 
+    #if SG_PAYMENTS
     /// The local grace record (`SGEntitlementLocalGrace`), or nil when this install has never
     /// evaluated. Written once by the main app; extensions only read it. Survives logout, account
     /// switches, an app-group defaults wipe and a reinstall — only a Keychain wipe resets it.
@@ -394,6 +403,7 @@ public final class SGEntitlementStore {
         }
         return false
     }
+    #endif
 
     // MARK: - Per-Telegram-account session
 

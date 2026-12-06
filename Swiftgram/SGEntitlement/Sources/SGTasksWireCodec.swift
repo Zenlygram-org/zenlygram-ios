@@ -947,13 +947,38 @@ enum SGTasksWireCodec {
         )
     }
 
-    /// The batch request body: `{"schema_version":1,"batch_id":"…","mutations":[item…]` +
-    /// optional `,"creation_proof":{"jws":…}` + `}`. A `user` item is its sealed bytes unchanged, a
-    /// `migration` item `{"origin":"migration",` + the sealed bytes without their first `{`, so the
-    /// sealed bytes always travel byte for byte. `creationProof` (already length-checked by the
-    /// caller) is added only with a create and only while the body stays within
-    /// `maxBatchRequestBytes`: it is optional evidence, the items are not.
+    /// The batch request body: `{"schema_version":1,"batch_id":"…","mutations":[item…]` + `}`. A
+    /// `user` item is its sealed bytes unchanged, a `migration` item `{"origin":"migration",` + the
+    /// sealed bytes without their first `{`, so the sealed bytes always travel byte for byte. The
+    /// body of every batch in a build that sells nothing: it carries no `creation_proof`.
+    static func batchBody(_ request: SGTasksWire.MutationBatchRequest) -> Data {
+        var bytes = self.batchItems(request)
+        bytes.append(UInt8(ascii: "}"))
+        return Data(bytes)
+    }
+
+    #if SG_PAYMENTS
+    /// `batchBody(_:)` with an optional `,"creation_proof":{"jws":…}` before the closing `}` (a build
+    /// that sells only). `creationProof` (already length-checked by the caller) is added only with a
+    /// create and only while the body stays within `maxBatchRequestBytes`: it is optional evidence,
+    /// the items are not.
     static func batchBody(_ request: SGTasksWire.MutationBatchRequest, creationProof: String?) -> Data {
+        var bytes = self.batchItems(request)
+        if let creationProof, request.containsCreation {
+            var proof = Array(",\"creation_proof\":{\"jws\":".utf8)
+            SGTasksJSON.appendString(creationProof, to: &proof)
+            proof.append(UInt8(ascii: "}"))
+            if bytes.count + proof.count + 1 <= SGTasksWire.maxBatchRequestBytes {
+                bytes.append(contentsOf: proof)
+            }
+        }
+        bytes.append(UInt8(ascii: "}"))
+        return Data(bytes)
+    }
+    #endif
+
+    /// `{"schema_version":1,"batch_id":"…","mutations":[item…]`: the batch body up to its closing `}`.
+    private static func batchItems(_ request: SGTasksWire.MutationBatchRequest) -> [UInt8] {
         var bytes = Array("{\"schema_version\":1,\"batch_id\":".utf8)
         SGTasksJSON.appendString(request.batchId.rawValue, to: &bytes)
         bytes.append(contentsOf: Array(",\"mutations\":[".utf8))
@@ -970,16 +995,7 @@ enum SGTasksWireCodec {
             }
         }
         bytes.append(UInt8(ascii: "]"))
-        if let creationProof, request.containsCreation {
-            var proof = Array(",\"creation_proof\":{\"jws\":".utf8)
-            SGTasksJSON.appendString(creationProof, to: &proof)
-            proof.append(UInt8(ascii: "}"))
-            if bytes.count + proof.count + 1 <= SGTasksWire.maxBatchRequestBytes {
-                bytes.append(contentsOf: proof)
-            }
-        }
-        bytes.append(UInt8(ascii: "}"))
-        return Data(bytes)
+        return bytes
     }
 }
 

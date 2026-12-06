@@ -716,8 +716,8 @@ public enum SGTasksWire {
         /// The request's `Idempotency-Key` too.
         public let batchId: SGTasksWire.UUID
         public let items: [Item]
-        /// UTF-8 bytes of the request body WITHOUT `creation_proof` (a proof is added only while
-        /// the body stays within `maxBatchRequestBytes`).
+        /// UTF-8 bytes of the request body WITHOUT `creation_proof` (a build that sells adds a proof
+        /// only while the body stays within `maxBatchRequestBytes`; a build that sells nothing never).
         public let bodyBytes: Int
 
         /// Throws `ValidationError` for 0 or more than `maxBatchItems` items, a repeated mutation id,

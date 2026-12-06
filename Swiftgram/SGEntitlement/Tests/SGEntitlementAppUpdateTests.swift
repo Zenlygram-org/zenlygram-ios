@@ -73,8 +73,14 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
     }
 
     private var publicPolicy: SGEntitlementPublicPolicyConfiguration {
+        #if SG_PAYMENTS
         let endpoint = SGEntitlementPolicyEndpoint(url: URL(string: "https://\(self.host)/v1/monetization")!, protocolClasses: [SGPolicyStubProtocol.self])!
         return SGEntitlementPublicPolicyConfiguration(endpoint: endpoint, keysByKid: SGEntitlementTestToken.pinned(self.publicKey, kid: self.kid).keysByKid)!
+        #else
+        // A build that sells nothing takes only the ORIGIN of the configured URL (the same URL a
+        // selling build is configured with): nothing is ever requested at its path.
+        return SGEntitlementPublicPolicyConfiguration(url: URL(string: "https://\(self.host)/v1/monetization")!, keysByKid: SGEntitlementTestToken.pinned(self.publicKey, kid: self.kid).keysByKid, protocolClasses: [SGPolicyStubProtocol.self])!
+        #endif
     }
 
     private var origin: String {
@@ -85,8 +91,10 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         return SGEntitlementPolicyStore.originKey(self.origin, baseKey: SGEntitlementPolicyStore.appUpdateDefaultsKey)
     }
 
+    /// The monetization policy's slot, spelled out: a build that sells nothing has no constant for
+    /// it, and must never write it either.
     private var monetizationKey: String {
-        return SGEntitlementPolicyStore.originKey(self.origin)
+        return "zg.ent.policy.v1@\(self.origin)"
     }
 
     private var remindedKey: String {
@@ -154,9 +162,11 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         return await entitlement.performAppUpdatePolicyRefresh(transport: .live(self.publicPolicy.appPolicyEndpoint), uptime: uptime)
     }
 
+    #if SG_PAYMENTS
     private func refreshMonetization(_ entitlement: SGEntitlement, uptime: TimeInterval) async -> SGEntitlementPolicyRefreshAttempt {
         return await entitlement.performPolicyRefresh(transport: .live(self.publicPolicy.endpoint), uptime: uptime)
     }
+    #endif
 
     /// `XCTAssertEqual` cannot `await` inside its autoclosure: the attempt is bound first.
     private func expectAppPolicyRefresh(_ entitlement: SGEntitlement, uptime: TimeInterval, toBe expected: SGEntitlementPolicyRefreshAttempt, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) async {
@@ -164,10 +174,12 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         XCTAssertEqual(attempt, expected, message, file: file, line: line)
     }
 
+    #if SG_PAYMENTS
     private func expectMonetizationRefresh(_ entitlement: SGEntitlement, uptime: TimeInterval, toBe expected: SGEntitlementPolicyRefreshAttempt, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) async {
         let attempt = await self.refreshMonetization(entitlement, uptime: uptime)
         XCTAssertEqual(attempt, expected, message, file: file, line: line)
     }
+    #endif
 
     private func settle(_ seconds: TimeInterval) async {
         try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
@@ -192,8 +204,10 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         XCTAssertEqual(self.policyDefaults.string(forKey: self.appPolicyKey), token, "the exact signed bytes under zg.app.policy.v1@<origin>")
         XCTAssertNil(self.policyDefaults.string(forKey: self.monetizationKey), "the monetization slot is untouched")
         XCTAssertNil(self.policyDefaults.string(forKey: SGEntitlementPolicyStore.appUpdateDefaultsKey), "the bare key is never written")
+        #if SG_PAYMENTS
         XCTAssertNil(entitlement.signedMonetizationPolicy, "an app-update policy is never the monetization policy")
         XCTAssertEqual(entitlement.monetizationMode, .free)
+        #endif
 
         let requests = SGPolicyStubProtocol.requests
         XCTAssertEqual(requests.count, 1)
@@ -219,8 +233,10 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         await self.expectAppPolicyRefresh(entitlement, uptime: 1_000, toBe: .rejected, "wrongPurpose: a monetization policy never decides whether the app may open")
         XCTAssertNil(entitlement.signedAppUpdatePolicy)
         XCTAssertEqual(entitlement.appUpdateDecision, .none)
+        #if SG_PAYMENTS
         await self.expectMonetizationRefresh(entitlement, uptime: 1_000, toBe: .rejected, "wrongPurpose: an app-update policy never sets the mode")
         XCTAssertNil(entitlement.signedMonetizationPolicy)
+        #endif
         XCTAssertNil(self.policyDefaults.string(forKey: self.appPolicyKey))
         XCTAssertNil(self.policyDefaults.string(forKey: self.monetizationKey))
     }
@@ -278,6 +294,7 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
 
     // MARK: - Gate isolation
 
+    #if SG_PAYMENTS
     func test_theAppPolicyGateIsItsOwn() async {
         self.serve(appPolicy: self.appPolicy(revision: 1), monetization: self.monetization("free", revision: 0))
         let entitlement = self.makeEntitlement()
@@ -289,6 +306,7 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         await self.expectMonetizationRefresh(entitlement, uptime: 1_001, toBe: .skipped, "the app-policy attempt did not reset the monetization cooldown either")
         XCTAssertEqual(SGPolicyStubProtocol.requests.map { $0.url?.path ?? "" }, ["/v1/app-policy", "/v1/monetization", "/v1/app-policy"])
     }
+    #endif
 
     // MARK: - Cadence
 
@@ -324,6 +342,7 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         return (transport, { counter.value }, fetched)
     }
 
+    #if SG_PAYMENTS
     func test_theSilentPushNeverFetchesTheAppPolicy_foregroundAndTheTimerTickDo() async {
         let entitlement = self.makeEntitlement()
         let monetization = self.counting(self.monetization("free", revision: 0), description: "the monetization policy was fetched")
@@ -369,6 +388,56 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         XCTAssertEqual(nextMonetization.fetches(), 1)
         XCTAssertEqual(nextAppPolicy.fetches(), 1)
     }
+    #else
+    /// A build that sells nothing has ONE public policy. The silent push asks for no policy at all;
+    /// the foreground and the periodic tick ask for the app-update policy only; and no request ever
+    /// goes to the monetization path, from any of the three.
+    func test_inABuildThatSellsNothing_noTriggerEverAsksForAMonetizationPolicy() async {
+        let entitlement = self.makeEntitlement()
+        let appPolicy = self.counting(self.appPolicy(revision: 1), description: "the app-update policy was fetched")
+        entitlement.installAppUpdatePolicyTransportForTesting(appPolicy.transport)
+        entitlement.setAccounts(SGEntitlementAccounts(primary: nil, all: []))
+
+        let answered = self.expectation(description: "the push answered")
+        entitlement.handleSilentPush(completion: { _ in
+            answered.fulfill()
+        })
+        await self.fulfillment(of: [answered], timeout: 5)
+        await self.settle(0.5)
+        XCTAssertEqual(appPolicy.fetches(), 0, "NEVER the app-update policy: a background wake spends nothing on a block the user cannot see")
+
+        // Before the first idle window nothing reaches the network (invariant I1).
+        entitlement.applicationDidBecomeActive()
+        entitlement.policyRefreshTimerDidFire()
+        await self.settle(0.5)
+        XCTAssertEqual(appPolicy.fetches(), 0)
+
+        entitlement.markFirstIdlePassedForTesting()
+        entitlement.applicationDidBecomeActive()
+        await self.fulfillment(of: [appPolicy.fetched], timeout: 5)
+        XCTAssertEqual(appPolicy.fetches(), 1, "foreground: the app-policy GET (stagger collapsed to 0 here)")
+        XCTAssertEqual(entitlement.signedAppUpdatePolicy?.revision, 1)
+
+        entitlement.policyRefreshTimerDidFire()
+        await self.settle(0.5)
+        XCTAssertEqual(appPolicy.fetches(), 1, "a tick inside the 60 s cooldown sends nothing")
+
+        // A fresh launch's tick fetches the app policy.
+        let next = self.makeEntitlement()
+        let nextAppPolicy = self.counting(self.appPolicy(revision: 1), description: "next: app policy")
+        next.installAppUpdatePolicyTransportForTesting(nextAppPolicy.transport)
+        next.markFirstIdlePassedForTesting()
+        next.policyRefreshTimerDidFire()
+        await self.fulfillment(of: [nextAppPolicy.fetched], timeout: 5)
+        await self.settle(0.5)
+        XCTAssertEqual(nextAppPolicy.fetches(), 1)
+
+        // The app-update transport is scripted, so the stubbed origin saw no request at all: nothing
+        // asked it for a monetization policy, and nothing was stored in that policy's slot.
+        XCTAssertEqual(SGPolicyStubProtocol.requests.map { $0.url?.path ?? "" }, [])
+        XCTAssertNil(self.policyDefaults.string(forKey: self.monetizationKey))
+    }
+    #endif
 
     /// update_policy_spec §7 "refresh still ticking while blocked": a block pauses nothing. With a blocking
     /// policy accepted (`appUpdateDecision == .block`), the periodic tick and a foreground each still issue
@@ -387,14 +456,20 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         let ticking = self.makeEntitlement(installed: "12.9.2")
         await self.expectAppPolicyRefresh(ticking, uptime: earlier, toBe: .adopted)
         XCTAssertEqual(ticking.appUpdateDecision, blocked, "premise: blocked")
-        let tickMonetization = self.counting(self.monetization("free", revision: 0), description: "tick: monetization")
         let tickAppPolicy = self.counting(corrected(2), description: "tick: the app policy is fetched while blocked")
+        #if SG_PAYMENTS
+        let tickMonetization = self.counting(self.monetization("free", revision: 0), description: "tick: monetization")
         ticking.installPolicyTransportForTesting(tickMonetization.transport)
+        #endif
         ticking.installAppUpdatePolicyTransportForTesting(tickAppPolicy.transport)
         let liftedByTick = XCTNSNotificationExpectation(name: SGAppUpdate.decisionDidChange)
         ticking.markFirstIdlePassedForTesting()
         ticking.policyRefreshTimerDidFire()
+        #if SG_PAYMENTS
         await self.fulfillment(of: [tickMonetization.fetched, tickAppPolicy.fetched, liftedByTick], timeout: 5)
+        #else
+        await self.fulfillment(of: [tickAppPolicy.fetched, liftedByTick], timeout: 5)
+        #endif
         XCTAssertEqual(tickAppPolicy.fetches(), 1, "the tick fetched the app policy while blocked")
         XCTAssertEqual(ticking.appUpdateDecision, lifted, "the corrected policy lifted the block")
 
@@ -403,14 +478,20 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         let foregrounded = self.makeEntitlement(installed: "12.9.2")
         await self.expectAppPolicyRefresh(foregrounded, uptime: earlier, toBe: .adopted)
         XCTAssertEqual(foregrounded.appUpdateDecision, blocked, "premise: blocked again")
-        let foregroundMonetization = self.counting(self.monetization("free", revision: 0), description: "foreground: monetization")
         let foregroundAppPolicy = self.counting(corrected(4), description: "foreground: the app policy is fetched while blocked")
+        #if SG_PAYMENTS
+        let foregroundMonetization = self.counting(self.monetization("free", revision: 0), description: "foreground: monetization")
         foregrounded.installPolicyTransportForTesting(foregroundMonetization.transport)
+        #endif
         foregrounded.installAppUpdatePolicyTransportForTesting(foregroundAppPolicy.transport)
         let liftedByForeground = XCTNSNotificationExpectation(name: SGAppUpdate.decisionDidChange)
         foregrounded.markFirstIdlePassedForTesting()
         foregrounded.applicationDidBecomeActive()
+        #if SG_PAYMENTS
         await self.fulfillment(of: [foregroundMonetization.fetched, foregroundAppPolicy.fetched, liftedByForeground], timeout: 5)
+        #else
+        await self.fulfillment(of: [foregroundAppPolicy.fetched, liftedByForeground], timeout: 5)
+        #endif
         XCTAssertEqual(foregroundAppPolicy.fetches(), 1, "the foreground fetched the app policy while blocked")
         XCTAssertEqual(foregrounded.appUpdateDecision, lifted)
         XCTAssertEqual(SGAppUpdate(entitlement: self.makeEntitlement(installed: "12.9.2")).restoreDecision(), lifted, "the lift is persisted")
@@ -486,8 +567,12 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         XCTAssertEqual(entitlement.appUpdateDecision, .block(self.constraint("99.0", "99.0")))
 
         // The next build ships a ring without this kid: the stored block verifies no more.
+        #if SG_PAYMENTS
         let rotatedEndpoint = SGEntitlementPolicyEndpoint(url: URL(string: "\(self.origin)/v1/monetization")!, protocolClasses: [SGPolicyStubProtocol.self])!
         let rotated = SGEntitlementPublicPolicyConfiguration(endpoint: rotatedEndpoint, keysByKid: SGEntitlementTestToken.pinned(P256.Signing.PrivateKey(), kid: "k2026b").keysByKid)!
+        #else
+        let rotated = SGEntitlementPublicPolicyConfiguration(url: URL(string: "\(self.origin)/v1/monetization")!, keysByKid: SGEntitlementTestToken.pinned(P256.Signing.PrivateKey(), kid: "k2026b").keysByKid, protocolClasses: [SGPolicyStubProtocol.self])!
+        #endif
         let relaunched = SGEntitlement(
             store: self.store,
             scheduler: SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.schedulerSuite)),

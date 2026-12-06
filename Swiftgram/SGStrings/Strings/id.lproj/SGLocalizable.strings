@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Pengaturan Konten";
 
 "Settings.Tabs.Header" = "TABS";
 "Settings.Tabs.HideTabBar" = "Sembunyikan Tab bar";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium tidak dapat dibeli di Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars tidak dapat dibeli di Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Tahan untuk Menampilkan atau Melaporkan.";
 
 "Auth.AccountBackupReminder" = "Pastikan Anda memiliki metode akses cadangan. Simpan SIM untuk SMS atau sesi tambahan yang masuk untuk menghindari terkunci.";
 "Auth.UnofficialAppCodeTitle" = "Anda hanya dapat mendapatkan kode dengan aplikasi resmi";

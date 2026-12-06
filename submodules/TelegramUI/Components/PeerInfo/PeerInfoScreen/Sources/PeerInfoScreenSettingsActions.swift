@@ -51,24 +51,29 @@ extension PeerInfoScreenNode {
         case .swiftgramPro:
             // MARK: Zenlygram — the row is titled "Zenlygram Pro", so it opens the Zenlygram Pro
             // screen itself, pushed like every other row on this screen so it slides in from the
-            // right. `makeSGProEntryController` decides which screen: with the Apple backend held
-            // (`apple_backend_enabled: false`, a build without the product pair) everyone gets the
-            // status screen ("free for everyone", nothing sold); with it on, a non-holder gets the
-            // paywall (plans, the four features, purchase, Restore, Apple's subscription management)
-            // while the signed policy is PAID, and someone who already holds Pro or is billed by
-            // Apple gets the status screen, which shows what they have. While the policy is FREE a
-            // non-holder has no row at all (`sgProEntryIsVisible`, PeerInfoSettingsItems.swift), so
-            // the nil arm is only reached by a tap that raced the policy flip: nothing to open. The
-            // status screen is also at Settings ▸ Zenlygram ▸ ZENLYGRAM PRO.
+            // right. `makeSGProEntryController` decides which screen: with the Apple backend on, a
+            // non-holder gets the paywall (plans, the four features, purchase, Restore, Apple's
+            // subscription management) while the signed policy is PAID, and someone who already
+            // holds Pro or is billed by Apple gets the status screen, which shows what they have.
+            // While the policy is FREE a non-holder has no row at all, and a build whose Apple
+            // backend is held (`apple_backend_enabled: false`, a build without the product pair)
+            // never has one (`sgProEntryIsVisible`, PeerInfoSettingsItems.swift), so the nil arm is
+            // only reached by a tap that raced the policy flip: nothing to open. The status screen
+            // is also at Settings ▸ Zenlygram ▸ ZENLYGRAM PRO.
             //
             // It used to open `makeSGProController` — upstream Swiftgram's free-extras screen (App
             // Icons, App Badge, Accounts Backup), which contains no subscription state, no Subscribe
             // button, no Restore and none of the four features Zenlygram Pro sells. The branch it sat
             // behind was dead anyway: `SGStatus.minimumStatus` is 2 and every writer clamps to it, so
             // `immediateSGStatus.status > 1` is statically true and the paywall arm never ran.
+            #if SG_PAYMENTS
             if let proEntryController = self.context.sharedContext.makeSGProEntryController(context: self.context) {
                 self.controller?.push(proEntryController)
             }
+            #else
+            // No Pro screen exists in a build without SG_PAYMENTS, and no row leads here.
+            break
+            #endif
         case .avatar:
             self.controller?.openAvatarForEditing()
         case .edit:

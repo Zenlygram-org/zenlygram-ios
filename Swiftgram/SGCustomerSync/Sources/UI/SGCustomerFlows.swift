@@ -111,11 +111,18 @@ enum SGCustomerFlows {
         guard let mode = SGCustomerSync.shared.consentMode else {
             return
         }
+        #if SG_PAYMENTS
+        let textKey = sgWithdrawConfirmTextKey(SGEntitlement.shared.isAppleBackendEnabled)
+        #else
+        // A build that sells nothing has no subscription to name (and no code that could ask).
+        let textKey = sgWithdrawConfirmTextKey(false)
+        #endif
         let alert = SGCustomerAlert.withdrawConfirmation(
             lang: lang,
             unsentChanges: SGTasksCloudRepository.unsentChangeCount(accountPeerId: accountPeerId),
             mode: mode,
             isLinked: SGEntitlement.shared.isLinked(accountPeerId: accountPeerId),
+            textKey: textKey,
             withdraw: { [weak presenter] in
                 if SGCustomerFlows.withdraw(accountPeerId: accountPeerId, tg: tg, locale: locale) {
                     withdrew?()
@@ -240,6 +247,11 @@ enum SGCustomerFlows {
 
     static func myDataModel(accountPeerId: Int64, lang: String) -> SGMyDataViewModel {
         let model = SGMyDataViewModel(lang: lang)
+        // A build that cannot sell through the App Store locks nothing, so the server's "locked" record is left out
+        // (a build constant); a record of an actual grant is shown in every build.
+        #if SG_PAYMENTS
+        model.showsSubscriptionWithoutGrant = SGEntitlement.shared.isAppleBackendEnabled
+        #endif
         let loader = SGMyDataLoader(accountPeerId: accountPeerId)
         model.lifetime.append(loader)
         model.reload = { [weak model, weak loader] in
@@ -291,14 +303,21 @@ enum SGCustomerFlows {
         // shares (`sgProEntryIsVisible` is `sgProSurfacesVisible` with the Settings row's `holdsPro`: an active or
         // billing-retry StoreKit status, a manageable snapshot, or a genuine grant). A subscriber who paid under
         // another Apple ID and linked keeps the warning after a flip back to free: that subscription does keep
-        // renewing. `isAppleBackendEnabled` stays in front because `sgProSurfacesVisible` is true with the Apple
-        // backend HELD (`apple_backend_enabled: false`): nothing was ever sold through the App Store for this app,
-        // and while the policy is FREE a non-holder has no subscription to be warned about — no Pro-branded chrome
-        // either way. The emphasis alone follows StoreKit's own evidence on this device.
+        // renewing. `isAppleBackendEnabled` stays in front although `sgProSurfacesVisible` is false with the Apple
+        // backend HELD too (`apple_backend_enabled: false`, since 2026-11-18): the paragraph is about an App Store
+        // subscription, and nothing was ever sold through the App Store for such a build. While the policy is FREE a
+        // non-holder has no subscription to be warned about — no Pro-branded chrome either way. The emphasis alone
+        // follows StoreKit's own evidence on this device.
+        #if SG_PAYMENTS
         let entitlement = SGEntitlement.shared
         let hasManageableStoreKitSubscription = entitlement.manageableStoreKitSnapshot != nil
         let showsBilling = entitlement.isAppleBackendEnabled && context.sharedContext.sgProEntryIsVisible(context: context)
         let model = SGAccountDeleteViewModel(lang: lang, state: state, billingEmphasised: hasManageableStoreKitSubscription, showsBilling: showsBilling)
+        #else
+        // A build without SG_PAYMENTS has sold nothing through the App Store: its deletion screen has no
+        // billing paragraph and no flag for one.
+        let model = SGAccountDeleteViewModel(lang: lang, state: state)
+        #endif
         let session = SGAccountDeleteSession(accountPeerId: accountPeerId, tg: context.account.peerId.id._internalGetInt64Value(), holdsWall: holdsWall)
         session.model = model
         model.lifetime.append(session)

@@ -29,7 +29,7 @@ enum SettingsSection: Int, CaseIterable {
     case support
 }
 
-func settingsItems(showProfileId: Bool, sgProEntryIsVisible: Bool, data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
+func settingsItems(showProfileId: Bool, _ sgProEntryIsVisible: Bool, data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
     guard let data = data else {
         return []
     }
@@ -212,17 +212,24 @@ func settingsItems(showProfileId: Bool, sgProEntryIsVisible: Bool, data: PeerInf
     // mode (the status screen: Restore, Manage Subscription); while the policy is FREE a non-holder
     // has no row, because nothing is sold and no Pro branding is shown then — the operator's flip to
     // paid brings it back on the next policy refresh, without an app update. A build whose Apple
-    // backend is held keeps the row (its status screen says Pro is free). The flag is fed through
+    // backend is held never has the row: it sells nothing, so no Pro surface exists in it
+    // (2026-11-18). The flag is fed through
     // the screen's data pipeline (`sgProEntryVisibility`, PeerInfoScreen.swift) so this list is
     // rebuilt when it flips. It never carries a purchase CTA itself — it opens an in-app screen
     // (guideline 3.1.3(b)). It used to be unconditional, and before that hung off upstream
     // Swiftgram's `paymentsEnabled || immediateSGStatus.status > 1` (design §8.3 item 21), which
     // asked the wrong question: SGStatus is clamped to Pro and says nothing about the subscription.
+    // Without SG_PAYMENTS the row is not compiled in at all.
+    #if SG_PAYMENTS
     if sgProEntryIsVisible {
         items[.swiftgram]!.append(PeerInfoScreenDisclosureItem(id: 0, label: swiftgramProLabel, text: "Zenlygram Pro", icon: PresentationResourcesSettings.swiftgramPro, action: {
             interaction.openSettings(.swiftgramPro)
         }))
     }
+    #else
+    let _ = sgProEntryIsVisible
+    let _ = swiftgramProLabel
+    #endif
     items[.swiftgram]!.append(PeerInfoScreenDisclosureItem(id: 1, label: swiftgramLabel, text: "Zenlygram", icon: PresentationResourcesSettings.swiftgram, action: {
         interaction.openSettings(.swiftgram)
     }))

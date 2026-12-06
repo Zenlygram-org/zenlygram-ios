@@ -271,9 +271,8 @@ final class SGCustomerClearanceTests: XCTestCase {
         self.removeDirectories.append(made.remove)
         let source = SGCustomerSyncTestFixtures.consentRoot
         var manifest = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: source.appendingPathComponent("manifest.json")), options: []) as? [String: Any])
-        var versions = try XCTUnwrap(manifest["versions"] as? [String: Any])
-        versions["2"] = versions["1"]
-        manifest["versions"] = versions
+        let versions = try XCTUnwrap(manifest["versions"] as? [String: Any])
+        manifest["versions"] = ["1": try XCTUnwrap(versions["1"]), "2": try XCTUnwrap(versions["1"])]
         manifest["current_version"] = 2
         manifest["min_valid_version"] = minValidVersion
         try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]).write(to: made.url.appendingPathComponent("manifest.json"))

@@ -41,7 +41,8 @@ final class SGCustomerSyncStaleGrantTests: XCTestCase {
 
     func test_aStaleGrantLinksAsNeedsReconsent() throws {
         let texts = try self.bundledTexts()
-        let text = try XCTUnwrap(texts.render(version: 1, locale: .uz, operatorValues: self.values))
+        // The current text: the only one a build without purchase code bundles.
+        let text = try XCTUnwrap(texts.render(version: texts.currentVersion, locale: .uz, operatorValues: self.values))
         _ = try self.store.grant(tg: self.tg, text: text, mode: .required, appVersion: "12.0.1", now: self.decided).get()
         XCTAssertEqual(self.permission(.required, texts: texts, operatorValues: self.values), .allowed, "the texts and values it was granted with")
         XCTAssertEqual(self.permission(.optional, texts: texts, operatorValues: self.values), .allowed)
@@ -51,7 +52,7 @@ final class SGCustomerSyncStaleGrantTests: XCTestCase {
         XCTAssertEqual(self.permission(.required, texts: texts, operatorValues: self.changedValues), .refused)
         XCTAssertEqual(self.permission(.optional, texts: texts, operatorValues: self.changedValues), .codeOnly, "the code flow only: no attestation, no consent attached")
 
-        // Row 5: an update raised min_valid_version above the granted v1.
+        // Row 5: an update raised min_valid_version above the granted version.
         let raised = try self.textsRaisingTheMinimum()
         XCTAssertEqual(self.permission(.required, texts: raised, operatorValues: self.values), .refused)
         XCTAssertEqual(self.permission(.optional, texts: raised, operatorValues: self.values), .codeOnly)
@@ -74,23 +75,26 @@ final class SGCustomerSyncStaleGrantTests: XCTestCase {
         return try SGConsentTextRepository.load(rootURL: root).get()
     }
 
-    /// A later build's tree: the bundled v1 templates kept as v1 and also bundled as v2, `current_version` 2 and
-    /// `min_valid_version` 2.
+    /// A later build's tree: the bundled current templates (version N) kept as N and also bundled as N + 1,
+    /// `current_version` and `min_valid_version` both N + 1. Built from whichever tree this configuration
+    /// bundles (the current text alone without purchase code).
     private func textsRaisingTheMinimum() throws -> SGConsentTextRepository {
         let source = try XCTUnwrap(SGCustomerSyncConfig.bundledConsentRootURL())
+        let bundled = try SGConsentTextRepository.load(rootURL: source).get()
+        let current = bundled.currentVersion
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("SGCustomerSyncStaleGrantTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         self.directories.append(root)
         var manifest = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: source.appendingPathComponent("manifest.json")), options: []) as? [String: Any])
-        var versions = try XCTUnwrap(manifest["versions"] as? [String: Any])
-        versions["2"] = versions["1"]
-        manifest["versions"] = versions
-        manifest["current_version"] = 2
-        manifest["min_valid_version"] = 2
+        let versions = try XCTUnwrap(manifest["versions"] as? [String: Any])
+        let entry = try XCTUnwrap(versions[String(current)])
+        manifest["versions"] = [String(current): entry, String(current + 1): entry]
+        manifest["current_version"] = current + 1
+        manifest["min_valid_version"] = current + 1
         try JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys]).write(to: root.appendingPathComponent("manifest.json"))
-        try FileManager.default.copyItem(at: source.appendingPathComponent("v1", isDirectory: true), to: root.appendingPathComponent("v1", isDirectory: true))
+        try FileManager.default.copyItem(at: source.appendingPathComponent("v\(current)", isDirectory: true), to: root.appendingPathComponent("v\(current)", isDirectory: true))
         let texts = try SGConsentTextRepository.load(rootURL: root).get()
-        XCTAssertEqual(texts.minValidVersion, 2)
+        XCTAssertEqual(texts.minValidVersion, current + 1)
         return texts
     }
 }

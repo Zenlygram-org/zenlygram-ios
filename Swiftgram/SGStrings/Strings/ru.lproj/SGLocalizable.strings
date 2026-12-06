@@ -1,11 +1,5 @@
-"Settings.ContentSettings" = "Настройки контента";
 "Settings.UnlimitedPinnedChats" = "Неограниченное количество закреплённых чатов";
 "Settings.UnlimitedPinnedChats.Notice" = "Закрепления сверх лимита Telegram хранятся только на этом устройстве, ниже синхронизированных.";
-"Settings.HelperBots" = "Полезные боты";
-"Settings.HelperBots.Downloaders" = "ЗАГРУЗЧИКИ";
-"Settings.HelperBots.MediaTools" = "МЕДИА-ИНСТРУМЕНТЫ";
-"Settings.HelperBots.Utilities" = "УТИЛИТЫ";
-"Settings.HelperBots.FunInfo" = "РАЗВЛЕЧЕНИЯ И ИНФО";
 "Settings.Tasks" = "Задачи";
 "Settings.ChatLock" = "Блокировка чатов";
 "Settings.RoundVideoFromGallery" = "Кружок из галереи";
@@ -52,7 +46,6 @@
 "Settings.Messages.Header" = "ЧАТЫ И СООБЩЕНИЯ";
 "Settings.Media.Header" = "МЕДИА И ЗАГРУЗКИ";
 "Settings.Tools.Header" = "ИНСТРУМЕНТЫ";
-"Settings.Advanced.Header" = "ДОПОЛНИТЕЛЬНО";
 "Settings.CompactChatList" = "Компактный список чатов";
 "Settings.CompactChatList.Desc" = "Больше чатов на экране за счёт компактной вёрстки.";
 "Settings.RestartRequiredHint" = " (нужен перезапуск)";
@@ -161,7 +154,6 @@
 "Common.UpdateOS" = "Требуется обновление iOS";
 "Common.KnowWhatYouDo" = "Пожалуйста, меняйте эти настройки только если вы знаете, что они делают.";
 
-"Message.HoldToShowOrReport" = "Удерживайте для Показа или Жалобы.";
 
 "Auth.AccountBackupReminder" = "Убедитесь, что у вас есть запасной вариант входа: Активная SIM-карта или дополнительная сессия, чтобы не потерять доступ к аккаунту.";
 "Auth.UnofficialAppCodeTitle" = "Вы можете получить код только в официальном приложении";
@@ -330,50 +322,13 @@
 "Settings.NY.Style.lightning" = "Молнии";
 "Settings.NY.Notice" = "Доступны только на ограниченное время!";
 
-"Settings.AiAssistant" = "ИИ-ПОМОЩНИК";
-"Settings.AiAssistant.Enable" = "Включить ИИ-помощника";
-"Settings.AiAssistant.ApiKey" = "Ключ API Anthropic";
-"Settings.AiAssistant.Notice" = "Хранится только в Keychain этого устройства и отправляется напрямую на api.anthropic.com. Получить ключ: console.anthropic.com.";
-"Settings.AiAssistant.Save" = "Сохранить";
-"Settings.AiAssistant.Clear" = "Очистить";
-"Settings.AiAssistant.Cancel" = "Отмена";
-"Settings.AiAssistant.ApiKey.Missing" = "Сначала укажите ключ API Anthropic.";
-"Chat.ContextMenu.AiAssistant" = "ИИ-помощник";
-"Chat.ContextMenu.AiAssistant.Summarize" = "Изложить сообщение";
-"Chat.ContextMenu.AiAssistant.Translate" = "Перевести";
-"Chat.ContextMenu.AiAssistant.DraftReply" = "Черновик ответа";
-"Chat.ContextMenu.AiAssistant.InsertReply" = "Вставить в сообщение";
-"Chat.ContextMenu.AiAssistant.SetApiKey" = "Указать ключ API…";
-"Settings.AiAssistant.ApiKey.MissingDetail" = "ИИ-помощнику нужен ваш собственный ключ API Anthropic. Он хранится только в Keychain этого устройства и используется для отправки запросов напрямую на api.anthropic.com. Получить ключ: console.anthropic.com.";
-"Chat.ContextMenu.AiAssistant.SendNotice" = "Текст выбранного сообщения будет отправлен в Anthropic (api.anthropic.com) для обработки. Продолжайте только с тем содержимым, которым вы готовы поделиться.";
-"Chat.ContextMenu.AiAssistant.SendNotice.Continue" = "Отправить в Anthropic";
-"AiAssistant.Disclosure.Text" = "При использовании ИИ-ассистента текст выбранного сообщения отправляется на серверы Anthropic (api.anthropic.com) для обработки. Ваш API-ключ хранится только в Связке ключей этого устройства и используется только для этих запросов.";
-"AiAssistant.Disclosure.Continue" = "Продолжить";
-"AiAssistant.KeychainError.Title" = "Ошибка Связки ключей";
-"AiAssistant.KeychainError.Save" = "Не удалось сохранить API-ключ в Связке ключей устройства. Попробуйте ещё раз.";
-"AiAssistant.KeychainError.Clear" = "Не удалось удалить API-ключ из Связки ключей устройства. Попробуйте ещё раз.";
-"AiAssistant.Error.KeychainRead" = "Не удалось прочитать API-ключ из Связки ключей устройства. Разблокируйте устройство и попробуйте ещё раз.";
-"AiAssistant.Error.InvalidKey" = "Ваш API-ключ Anthropic отклонён: он недействителен или просрочен. Проверьте ключ и попробуйте ещё раз.";
-"AiAssistant.Error.RateLimited" = "Слишком много запросов. Попробуйте позже.";
-"AiAssistant.Error.RateLimited.Retry" = "Слишком много запросов. Повторите через %@ сек.";
-"AiAssistant.Error.Network" = "Не удалось выполнить запрос. Проверьте подключение к интернету и попробуйте ещё раз.";
 
-"Settings.AutoProxy" = "Авто-прокси";
 "Settings.DisableAutoDownload" = "Отключить автозагрузку";
 "Settings.DisableAutoDownload.Desc" = "Отключает автозагрузку медиа во всех сетях.";
 "Settings.AutoAcceptRequests" = "Авто-приём заявок";
 "Settings.AutoAcceptRequests.Desc" = "Автоматически принимает заявки на вступление в группы и каналы, где вы админ.";
-"Settings.AutoProxy.Notice" = "Если включено, при запуске приложение автоматически выбирает и поддерживает рабочий прокси из встроенного списка. Настроенный вами прокси никогда не заменяется. По умолчанию выключено.";
-"AutoProxy.Title" = "Авто-прокси";
-"AutoProxy.Status.On" = "Авто-прокси включён. Рабочий прокси выбирается автоматически.";
-"AutoProxy.Status.Off" = "Авто-прокси выключен. Включите, чтобы автоматически выбрать рабочий прокси, если соединение заблокировано.";
-"AutoProxy.Enable" = "Включить авто-прокси";
-"AutoProxy.Disable" = "Выключить авто-прокси";
 
 // MARK: Novagram-style setting descriptions
-"Settings.AutoProxy.Desc" = "Автоматически включать прокси при блокировке Telegram.";
-"Settings.HelperBots.Desc" = "Управление ботами-помощниками для быстрого доступа.";
-"Settings.HelperBots.Unavailable" = "Этот бот-помощник пока недоступен.";
 "Settings.Tasks.Desc" = "Ведите личный список задач прямо в приложении.";
 "Settings.ChatLock.Desc" = "Защитите выбранные чаты отдельным пин-кодом, не связанным с код-паролем устройства.";
 "Settings.ChatLock.On" = "Вкл";
@@ -414,8 +369,6 @@
 "Settings.Stories.WarnBeforeView.Desc" = "Предупреждать перед открытием истории, чтобы автор не был уведомлён случайно.";
 "Settings.Stories.RepostToStory.Desc" = "Показывать кнопку репоста в историю на сообщениях.";
 "Settings.Stories.StealthMode.Desc" = "Просматривать истории, не оставляя следа в списке просмотров.";
-"Settings.AiAssistant.Enable.Desc" = "Включить встроенного ИИ-ассистента в чатах.";
-"Settings.AiAssistant.ApiKey.Desc" = "Задайте API-ключ для ИИ-ассистента.";
 "ContextMenu.SaveToCloud.Desc" = "Показывать «Сохранить в облако» в контекстном меню сообщения.";
 "Settings.ContextShowHideForwardName.Desc" = "Показывать опцию скрытия имён отправителей при пересылке.";
 "ContextMenu.SelectFromUser.Desc" = "Показывать «Выбрать сообщения этого пользователя» в меню.";
@@ -478,7 +431,7 @@
 "Entitlement.Message.SubscriptionEnded" = "Подписка Zenlygram Pro закончилась. Хранилище, заблокированные чаты и задачи остаются доступными, а уже сохранённые удалённые и изменённые сообщения можно по-прежнему читать. Новые не сохраняются, пока вы снова не оформите подписку.";
 "Entitlement.Message.PaidModeNotice" = "Zenlygram Pro теперь доступен по подписке. Хранилище, заблокированные чаты и задачи остаются доступными, а уже сохранённые удалённые и изменённые сообщения можно по-прежнему читать. Для создания новых нужна подписка Zenlygram Pro.";
 "Entitlement.Message.ReconnectToRestore" = "Подключитесь, чтобы восстановить Zenlygram Pro. Хранилище, заблокированные чаты и задачи остаются доступными, а уже сохранённые удалённые и изменённые сообщения можно по-прежнему читать.";
-"Entitlement.Message.UpdateTheApp" = "Обновите Zenlygram, чтобы продолжить пользоваться функциями Pro.";
+"Entitlement.Message.UpdateTheApp" = "Эта версия Zenlygram устарела. Обновите приложение.";
 "Entitlement.Message.CheckDateAndTime" = "Проверьте дату и время на устройстве и попробуйте ещё раз.";
 "Entitlement.Message.SignInAgain" = "Войдите снова, чтобы привязать это устройство.";
 "Entitlement.Message.SignedOutForSecurity" = "Устройство было отключено в целях безопасности. Войдите снова, чтобы привязать его.";
@@ -487,6 +440,7 @@
 "Entitlement.Message.LinkingCodeExpired" = "Срок действия кода истёк.";
 "Entitlement.Message.LinkingDidNotGoThrough" = "Не получилось. Получите новый код и попробуйте снова.";
 "Entitlement.Message.LinkingMergeConflict" = "Вы вошли. На этом устройстве уже была отдельная подписка — ничего не потеряно, обе остаются активными.";
+"Entitlement.Message.LinkingMergeConflict.Free" = "Вы вошли. На этом устройстве уже были свои данные Zenlygram — ничего не потеряно.";
 "Entitlement.Message.NoConnection" = "Нет соединения.";
 "Entitlement.Message.TooManyAttempts" = "Слишком много попыток. Повторите чуть позже.";
 "Entitlement.Message.TrialAlreadyUsed" = "Пробный период уже использован.";
@@ -507,9 +461,9 @@
 "Settings.Pro.Restore" = "Восстановить покупки";
 "Settings.Pro.Restore.InProgress" = "Восстанавливаем…";
 "Settings.Pro.Restore.Done" = "Готово. Покупки, найденные в этом Apple Account, восстановлены.";
-"Settings.Pro.LinkAccount" = "Аккаунт Telegram";
-"Settings.Pro.LinkAccount.Linked" = "Привязан";
-"Settings.Pro.LinkAccount.NotLinked" = "Не привязан";
+"Settings.LinkAccount" = "Аккаунт Telegram";
+"Settings.LinkAccount.Linked" = "Привязан";
+"Settings.LinkAccount.NotLinked" = "Не привязан";
 "Settings.Pro.Notice" = "Pro открывает Секретное хранилище, Замок чата, Задачи и Историю изменений. Всё, что вы уже скрыли, заперли или записали, остаётся полностью доступным — с подпиской и без неё. Удалённые и изменённые сообщения сохраняются, пока включены «Показывать удалённые сообщения» и «Сохранять историю изменений» (в разделе «Удалённые и изменённые», по умолчанию включены) и Pro бесплатен или ваша подписка активна; сохранённое всегда можно прочитать и удалить.";
 "Settings.Pro.Restore.NothingFound" = "На этом Apple Account покупок Zenlygram Pro не найдено. Если вы платили с другого — войдите в него в настройках и повторите.";
 /* Zenlygram — нейтральный заголовок над строкой «Аккаунт Telegram»: привязка — шаг идентификации
@@ -532,7 +486,7 @@
 "Settings.Hub.Translation" = "Перевод и голос";
 "Settings.Hub.Media" = "Медиа";
 "Settings.Hub.Colors" = "Цвета и эффекты";
-"Settings.Hub.CallsAdvanced" = "Звонки и дополнительно";
+"Settings.Hub.CallsAdvanced" = "Звонки";
 "Settings.DeletedMessages.Header" = "УДАЛЁННЫЕ СООБЩЕНИЯ";
 "Settings.Reminders.Header" = "НАПОМИНАНИЯ";
 
@@ -733,6 +687,8 @@
 "Consent.Wall.Title" = "Данные и согласие";
 "Consent.Wall.Account" = "Аккаунт: %@";
 "Consent.Wall.Summary" = "Чтобы пользоваться Zenlygram с этим аккаунтом, нужно ваше согласие хранить его Telegram ID, номер телефона, имя, статистику использования, статус подписки и синхронизированные задачи на нашем сервере в Ташкенте.";
+"Consent.Wall.Summary.Free" = "Чтобы пользоваться Zenlygram с этим аккаунтом, нужно ваше согласие хранить его Telegram ID, номер телефона, имя, статистику использования и синхронизированные задачи на нашем сервере в Ташкенте.";
+"Consent.Wall.Summary.Optional" = "Если вы согласитесь, мы будем хранить Telegram ID, номер телефона, имя, статистику использования и синхронизированные задачи этого аккаунта на нашем сервере в Ташкенте.";
 "Consent.Wall.Language" = "Язык текста";
 "Consent.Wall.Agree" = "Принимаю";
 "Consent.Wall.Decline" = "Не принимаю";
@@ -747,6 +703,7 @@
 "Consent.Wall.SaveFailed" = "Не удалось сохранить ваш выбор. Попробуйте ещё раз.";
 "Consent.Declined.Title" = "Нужно согласие";
 "Consent.Declined.Text" = "Zenlygram хранит вашу подписку, синхронизированные задачи и данные аккаунта на собственном сервере, и для этого нужно ваше согласие. Без согласия пользоваться Zenlygram с этим аккаунтом Telegram нельзя.\n\nВы можете вернуться и ещё раз прочитать согласие, удалить учётную запись Zenlygram и данные на нашем сервере или выйти из этого аккаунта на этом устройстве. Выход не удаляет ваш аккаунт Telegram: он продолжит работать в других приложениях Telegram. Данные Zenlygram этого аккаунта, которые хранятся только на этом устройстве (например, локальные задачи), при выходе могут быть удалены.";
+"Consent.Declined.Text.Free" = "Zenlygram хранит ваши синхронизированные задачи и данные аккаунта на собственном сервере, и для этого нужно ваше согласие. Без согласия пользоваться Zenlygram с этим аккаунтом Telegram нельзя.\n\nВы можете вернуться и ещё раз прочитать согласие, удалить учётную запись Zenlygram и данные на нашем сервере или выйти из этого аккаунта на этом устройстве. Выход не удаляет ваш аккаунт Telegram: он продолжит работать в других приложениях Telegram. Данные Zenlygram этого аккаунта, которые хранятся только на этом устройстве (например, локальные задачи), при выходе могут быть удалены.";
 "Consent.Declined.Back" = "Назад";
 "Consent.Declined.Delete" = "Удалить мою учётную запись Zenlygram и данные";
 "Consent.Declined.Logout" = "Выйти из этого аккаунта";
@@ -782,6 +739,7 @@
 "DataConsent.ResetDebug" = "Reset consent on this device (debug build)";
 "DataConsent.Withdraw.Confirm.Title" = "Отозвать согласие?";
 "DataConsent.Withdraw.Confirm.Text" = "Ваш профиль, статистика и синхронизированные задачи будут удалены с нашего сервера не позднее следующего рабочего дня после того, как отзыв до него дойдёт. Синхронизированные задачи останутся на этом устройстве как копия только для чтения. Связь этого аккаунта с учётной записью Zenlygram сохранится ради подписки; чтобы удалить и её, и все данные, вместо отзыва удалите учётную запись Zenlygram.";
+"DataConsent.Withdraw.Confirm.Text.Free" = "Ваш профиль, статистика и синхронизированные задачи будут удалены с нашего сервера не позднее следующего рабочего дня после того, как отзыв до него дойдёт. Синхронизированные задачи останутся на этом устройстве как копия только для чтения. Связь этого аккаунта с учётной записью Zenlygram сохранится; чтобы удалить и её, и все данные, вместо отзыва удалите учётную запись Zenlygram.";
 "DataConsent.Withdraw.Confirm.Unsent.One" = "Будет потеряно %d неотправленное изменение задач.";
 "DataConsent.Withdraw.Confirm.Unsent.Few" = "Будут потеряны %d неотправленных изменения задач.";
 "DataConsent.Withdraw.Confirm.Unsent.Many" = "Будут потеряны %d неотправленных изменений задач.";
@@ -795,6 +753,7 @@
 "AccountDelete.Title" = "Удаление учётной записи Zenlygram";
 "AccountDelete.Deleted" = "Будут удалены ваша учётная запись Zenlygram и данные, которые мы для неё храним: профиль, устройства, статистика, синхронизированные задачи, приглашения и привязка аккаунта. На всех устройствах, привязанных к этой учётной записи, будет выполнен выход из Zenlygram.";
 "AccountDelete.Kept" = "Платёжные записи хранятся только в течение срока, которого требует закон, и из них удаляются данные, по которым можно установить вашу личность. Запись о том, что вы давали и отзывали согласие (номер учётной записи, версии текста и даты), хранится 3 года.";
+"AccountDelete.KeptConsent" = "Запись о том, что вы давали и отзывали согласие (номер учётной записи, версии текста и даты), хранится 3 года.";
 "AccountDelete.Telegram" = "Ваш аккаунт Telegram не удаляется.";
 "AccountDelete.Timing" = "Удаление начинается сразу и завершается не позднее следующего рабочего дня. Копии в зашифрованных резервных копиях и журналах сервера исчезают в течение 14 дней.";
 "AccountDelete.Billing" = "Если у вас есть подписка, она продолжит продлеваться и оплачиваться, пока вы не отмените её в %@. Если она вам больше не нужна, сначала отмените её.";
@@ -880,7 +839,6 @@
 "AppUpdate.Required.Title" = "Требуется обновление";
 "AppUpdate.Required.Text" = "Эта версия Zenlygram больше не поддерживается. Обновите приложение, чтобы продолжить.";
 "AppUpdate.Required.Button" = "Открыть App Store";
-"AppUpdate.Required.TestFlightButton" = "Открыть TestFlight";
 "AppUpdate.Required.Help" = "Помощь";
 "AppUpdate.Required.DeviceNote" = "Если обновление недоступно для этого устройства, может требоваться более новая iOS; App Store также может показать его с задержкой.";
 "AppUpdate.Available.Title" = "Доступно обновление";

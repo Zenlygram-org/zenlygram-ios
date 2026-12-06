@@ -9,9 +9,10 @@ import SGCustomerSyncCore
 // ever presented above it.
 //
 // - The consent page is MINIMAL (owner decision 2026-11-11): the title, the account line, a notice when there is one,
-//   a one-paragraph summary of what is kept (`Consent.Wall.Summary`), a "Consent text" row that opens the full
-//   document, the age checkbox, the mode note, a prominent "I agree", a quiet "I don't agree" under it and the small
-//   "Data & privacy" link. At the default text size on an iPhone 17 it fits without scrolling when there is no notice.
+//   a one-paragraph summary of what is kept (`Consent.Wall.Summary`; the optional prompt's never makes consent a
+//   condition of use: `sgConsentSummaryKey`), a "Consent text" row that opens the full document, the age checkbox, the
+//   mode note, a prominent "I agree", a quiet "I don't agree" under it and the small "Data & privacy" link. At the
+//   default text size on an iPhone 17 it fits without scrolling when there is no notice.
 // - Every caption is in the selected TEXT locale (the language control on the text page; "Oʻzbekcha", "Русский",
 //   "English"), so the screen is in one language; the default is the app language when it is uz, ru or en, else uz
 //   (U rule 1.8). The language chosen on the text page stays selected on the consent page: it is the locale of the
@@ -94,6 +95,12 @@ final class SGConsentWallViewModel: ObservableObject {
     let texts: [SGConsentLocale: SGConsentRenderedText]
     let privacyPolicyURL: URL?
     var actions = Actions()
+    #if SG_PAYMENTS
+    /// Whether the wall's own captions may name a subscription. False in a build that cannot sell through the App
+    /// Store (the app sets it from `SGEntitlement.isAppleBackendEnabled`): such a build has no subscription and shows
+    /// no Pro surface, so the summary and the decline page name none. The hashed consent text is not affected.
+    var namesSubscription = true
+    #endif
 
     @Published var kind: Kind
     /// The text locale: the language of every caption, of the text page and of the text "I agree" records.
@@ -268,7 +275,11 @@ private struct SGConsentPage: View {
             }
             SGConsentNoticeView(model: self.model)
             if let text = self.model.text, let age = text.document.ageStatement {
-                SGCustomerParagraph(text: c("Consent.Wall.Summary"), identifier: "zg.consent.summary")
+                #if SG_PAYMENTS
+                SGCustomerParagraph(text: c(sgConsentSummaryKey(mode: self.model.mode, namesSubscription: self.model.namesSubscription)), identifier: "zg.consent.summary")
+                #else
+                SGCustomerParagraph(text: c(sgConsentSummaryKey(mode: self.model.mode, namesSubscription: false)), identifier: "zg.consent.summary")
+                #endif
                 SGConsentTextRow(title: c("DataConsent.ReadText"), identifier: "zg.consent.text", action: self.model.openText)
                 SGConsentDecisionView(model: self.model, ageStatement: age)
             } else {
@@ -540,7 +551,11 @@ private struct SGConsentDeclinedPage: View {
         let c = SGCustomerCaptions(self.model.lang)
         return SGCustomerPage(identifier: "zg.consent.declined") {
             SGCustomerTitle(text: c("Consent.Declined.Title"))
-            SGCustomerParagraph(text: c("Consent.Declined.Text"))
+            #if SG_PAYMENTS
+            SGCustomerParagraph(text: c(sgConsentDeclinedTextKey(self.model.namesSubscription)))
+            #else
+            SGCustomerParagraph(text: c(sgConsentDeclinedTextKey(false)))
+            #endif
             // ui-strings §2: Back, Delete, Log out and (Use another account) as rows of the same size and style.
             SGCustomerSection {
                 SGCustomerRowButton(title: c("Consent.Declined.Back"), identifier: "zg.consent.declined.back", action: self.model.back)

@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Tartalombeállítások";
 
 "Settings.Tabs.Header" = "FÜLEK";
 "Settings.Tabs.HideTabBar" = "Feliratcsík elrejtése";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "A Telegram Premium nem vásárolható meg a Zenlygramban.";
 "Common.StarsUnavailable" = "A Telegram Stars nem vásárolható meg a Zenlygramban.";
 
-"Message.HoldToShowOrReport" = "Tartsa lenyomva a Megjelenítéshez vagy Jelentéshez.";
 
 "Auth.AccountBackupReminder" = "Győződjön meg róla, hogy van biztonsági másolat hozzáférési módszere. Tartsa meg a SMS-hez használt SIM-et vagy egy másik bejelentkezett munkamenetet, hogy elkerülje a kizárást.";
 "Auth.UnofficialAppCodeTitle" = "A kódot csak a hivatalos alkalmazással szerezheti meg";

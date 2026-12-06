@@ -1,5 +1,11 @@
 import Foundation
 
+// The StoreKit snapshot, its receipts, the paid-mode decision, the StoreKit fallback and the local
+// grace exist only in a build that sells (`SG_PAYMENTS`, //Telegram:paymentsSetting). A build that
+// sells nothing decides from the cached token alone and always grants the shipped set
+// (`evaluate(cached:pinnedKeys:now:enforcement:)` below); it carries none of the purchase code
+// (App Store Guideline 5.6).
+#if SG_PAYMENTS
 /// Zenlygram — what StoreKit knows locally about this install's App Store subscription.
 ///
 /// `SGEntitlement` never imports StoreKit: `Transaction.currentEntitlements` is iOS 15 and `async`,
@@ -68,6 +74,7 @@ public struct SGEntitlementStoreKitReceipt: Codable, Equatable, Hashable {
         return self.expirationDate?.addingTimeInterval(SGEntitlementStoreKitSnapshot.renewalAllowance)
     }
 }
+#endif
 
 /// A cached entitlement token plus the binding it must belong to.
 public struct SGEntitlementCachedToken: Equatable {
@@ -138,6 +145,7 @@ public enum SGEntitlementEvaluator {
         }
     }
 
+    #if SG_PAYMENTS
     public static func evaluate(
         cached: SGEntitlementCachedToken?,
         storeKit: SGEntitlementStoreKitSnapshot?,
@@ -178,7 +186,63 @@ public enum SGEntitlementEvaluator {
             )
         }
     }
+    #else
+    /// The decision of a build that sells nothing: there is no paid mode, no purchase and no grace
+    /// to consult, so access is never a countdown and never withheld. The cached token is still
+    /// verified — a linked account's genuine grant may add capabilities to the shipped set, and its
+    /// claims and its failure are reported as before — and the answer is always the shipped set at
+    /// least. Exactly what the selling build decides while the policy is FREE and no StoreKit
+    /// snapshot exists.
+    public static func evaluate(
+        cached: SGEntitlementCachedToken?,
+        pinnedKeys: SGEntitlementPinnedKeys,
+        now: Date,
+        enforcement: SGEntitlementEnforcement = .enforcing
+    ) -> Decision {
+        let base = Set(SGEntitlementCapability.base.map { $0.rawValue })
+        // A build that cannot verify a token decides nothing from one. See `SGEntitlementEnforcement`.
+        guard enforcement.isEnforcing else {
+            return Decision(
+                state: .unlocked(capabilities: base),
+                source: .unconfigured,
+                validUntil: Date.distantFuture,
+                claims: nil,
+                tokenFailure: nil
+            )
+        }
+        switch self.evaluateToken(cached: cached, pinnedKeys: pinnedKeys, now: now) {
+        case let .granted(genuine):
+            // Held until the genuine grant's own horizon only so the next decision re-reads it; the
+            // shipped set itself never ends here.
+            return Decision(
+                state: .unlocked(capabilities: genuine.state.capabilities.union(base)),
+                source: .freeAccess,
+                validUntil: genuine.validUntil,
+                claims: genuine.claims,
+                tokenFailure: genuine.tokenFailure
+            )
+        case let .notGranting(_, claims, tokenFailure):
+            return Decision(
+                state: .unlocked(capabilities: base),
+                source: .freeAccess,
+                validUntil: Date.distantFuture,
+                claims: claims,
+                tokenFailure: tokenFailure
+            )
+        }
+    }
+    #endif
 
+    /// What the cached token says on its own, before any fallback.
+    private enum TokenAnswer {
+        /// The genuine grant holds: the token-sourced decision.
+        case granted(Decision)
+        /// The token grants nothing, and why — with the claims of a token that verified, or the
+        /// failure of one that did not.
+        case notGranting(reason: SGEntitlementDegradedReason, claims: SGEntitlementClaims?, tokenFailure: SGEntitlementTokenFailure?)
+    }
+
+    #if SG_PAYMENTS
     private static func evaluatePaid(
         cached: SGEntitlementCachedToken?,
         storeKit: SGEntitlementStoreKitSnapshot?,
@@ -187,8 +251,22 @@ public enum SGEntitlementEvaluator {
         localGrace: SGEntitlementLocalGrace?,
         storeKitEligibility: SGEntitlementStoreKitEligibility?
     ) -> Decision {
+        switch self.evaluateToken(cached: cached, pinnedKeys: pinnedKeys, now: now) {
+        case let .granted(decision):
+            return decision
+        case let .notGranting(reason, claims, tokenFailure):
+            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: reason, claims: claims, tokenFailure: tokenFailure)
+        }
+    }
+    #endif
+
+    private static func evaluateToken(
+        cached: SGEntitlementCachedToken?,
+        pinnedKeys: SGEntitlementPinnedKeys,
+        now: Date
+    ) -> TokenAnswer {
         guard let cached else {
-            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: .noToken, claims: nil, tokenFailure: nil)
+            return .notGranting(reason: .noToken, claims: nil, tokenFailure: nil)
         }
 
         let verification = SGEntitlementTokenVerifier.verify(cached.jws, pinnedKeys: pinnedKeys, boundDeviceId: cached.boundDeviceId, boundAccountId: cached.boundAccountId, accountPeerId: cached.accountPeerId)
@@ -197,14 +275,14 @@ public enum SGEntitlementEvaluator {
             if case let .failure(value) = verification {
                 failure = value
             }
-            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: .unverifiable, claims: nil, tokenFailure: failure)
+            return .notGranting(reason: .unverifiable, claims: nil, tokenFailure: failure)
         }
 
         // Only the GENUINE grant is paid proof. A legacy token without it proves nothing, and the
         // manager asks the server for one that has it (`SGEntitlementRefreshTrigger
         // .accountClaimsMissing`); "reconnect" is the honest copy meanwhile.
         guard let grant = claims.accountGrant else {
-            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: .stale, claims: claims, tokenFailure: nil)
+            return .notGranting(reason: .stale, claims: claims, tokenFailure: nil)
         }
 
         // The SUBSCRIPTION horizon. A PAST `account_until` is a lapse: the token says the
@@ -219,24 +297,25 @@ public enum SGEntitlementEvaluator {
         // lapse, as before.
         guard let until = grant.untilDate, now < until else {
             let reason: SGEntitlementDegradedReason = grant.until == nil ? .noToken : .lapsed
-            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: reason, claims: claims, tokenFailure: nil)
+            return .notGranting(reason: reason, claims: claims, tokenFailure: nil)
         }
 
         // The TOKEN horizon: how long this device may trust this piece of paper without checking in.
         let hardStop = claims.hardStopDate
         guard now < hardStop else {
-            return self.fallback(storeKit: storeKit, eligibility: storeKitEligibility, localGrace: localGrace, now: now, reason: .stale, claims: claims, tokenFailure: nil)
+            return .notGranting(reason: .stale, claims: claims, tokenFailure: nil)
         }
 
-        return Decision(
+        return .granted(Decision(
             state: .unlocked(capabilities: grant.capabilities),
             source: .token,
             validUntil: min(until, hardStop),
             claims: claims,
             tokenFailure: nil
-        )
+        ))
     }
 
+    #if SG_PAYMENTS
     /// `storeKitFallback()` — the "bought before linking Telegram" hole (client contract §5.1.1) —
     /// and, after it, the local grace.
     ///
@@ -341,4 +420,5 @@ public enum SGEntitlementEvaluator {
         }
         return Date.distantFuture
     }
+    #endif
 }

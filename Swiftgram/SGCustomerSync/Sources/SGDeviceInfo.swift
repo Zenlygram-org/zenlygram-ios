@@ -59,12 +59,12 @@ enum SGDeviceInfo {
         }
     }
 
-    /// `debug` unless this is an App Store build; then `testflight` with a sandbox receipt, else
-    /// `appstore` (the pattern AppDelegate uses for its own debug logging).
+    /// `debug` unless this is an App Store build (a build-time fact), else `appstore`. The app never
+    /// inspects its receipt: a TestFlight, App Review and App Store install of one build send the same value.
     static var distribution: SGCustomerDistribution {
         guard GlobalExperimentalSettings.isAppStoreBuild else {
             return .debug
         }
-        return Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" ? .testflight : .appstore
+        return .appstore
     }
 }

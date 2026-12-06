@@ -11,7 +11,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/zenlygram-trial-ledger-tests.XXXXXX")
 trap 'rm -rf "$work"' EXIT HUP INT TERM
 target="$(uname -m)-apple-macos13.0"
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
+# A purchase suite: the modules it compiles keep their purchase code behind `#if SG_PAYMENTS`
+# (//Telegram:paymentsSetting, App Store Guideline 5.6), so every invocation here defines it.
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -D SG_PAYMENTS \
     -module-name SGEntitlement \
     -module-cache-path "$work/module-cache" \
     -emit-module -emit-module-path "$work/SGEntitlement.swiftmodule" \
@@ -42,7 +44,7 @@ xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
     "$entitlement/SGTasksWireJSON.swift" \
     "$entitlement/SGTasksWireOperation.swift"
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library -warnings-as-errors \
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -warnings-as-errors -D SG_PAYMENTS \
     -D SGIAP_HOST_TESTS \
     -module-cache-path "$work/module-cache" \
     -I "$work" -L "$work" -lSGEntitlement \

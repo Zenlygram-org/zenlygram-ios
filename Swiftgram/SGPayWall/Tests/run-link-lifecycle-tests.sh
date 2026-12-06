@@ -44,7 +44,7 @@ xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
 xcrun --sdk macosx swiftc -target "$target" -parse-as-library -warnings-as-errors \
     -module-cache-path "$test_temp/module-cache" \
     -I "$test_temp" -L "$test_temp" -lSGEntitlement \
-    "$test_root/../Sources/SGLinkAccountLifecycle.swift" \
+    "$test_root/../../SGLinkAccount/Sources/SGLinkAccountLifecycle.swift" \
     "$test_root/LinkAccountLifecycleTests.swift" \
     -o "$test_temp/link-tests"
 "$test_temp/link-tests"

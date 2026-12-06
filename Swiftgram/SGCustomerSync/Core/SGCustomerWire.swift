@@ -412,13 +412,27 @@ public struct SGProfileMe: Equatable {
         public let recent: [RecentEvent]
     }
 
+    // The subscription record of `GET /v1/profile/me` is read only by a build that sells
+    // (`SG_PAYMENTS`): a build that sells nothing shows no such section and does not parse it.
+    #if SG_PAYMENTS
     public struct Subscription: Equatable {
         public let reason: String?
         public let status: String?
         public let source: String?
         public let until: String?
         public let trialEndsAt: String?
+
+        /// The record names something the account holds or held — a paid period, a trial, a grant —
+        /// rather than only the server's "locked" (nothing granted), which it sends for every
+        /// account. An unknown reason counts as a grant: the record is shown rather than left out.
+        public var describesGrant: Bool {
+            if let reason = self.reason, reason != "locked" {
+                return true
+            }
+            return self.until != nil || self.trialEndsAt != nil
+        }
     }
+    #endif
 
     public struct Retention: Equatable {
         public let profile: String?
@@ -434,7 +448,9 @@ public struct SGProfileMe: Equatable {
     public let devices: [Device]
     public let activity: Activity?
     public let events: Events?
+    #if SG_PAYMENTS
     public let subscription: Subscription?
+    #endif
     public let retention: Retention?
 
     public static func decode(_ data: Data) -> SGProfileMe? {
@@ -519,9 +535,11 @@ public struct SGProfileMe: Equatable {
                 }
             )
         }
+        #if SG_PAYMENTS
         let subscription = section("subscription").map { item in
             Subscription(reason: item["reason"] as? String, status: item["status"] as? String, source: item["source"] as? String, until: item["until"] as? String, trialEndsAt: item["trial_ends_at"] as? String)
         }
+        #endif
         let retention = section("retention").map { item in
             Retention(
                 profile: item["profile"] as? String, eventsDays: SGCustomerJSON.integer(item["events_days"]),
@@ -529,7 +547,11 @@ public struct SGProfileMe: Equatable {
                 consentLogYearsAfterErasure: SGCustomerJSON.integer(item["consent_log_years_after_erasure"])
             )
         }
+        #if SG_PAYMENTS
         return SGProfileMe(account: account, consent: consent, consentHistory: history, profile: profile, devices: devices, activity: activity, events: events, subscription: subscription, retention: retention)
+        #else
+        return SGProfileMe(account: account, consent: consent, consentHistory: history, profile: profile, devices: devices, activity: activity, events: events, retention: retention)
+        #endif
     }
 }
 

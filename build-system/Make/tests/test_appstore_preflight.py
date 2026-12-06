@@ -471,7 +471,8 @@ class AppStoreConfigurationTests(unittest.TestCase):
         result = json.loads(compact)
         self.assertIs(result["apple_backend_enabled"], False)
         self.assertEqual(result["iaps"], [])
-        # The backend half reaches the binary untouched: the entitlement follows the server-signed policy.
+        # The backend half reaches the binary untouched (consent, link, synced tasks); with the pair off the
+        # entitlement decides under FREE and does not follow the server-signed monetization policy.
         self.assertEqual(result["api_url"], expected["api_url"])
         self.assertEqual(result["entitlement_keys"], {"fixture": PUBLIC_POINT})
         self.assertEqual(result["consent_operator"], FIXTURE_OPERATOR)
@@ -607,8 +608,8 @@ class AppStoreConfigurationTests(unittest.TestCase):
                 }, "api_url")
 
     def test_payments_on_pair_with_the_two_pro_ids_is_accepted_in_an_appstore_build(self):
-        # The store build ships the ON pair (owner decision 2026-11-11); the server-signed policy, not this
-        # pair, decides whether anything is on sale. Pretty-printed input still compacts cleanly.
+        # A version that sells ships the ON pair (the tracked template's reference pair); the App Store
+        # release 12.9.2 ships the OFF pair since 2026-11-17. Pretty-printed input still compacts cleanly.
         configuration = valid_configuration()
         expected = json.loads(configuration["sg_config"])
         output = io.StringIO()

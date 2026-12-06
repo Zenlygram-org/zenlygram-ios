@@ -13,7 +13,7 @@ import SGLogging
 /// reads the decision, this module shows it — the block, the reminder, the QA override. Main queue.
 extension SGAppUpdate {
     /// AppDelegate, once the build configuration is known and before any root exists
-    /// (`didFinishLaunching`): the first frame already knows the QA override and the TestFlight variant.
+    /// (`didFinishLaunching`): the first frame already knows the QA override.
     public func configure(environment: SGAppUpdateEnvironment) {
         SGAppUpdatePresenter.shared.configure(environment: environment)
     }
@@ -356,10 +356,9 @@ final class SGAppUpdatePresenter {
             return
         }
         let presentation = self.environment.presentation()
-        let storeButton: SGAppUpdateBlockViewModel.StoreButton = self.environment.isSandboxReceipt ? .testFlight : .appStore
-        let model = SGAppUpdateBlockViewModel(lang: presentation.lang, storeButton: storeButton)
+        let model = SGAppUpdateBlockViewModel(lang: presentation.lang, storeButton: .appStore)
         model.actions.openStore = { [weak self] in
-            self?.openStore(testFlight: storeButton == .testFlight)
+            self?.environment.openAppStorePage()
         }
         model.actions.openHelp = { [weak self] in
             self?.environment.openURL(SGAppUpdateBlockViewModel.helpURL)
@@ -390,27 +389,6 @@ final class SGAppUpdatePresenter {
         block.dismissForPresenter(token: entry.token)
         entry.root?.sgSetInCallStatusBarAboveGlobalOverlays(false, for: SGAppUpdatePresenter.inCallBarRaiser)
         SGLogger.shared.log("SGAppUpdate", "block taken down on the \(entry.kind) root")
-    }
-
-    /// The store button: the App Store page, or TestFlight's page on a sandbox-receipt build — and the
-    /// App Store when nothing on the device handles `itms-beta://`.
-    private func openStore(testFlight: Bool) {
-        guard testFlight else {
-            self.environment.openAppStorePage()
-            return
-        }
-        self.environment.openTestFlightPage({ [weak self] opened in
-            guard !opened, let self = self else {
-                return
-            }
-            if Thread.isMainThread {
-                self.environment.openAppStorePage()
-            } else {
-                DispatchQueue.main.async {
-                    self.environment.openAppStorePage()
-                }
-            }
-        })
     }
 
     // MARK: - The reminder
@@ -460,9 +438,8 @@ final class SGAppUpdatePresenter {
         }
         self.didOfferReminderThisLaunch = true
         let presentation = self.environment.presentation()
-        let testFlight = self.environment.isSandboxReceipt
         let alert = SGAppUpdateReminderAlertController.make(presentation: presentation, latest: latest, update: { [weak self] in
-            self?.openStore(testFlight: testFlight)
+            self?.environment.openAppStorePage()
         })
         alert.onShown = { [weak self] in
             guard let self = self, !isOverridden else {

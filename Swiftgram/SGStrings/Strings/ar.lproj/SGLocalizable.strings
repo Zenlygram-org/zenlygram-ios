@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "إعدادات المحتوى";
 
 "Settings.Tabs.Header" = "تبويبات";
 "Settings.Tabs.HideTabBar" = "إخفاء شريط علامات التبويب";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "لا يمكن شراء Telegram Premium في Zenlygram.";
 "Common.StarsUnavailable" = "لا يمكن شراء نجوم Telegram (Telegram Stars) في Zenlygram.";
 
-"Message.HoldToShowOrReport" = "اضغط للعرض أو الإبلاغ.";
 
 "Auth.AccountBackupReminder" = "تأكد من أن لديك طريقة الوصول إلى النسخ الاحتياطي. حافظ على شريحة SIM للرسائل القصيرة أو جلسة إضافية لتسجيل الدخول لتجنب أن تكون مغفلة.";
 "Auth.UnofficialAppCodeTitle" = "يمكنك الحصول على الرمز فقط من خلال التطبيق الرسمي";

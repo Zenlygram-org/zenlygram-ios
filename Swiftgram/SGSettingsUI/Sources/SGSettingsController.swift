@@ -10,16 +10,17 @@ import SGFeedStrings
 #endif
 import SGChatLock
 import SGSecretVault
-import SGAIAssistant
 import SGCallRecording
 import SGEntitlement
 import SGEntitlementUI
+#if SG_PAYMENTS
 import SGIAP
 import SGPayWall
+#endif
+import SGLinkAccount
 import SGBindAttest
 import SGCustomerSync
 import SGCustomerSyncCore
-import SGAutoProxy
 import SGAutoAccept
 
 import SGItemListUI
@@ -60,7 +61,6 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case photo
     case stickers
     case videoNotes
-    case aiAssistant
     case contextMenu
     case accountColors
     case other
@@ -69,7 +69,6 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case messages
     case media
     case tools
-    case advanced
     case privacyHiddenChats
     case privacyInvisible
     case composing
@@ -80,8 +79,10 @@ private enum SGControllerSection: Int32, SGItemListSection {
     // Zenlygram — local call recording (behind `sgCallRecordingAvailable`).
     case callRecording
     // Zenlygram — the subscription: status, restore and the sales blurb; shown only while a Pro surface
-    // may be (`showsProSurfaces`, D1 2026-11-11).
+    // may be (`showsProSurfaces`, D1 2026-11-11). A section of a build that sells only (SG_PAYMENTS).
+    #if SG_PAYMENTS
     case zenlygramPro
+    #endif
     // Zenlygram — the Telegram account the entitlement belongs to, under a neutral header: an identity
     // step for Cloud Tasks and the customer-data consent, needed whether or not Pro is shown.
     case zenlygramAccount
@@ -151,7 +152,6 @@ private enum SGBoolSetting: String {
     case unreadReminderEnabled
     case blockForeignUsers
     case sendRoundVideoFromGallery
-    case aiAssistantEnabled
     case compactMessagePreview
     case compactFolderNames
     case allChatsHidden
@@ -165,7 +165,6 @@ private enum SGBoolSetting: String {
     case confirmCalls
     case swipeForVideoPIP
     case enableVoipTcp
-    case autoProxyEnabled
     case autoDownloadDisabled
     case autoAcceptRequests
     case showViewFirstMessage
@@ -198,9 +197,7 @@ private enum SGSliderSetting: String {
 }
 
 private enum SGDisclosureLink: String {
-    case contentSettings
     case languageSettings
-    case helperBots
     case tasks
     #if SG_LENTA
     case lenta
@@ -209,13 +206,15 @@ private enum SGDisclosureLink: String {
     case secretVaultChangePin
     // Zenlygram — audit #70/#71: only shown while a protection must be set up again on THIS iPhone.
     case protectionRecovery
-    case aiAssistantApiKey
     // Zenlygram — the recordings list.
     case callRecordings
-    // MARK: Zenlygram — the subscription rows (design §8.3 item 20).
+    // MARK: Zenlygram — the subscription rows (design §8.3 item 20): a build that sells only.
+    #if SG_PAYMENTS
     case proSubscription
     case proRestorePurchases
-    case proLinkAccount
+    #endif
+    // Zenlygram — "Link Telegram Account": an identity step, a row of every build.
+    case linkAccount
     // MARK: Zenlygram — Data & privacy (design 40 §11.1).
     case dataConsent
     case privacyPolicy
@@ -293,8 +292,12 @@ private enum SGDisclosureLink: String {
             return .colors
         case .pageCallsAdvanced:
             return .callsAdvanced
-        case .contentSettings, .languageSettings, .helperBots, .tasks, .chatLock, .secretVaultChangePin, .protectionRecovery, .aiAssistantApiKey, .callRecordings, .proSubscription, .proRestorePurchases, .proLinkAccount, .dataConsent, .privacyPolicy:
+        case .languageSettings, .tasks, .chatLock, .secretVaultChangePin, .protectionRecovery, .callRecordings, .linkAccount, .dataConsent, .privacyPolicy:
             return nil
+        #if SG_PAYMENTS
+        case .proSubscription, .proRestorePurchases:
+            return nil
+        #endif
         #if SG_LENTA
         case .lenta:
             return nil
@@ -362,7 +365,17 @@ private struct SGEntryInputs {
     let nameColors: PeerNameColors
     let state: SGSettingsControllerState
     let accountPeerId: Int64
-    let showsProSurfaces: Bool
+    // Whether a Pro surface may be shown: only a build that sells has one (SG_PAYMENTS). Set after the
+    // memberwise init (`showingProSurfaces`), so a build that sells nothing has no such field.
+    #if SG_PAYMENTS
+    var showsProSurfaces: Bool = false
+
+    func showingProSurfaces(_ value: Bool) -> SGEntryInputs {
+        var inputs = self
+        inputs.showsProSurfaces = value
+        return inputs
+    }
+    #endif
     /// `ChatPincodeManager.shared.protectionRecoveryStatus()` — a keychain read.
     let protectionStatus: SGProtectionRecoveryStatus
     /// `ChatPincodeManager.shared.isMasterEnabled()`.
@@ -392,7 +405,12 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     let lang = presentationData.strings.baseLanguageCode
     let strings = presentationData.strings
     let state = inputs.state
+    #if SG_PAYMENTS
     let showsProSurfaces = inputs.showsProSurfaces
+    #else
+    // A build that sells nothing has no Pro surface: every caption below is the one that names none.
+    let showsProSurfaces = false
+    #endif
     let protectionStatus = inputs.protectionStatus
     let accountPeerId = inputs.accountPeerId
     var entries: [SGControllerEntry] = []
@@ -463,7 +481,7 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     let entitlementState = SGEntitlement.shared.state
     let isEntitlementLinked = SGEntitlement.shared.activeAccountPeerId.map { SGEntitlement.shared.isLinked(accountPeerId: $0) } ?? false
     entries.append(.header(id: id.count, section: .zenlygramAccount, text: i18n("Settings.AccountData.Header", lang), badge: nil))
-    entries.append(.iconDisclosure(id: id.count, section: .zenlygramAccount, link: .proLinkAccount, title: i18n("Settings.Pro.LinkAccount", lang), value: isEntitlementLinked ? i18n("Settings.Pro.LinkAccount.Linked", lang) : i18n("Settings.Pro.LinkAccount.NotLinked", lang), iconName: "person.badge.key.fill", iconColor: .blue, isNew: false))
+    entries.append(.iconDisclosure(id: id.count, section: .zenlygramAccount, link: .linkAccount, title: i18n("Settings.LinkAccount", lang), value: isEntitlementLinked ? i18n("Settings.LinkAccount.Linked", lang) : i18n("Settings.LinkAccount.NotLinked", lang), iconName: "person.badge.key.fill", iconColor: .blue, isNew: false))
     // The consent row exists only while the customer-data pipeline runs; its value is read locally
     // (the consent store, no network) and the list is rebuilt whenever a consent summary or the
     // entitlement changes (see `customerDataChanges` below). The privacy policy stays reachable
@@ -521,7 +539,10 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     // 2026-11-11): with the Apple backend on, while the signed policy is PAID or this account holds
     // Pro. In free mode a non-holder sees neither the header, the Subscription row, Restore nor the
     // sales blurb — nothing is sold, so there is nothing to brand — and the list is rebuilt when
-    // the policy flips (`customerDataChanges` below). A build whose Apple backend is held keeps it.
+    // the policy flips (`customerDataChanges` below). A build whose Apple backend is held never has
+    // the section: it sells nothing and shows no Pro surface (`sgProSurfacesVisible`, 2026-11-18).
+    // Without SG_PAYMENTS the section is not compiled in: the build sells nothing (Guideline 5.6).
+    #if SG_PAYMENTS
     if showsProSurfaces {
         entries.append(.header(id: id.count, section: .zenlygramPro, text: i18n("Settings.Pro.Header", lang), badge: nil))
         // While the signed monetization policy is free the row says "Free" — no countdown and no
@@ -562,6 +583,10 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
         // The block's four slots stay reserved, so the MORE SETTINGS rows keep their ids in every state.
         id.increment(4)
     }
+    #else
+    // The block's four slots stay reserved, so the MORE SETTINGS rows keep their ids in every state.
+    id.increment(4)
+    #endif
 
     // MARK: Zenlygram — MORE SETTINGS: the nine group pages. Omitted while the search field holds a query —
     // the hub's search lists every page's rows instead (`SGControllerEntries`) — with its ten slots reserved.
@@ -592,10 +617,14 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
     let strings = presentationData.strings
     let callListSettings = inputs.callListSettings
     let experimentalUISettings = inputs.experimentalUISettings
-    let appConfiguration = inputs.appConfiguration
     let nameColors = inputs.nameColors
     let state = inputs.state
+    #if SG_PAYMENTS
     let showsProSurfaces = inputs.showsProSurfaces
+    #else
+    // A build that sells nothing has no Pro surface: every caption below is the one that names none.
+    let showsProSurfaces = false
+    #endif
     let protectionStatus = inputs.protectionStatus
     var entries: [SGControllerEntry] = []
 
@@ -646,14 +675,14 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         // MARK: Zenlygram — Deleted & Edited Messages: the local retention features (#50/#68), each a
         // user's consent to keep data on this device, never a billing gate.
         entries.append(.header(id: id.count, section: .deletedMessages, text: i18n("Settings.DeletedMessages.Header", lang), badge: nil))
-        entries.append(.iconToggle(id: id.count, section: .deletedMessages, settingName: .showDeletedMessages, value: SGSimpleSettings.shared.showDeletedMessages && !state.pendingRetentionDisable.contains(.keptDeleted), title: i18n("Settings.ShowDeletedMessages", lang), description: i18n(showsProSurfaces ? "Settings.ShowDeletedMessages.Desc" : "Settings.ShowDeletedMessages.Desc.Free", lang), iconName: "trash.slash.fill", iconColor: .orange, isNew: SGNewBadgeTracker.shouldShow("showDeletedMessages"), enabled: true))
+        entries.append(.iconToggle(id: id.count, section: .deletedMessages, settingName: .showDeletedMessages, value: SGSimpleSettings.shared.showDeletedMessages && !state.pendingRetentionDisable.contains(.keptDeleted), title: i18n("Settings.ShowDeletedMessages", lang), description: i18n(sgShowDeletedMessagesDescKey(showsProSurfaces), lang), iconName: "trash.slash.fill", iconColor: .orange, isNew: SGNewBadgeTracker.shouldShow("showDeletedMessages"), enabled: true))
         entries.append(.notice(id: id.count, section: .deletedMessages, text: i18n("Settings.ShowDeletedMessages.Notice", lang)))
         // MARK: Edit History
         // Zenlygram — opt-in local edit history (#50); a new key, off by default (the old contextShowEditedHistory defaulted to true).
         // A feature switch, not a menu-placement toggle, so it has its own group right above the Message Menu
         // instead of sitting under the "Disabled entries … sub-menu" notice.
         entries.append(.header(id: id.count, section: .editHistory, text: i18n("ContextMenu.EditedHistory", lang).uppercased(), badge: nil))
-        entries.append(.iconToggle(id: id.count, section: .editHistory, settingName: .editHistoryEnabled, value: SGSimpleSettings.shared.editHistoryEnabled && !state.pendingRetentionDisable.contains(.editHistory), title: i18n("Settings.EditHistory", lang), description: i18n(showsProSurfaces ? "Settings.EditHistory.Desc" : "Settings.EditHistory.Desc.Free", lang), iconName: "clock.arrow.circlepath", iconColor: .teal, isNew: SGNewBadgeTracker.shouldShow("editHistoryEnabled"), enabled: true))
+        entries.append(.iconToggle(id: id.count, section: .editHistory, settingName: .editHistoryEnabled, value: SGSimpleSettings.shared.editHistoryEnabled && !state.pendingRetentionDisable.contains(.editHistory), title: i18n("Settings.EditHistory", lang), description: i18n(sgEditHistoryDescKey(showsProSurfaces), lang), iconName: "clock.arrow.circlepath", iconColor: .teal, isNew: SGNewBadgeTracker.shouldShow("editHistoryEnabled"), enabled: true))
     case .callRecording:
         // MARK: Zenlygram — local call recording.
         //
@@ -703,12 +732,6 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
 
         // MARK: Reminders
         entries.append(.header(id: id.count, section: .tools, text: i18n("Settings.Reminders.Header", lang), badge: nil))
-        // MARK: Zenlygram — Helper Bots hidden for now. The curated list currently ships placeholder
-        // usernames that don't resolve, so the whole feature is a dead end. Re-enable by restoring the
-        // row below once real Zenlygram helper bots exist. The .helperBots link handler and
-        // sgHelperBotsController are kept intact so this is a one-line revert. When revived the row belongs on
-        // the hub's MAIN FEATURES block (`sgHubEntries`), not here.
-        // entries.append(.iconDisclosure(id: id.count, section: .tools, link: .helperBots, title: i18n("Settings.HelperBots", lang), value: "", iconName: "bolt.circle.fill", iconColor: .teal, isNew: SGNewBadgeTracker.shouldShow("helperBots")))
         entries.append(.iconToggle(id: id.count, section: .tools, settingName: .unreadReminderEnabled, value: SGSimpleSettings.shared.unreadReminderEnabled, title: i18n("Settings.UnreadReminder", lang), description: i18n("Settings.UnreadReminder.Desc", lang), iconName: "bell.badge.fill", iconColor: .orange, isNew: SGNewBadgeTracker.shouldShow("unreadReminderEnabled"), enabled: true))
         entries.append(.notice(id: id.count, section: .tools, text: i18n("Settings.UnreadReminder.Notice", lang)))
     case .messages:
@@ -874,42 +897,6 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.header(id: id.count, section: .calls, text: strings.Calls_TabTitle.uppercased(), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .calls, settingName: .enableVoipTcp, value: experimentalUISettings.enableVoipTcp, title: i18n("Settings.ForceTCP", lang), description: i18n("Settings.ForceTCP.Desc", lang), iconName: "network", iconColor: .green, isNew: false, enabled: true))
         entries.append(.notice(id: id.count, section: .calls, text: "Common.KnowWhatYouDo".i18n(lang)))
-
-        // MARK: Advanced (contentSettings gated by appConfiguration, then autoProxy — hidden while the
-        // bundled proxy list ships empty; the header goes too when the whole section would be empty)
-        let autoProxyAvailable = SGAutoProxyManager.shared.isAvailable
-        if appConfiguration.sgWebSettings.global.canEditSettings || autoProxyAvailable {
-            entries.append(.header(id: id.count, section: .advanced, text: i18n("Settings.Advanced.Header", lang), badge: nil))
-        } else {
-            id.increment(1)
-        }
-        if appConfiguration.sgWebSettings.global.canEditSettings {
-            entries.append(.iconDisclosure(id: id.count, section: .advanced, link: .contentSettings, title: i18n("Settings.ContentSettings", lang), value: "", iconName: "eye.trianglebadge.exclamationmark.fill", iconColor: .red, isNew: false))
-        } else {
-            id.increment(1)
-        }
-        if autoProxyAvailable {
-            entries.append(.iconToggle(id: id.count, section: .advanced, settingName: .autoProxyEnabled, value: SGSimpleSettings.shared.autoProxyEnabled, title: i18n("Settings.AutoProxy", lang), description: i18n("Settings.AutoProxy.Desc", lang), iconName: "lock.shield", iconColor: .green, isNew: SGNewBadgeTracker.shouldShow("autoProxyEnabled"), enabled: true))
-            entries.append(.notice(id: id.count, section: .advanced, text: i18n("Settings.AutoProxy.Notice", lang)))
-        } else {
-            id.increment(2)
-        }
-
-        // MARK: AI Assistant
-        // MARK: Zenlygram — the AI Assistant is refused by this build: `has(.ai)` stays false while `.ai`
-        // is in `SGEntitlementCapability.refusedByThisBuild`, whatever the server sends. It ships only in
-        // a release that removes `.ai` from that set and updates the privacy documents in the same release.
-        if SGEntitlement.has(.ai) {
-            entries.append(.header(id: id.count, section: .aiAssistant, text: i18n("Settings.AiAssistant", lang), badge: nil))
-            entries.append(.iconToggle(id: id.count, section: .aiAssistant, settingName: .aiAssistantEnabled, value: SGSimpleSettings.shared.aiAssistantEnabled, title: i18n("Settings.AiAssistant.Enable", lang), description: i18n("Settings.AiAssistant.Enable.Desc", lang), iconName: "sparkles", iconColor: .purple, isNew: SGNewBadgeTracker.shouldShow("aiAssistantEnabled"), enabled: true))
-            entries.append(.iconDisclosure(id: id.count, section: .aiAssistant, link: .aiAssistantApiKey, title: i18n("Settings.AiAssistant.ApiKey", lang), value: "", iconName: "key.fill", iconColor: .gray, isNew: false))
-            entries.append(.notice(id: id.count, section: .aiAssistant, text: i18n("Settings.AiAssistant.Notice", lang)))
-        } else {
-            // Same stableId balancing as the vault and recovery blocks on the Secret Vault page: the four rows'
-            // ids stay reserved so the release that stops refusing `.ai` slides them in without shifting the
-            // stableId of every row below.
-            id.increment(4)
-        }
     }
 
     return entries
@@ -963,8 +950,13 @@ private func SGControllerEntries(screen: SGSettingsScreen, inputs: SGEntryInputs
                 guard pageIndex >= 0, pageIndex < allPages.count, allPages[pageIndex].isGroup else {
                     return entry
                 }
+                let pageTitle = i18n(allPages[pageIndex].titleKey, lang).uppercased()
+                // A header that already reads as its page's title (CALLS on the Calls page) is not prefixed again.
+                if text == pageTitle {
+                    return entry
+                }
                 // An em dash, never "›": VoiceOver reads the glyph.
-                return .header(id: id, section: section, text: "\(i18n(allPages[pageIndex].titleKey, lang).uppercased()) — \(text)", badge: badge, multiline: true)
+                return .header(id: id, section: section, text: "\(pageTitle) — \(text)", badge: badge, multiline: true)
             }
         }
         return entries
@@ -1589,8 +1581,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 })
             }
         // MARK: Swiftgram
-        case .autoProxyEnabled:
-            SGAutoProxyManager.shared.setEnabled(value, sharedContext: context.sharedContext)
         case .autoDownloadDisabled:
             SGSimpleSettings.shared.autoDownloadDisabled = value
             // When on, disable auto-download on every network; off restores it.
@@ -1797,50 +1787,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             // uploaded retroactively: it decides what happens to recordings made from now on, and
             // turning it off stops that and leaves anything already sent where it is.
             SGSimpleSettings.shared.callRecordingSendToSavedMessages = value
-        case .aiAssistantEnabled:
-            let aiPresentationData = context.sharedContext.currentPresentationData.with { $0 }
-            let aiLang = aiPresentationData.strings.baseLanguageCode
-            let presentApiKeyEntryIfNeeded: () -> Void = {
-                if !SGAIAssistantKeychain.hasApiKey {
-                    presentAIAssistantApiKeyEntry(
-                        title: i18n("Settings.AiAssistant.ApiKey", aiLang),
-                        message: i18n("Settings.AiAssistant.Notice", aiLang),
-                        saveTitle: i18n("Settings.AiAssistant.Save", aiLang),
-                        clearTitle: i18n("Settings.AiAssistant.Clear", aiLang),
-                        cancelTitle: i18n("Settings.AiAssistant.Cancel", aiLang),
-                        errorTitle: i18n("AiAssistant.KeychainError.Title", aiLang),
-                        saveErrorText: i18n("AiAssistant.KeychainError.Save", aiLang),
-                        clearErrorText: i18n("AiAssistant.KeychainError.Clear", aiLang),
-                        okTitle: aiPresentationData.strings.Common_OK
-                    )
-                }
-            }
-            if value && !SGSimpleSettings.shared.aiAssistantDisclosureAccepted {
-                // One-time App Store data-collection disclosure: the feature only
-                // turns on after the user confirms that selected message text is
-                // sent to Anthropic and the API key stays in the local Keychain.
-                // Cancel aborts enabling.
-                presentControllerImpl?(textAlertController(context: context, title: i18n("Chat.ContextMenu.AiAssistant", aiLang), text: i18n("AiAssistant.Disclosure.Text", aiLang), actions: [
-                    TextAlertAction(type: .genericAction, title: aiPresentationData.strings.Common_Cancel, action: {
-                        SGSimpleSettings.shared.aiAssistantEnabled = false
-                        simplePromise.set(true)
-                    }),
-                    TextAlertAction(type: .defaultAction, title: i18n("AiAssistant.Disclosure.Continue", aiLang), action: {
-                        SGSimpleSettings.shared.aiAssistantDisclosureAccepted = true
-                        SGSimpleSettings.shared.aiAssistantEnabled = true
-                        simplePromise.set(true)
-                        presentApiKeyEntryIfNeeded()
-                    })
-                ]), nil)
-                // Snap the switch back OFF until the user confirms (also covers
-                // dismissing the alert without picking an action).
-                simplePromise.set(true)
-            } else {
-                SGSimpleSettings.shared.aiAssistantEnabled = value
-                if value {
-                    presentApiKeyEntryIfNeeded()
-                }
-            }
         case .compactMessagePreview:
             SGSimpleSettings.shared.chatListLines = value ? SGSimpleSettings.ChatListLines.one.rawValue : SGSimpleSettings.ChatListLines.three.rawValue
             askForRestart?()
@@ -2059,15 +2005,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 }
             case .languageSettings:
                 pushControllerImpl?(context.sharedContext.makeLocalizationListController(context: context))
-            case .contentSettings:
-                let _ = (getSGSettingsURL(context: context) |> deliverOnMainQueue).start(next: { [weak context = context] url in
-                    guard let strongContext = context else {
-                        return
-                    }
-                    strongContext.sharedContext.applicationBindings.openUrl(url)
-                })
-            case .helperBots:
-                pushControllerImpl?(sgHelperBotsController(context: context))
             case .tasks:
                 // MARK: Zenlygram — opening Tasks is unrestricted, as are editing, completing,
                 // deleting and Undo. Quick-add and new-list actions enforce the CREATE gate.
@@ -2138,6 +2075,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 case .unverifiable, .unreadable:
                     presentControllerImpl?(textAlertController(context: context, title: SGProtectionLocalCopy.vaultUnreadableTitle, text: SGProtectionLocalCopy.vaultUnreadableText, actions: [TextAlertAction(type: .defaultAction, title: changePresentationData.strings.Common_OK, action: {})]), nil)
                 }
+            #if SG_PAYMENTS
             // MARK: Zenlygram — the three subscription rows (design §8.3 item 20).
             case .proSubscription:
                 let proPresentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -2179,13 +2117,15 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                         context.sharedContext.applicationBindings.openUrl("https://apps.apple.com/account/subscriptions")
                     }
                 ))
-            case .proLinkAccount:
+            #endif
+            case .linkAccount:
                 // Linking a Telegram account is an IDENTITY step, never a purchase path: the app
                 // obtains Telegram-signed Mini App data for this account silently, or the bot only
                 // confirms the code (the client sends `src: "ios"`, which is what keeps price, plan
                 // keyboard and Mini App button out of its reply). Nothing the user already saved
                 // depends on the outcome.
                 let linkPresentationData = context.sharedContext.currentPresentationData.with { $0 }
+                #if SG_PAYMENTS
                 pushControllerImpl?(sgLinkTelegramAccountController(
                     accountPeerId: context.account.peerId.toInt64(),
                     presentationData: linkPresentationData,
@@ -2194,6 +2134,15 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     // the policy is free (D1); the screen's copy must then be identity-only too.
                     showsProSurfaces: context.sharedContext.sgProEntryIsVisible(context: context)
                 ))
+                #else
+                // A build that sells nothing has one copy of this screen: the identity-only one.
+                pushControllerImpl?(sgLinkTelegramAccountController(
+                    accountPeerId: context.account.peerId.toInt64(),
+                    presentationData: linkPresentationData,
+                    telegram: sgLinkAccountTelegram(context: context)
+                ))
+                #endif
+            #if SG_PAYMENTS
             case .proRestorePurchases:
                 let restorePresentationData = context.sharedContext.currentPresentationData.with { $0 }
                 let restoreLang = restorePresentationData.strings.baseLanguageCode
@@ -2231,6 +2180,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                         restoreToast(message.localizationKey.i18n(restoreLang))
                     }
                 }
+            #endif
             case .callRecordings:
                 pushControllerImpl?(sgCallRecordingsController(context: context))
             case .dataConsent:
@@ -2244,20 +2194,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 if let url = SGCustomerSync.shared.privacyPolicyURL {
                     context.sharedContext.applicationBindings.openUrl(url.absoluteString)
                 }
-            case .aiAssistantApiKey:
-                let aiPresentationData = context.sharedContext.currentPresentationData.with { $0 }
-                let aiLang = aiPresentationData.strings.baseLanguageCode
-                presentAIAssistantApiKeyEntry(
-                    title: i18n("Settings.AiAssistant.ApiKey", aiLang),
-                    message: i18n("Settings.AiAssistant.Notice", aiLang),
-                    saveTitle: i18n("Settings.AiAssistant.Save", aiLang),
-                    clearTitle: i18n("Settings.AiAssistant.Clear", aiLang),
-                    cancelTitle: i18n("Settings.AiAssistant.Cancel", aiLang),
-                    errorTitle: i18n("AiAssistant.KeychainError.Title", aiLang),
-                    saveErrorText: i18n("AiAssistant.KeychainError.Save", aiLang),
-                    clearErrorText: i18n("AiAssistant.KeychainError.Clear", aiLang),
-                    okTitle: aiPresentationData.strings.Common_OK
-                )
         }
     }, searchInput: { searchQuery in
         updateState { state in
@@ -2285,7 +2221,12 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     let customerDataChanges: Signal<Void, NoError> = Signal { subscriber in
         subscriber.putNext(Void())
         let center = NotificationCenter.default
-        let observers = [SGCustomerSync.consentSummaryDidChangeNotification, SGEntitlement.didChangeNotification, Notification.Name.SGIAPStateDidChangeNotification].map { name in
+        #if SG_PAYMENTS
+        let names = [SGCustomerSync.consentSummaryDidChangeNotification, SGEntitlement.didChangeNotification, Notification.Name.SGIAPStateDidChangeNotification]
+        #else
+        let names = [SGCustomerSync.consentSummaryDidChangeNotification, SGEntitlement.didChangeNotification]
+        #endif
+        let observers = names.map { name in
             return center.addObserver(forName: name, object: nil, queue: .main, using: { _ in
                 subscriber.putNext(Void())
             })
@@ -2309,10 +2250,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
         
         // Zenlygram — the same predicate as the main Settings row "Zenlygram Pro" (D1, 2026-11-11):
         // a cached, synchronous read, re-evaluated on every rebuild (`customerDataChanges`).
-        let showsProSurfaces = context.sharedContext.sgProEntryIsVisible(context: context)
         // Read once per rebuild and shared by the hub and the twelve page arrays it builds for the NEW
         // roll-ups, so those add no extra keychain or disk reads (invariant I1).
-        let inputs = SGEntryInputs(
+        let baseInputs = SGEntryInputs(
             presentationData: presentationData,
             callListSettings: callListSettings,
             experimentalUISettings: experimentalUISettings,
@@ -2320,12 +2260,16 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors),
             state: state,
             accountPeerId: analyticsAccountPeerId,
-            showsProSurfaces: showsProSurfaces,
             protectionStatus: ChatPincodeManager.shared.protectionRecoveryStatus(),
             chatLockArmed: ChatPincodeManager.shared.isMasterEnabled(),
             chatLockLegacy: !ChatPincodeManager.shared.lockedPeerIds().isEmpty,
             callRecordingVisible: sgCallRecordingAvailable || SGCallRecordingStore.shared.hasAnyFiles()
         )
+        #if SG_PAYMENTS
+        let inputs = baseInputs.showingProSurfaces(context.sharedContext.sgProEntryIsVisible(context: context))
+        #else
+        let inputs = baseInputs
+        #endif
         let entries = SGControllerEntries(screen: screen, inputs: inputs)
 
         // The hub keeps its literal name; a page is titled as its hub row is.
@@ -2475,3 +2419,21 @@ private func sgAssertCatalogMatchesBuilder(hub: [SGControllerEntry], pages: [[SG
     }
 }
 #endif
+
+// MARK: Zenlygram — Guideline 5.6 boundary helpers. Without SG_PAYMENTS no Pro surface exists, so
+// every screen uses its identity-only copy and the subscription wording is not compiled in.
+private func sgShowDeletedMessagesDescKey(_ showsProSurfaces: Bool) -> String {
+    #if SG_PAYMENTS
+    return showsProSurfaces ? "Settings.ShowDeletedMessages.Desc" : "Settings.ShowDeletedMessages.Desc.Free"
+    #else
+    return "Settings.ShowDeletedMessages.Desc.Free"
+    #endif
+}
+
+private func sgEditHistoryDescKey(_ showsProSurfaces: Bool) -> String {
+    #if SG_PAYMENTS
+    return showsProSurfaces ? "Settings.EditHistory.Desc" : "Settings.EditHistory.Desc.Free"
+    #else
+    return "Settings.EditHistory.Desc.Free"
+    #endif
+}

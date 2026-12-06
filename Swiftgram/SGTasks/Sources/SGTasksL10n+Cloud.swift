@@ -8,6 +8,18 @@ import SGEntitlement
 // assigning a Masʼul is a Zenlygram Tasks invitation, not a Telegram message. wf15 §15.3: the
 // scope-switch, device-archive, sharing and "who can do what" keys of the two-board era are gone.
 
+extension SGTasksL10n {
+    /// Whether this build's copy may name a "plan". A build that cannot sell through the App Store
+    /// (`SGEntitlement.isAppleBackendEnabled` false) decides everything under FREE and shows no Pro
+    /// surface, so it has no plan and its copy names none: a create the server refuses is reported
+    /// as the server's answer. A build constant, read once.
+    #if SG_PAYMENTS
+    static let namesPlan: Bool = SGEntitlement.shared.isAppleBackendEnabled
+    #else
+    static let namesPlan: Bool = false
+    #endif
+}
+
 public extension SGTasksL10n {
     // MARK: - Account state
 
@@ -421,6 +433,9 @@ public extension SGTasksL10n {
         case .paused:
             return pick(en: "Paused — account not linked", uz: "Toʻxtatilgan — akkaunt bogʻlanmagan", ru: "Приостановлено — аккаунт не привязан")
         case .creationNotPermitted:
+            guard SGTasksL10n.namesPlan else {
+                return pick(en: "The server didn't allow creating this", uz: "Server buni yaratishga ruxsat bermadi", ru: "Сервер не разрешил это создать")
+            }
             return pick(en: "Your current plan doesn't allow creating this", uz: "Joriy tarifingiz buni yaratishga ruxsat bermaydi", ru: "Текущий тариф не позволяет это создать")
         case .invalid:
             return pick(en: "The server didn't accept this change", uz: "Server bu oʻzgarishni qabul qilmadi", ru: "Сервер не принял это изменение")
@@ -570,7 +585,14 @@ public extension SGTasksL10n {
     }
 
     var tasks_cloud_import_privacyNote: String {
-        pick(
+        guard SGTasksL10n.namesPlan else {
+            return pick(
+                en: "Synced tasks are stored and processed on the Zenlygram server and are not end-to-end encrypted. Anything the server refuses stays unsent for you to review.",
+                uz: "Sinxronlangan vazifalar Zenlygram serverida saqlanadi va qayta ishlanadi, uchdan-uchga shifrlanmagan. Server rad etgan narsalar koʻrib chiqishingiz uchun yuborilmagan holda qoladi.",
+                ru: "Синхронизированные задачи хранятся и обрабатываются на сервере Zenlygram и не защищены сквозным шифрованием. Отклонённое сервером останется неотправленным для проверки."
+            )
+        }
+        return pick(
             en: "Synced tasks are stored and processed on the Zenlygram server and are not end-to-end encrypted. Creating them follows your current plan; anything the server refuses stays unsent for you to review.",
             uz: "Sinxronlangan vazifalar Zenlygram serverida saqlanadi va qayta ishlanadi, uchdan-uchga shifrlanmagan. Ularni yaratish joriy tarifingizga bogʻliq; server rad etgan narsalar koʻrib chiqishingiz uchun yuborilmagan holda qoladi.",
             ru: "Синхронизированные задачи хранятся и обрабатываются на сервере Zenlygram и не защищены сквозным шифрованием. Создание зависит от вашего текущего тарифа; отклонённое сервером останется неотправленным для проверки."
@@ -853,7 +875,14 @@ public extension SGTasksL10n {
     }
 
     var tasks_cloud_accountChanged_copy_text: String {
-        pick(
+        guard SGTasksL10n.namesPlan else {
+            return pick(
+                en: "This change was made while this Telegram account was linked to a different Zenlygram account, so it was not sent. Saving it as a new task creates it in the Zenlygram account linked now.",
+                uz: "Bu oʻzgarish Telegram akkaunti boshqa Zenlygram akkauntiga bogʻlangan paytda qilingan, shuning uchun yuborilmagan. Yangi vazifa sifatida saqlansa, u hozir bogʻlangan Zenlygram akkauntida yaratiladi.",
+                ru: "Это изменение сделано, когда аккаунт Telegram был привязан к другому аккаунту Zenlygram, поэтому оно не отправлено. Сохранение как новой задачи создаст её в привязанном сейчас аккаунте Zenlygram."
+            )
+        }
+        return pick(
             en: "This change was made while this Telegram account was linked to a different Zenlygram account, so it was not sent. Saving it as a new task creates it in the Zenlygram account linked now, under your current plan.",
             uz: "Bu oʻzgarish Telegram akkaunti boshqa Zenlygram akkauntiga bogʻlangan paytda qilingan, shuning uchun yuborilmagan. Uni yangi vazifa sifatida saqlash hozir bogʻlangan Zenlygram akkauntida joriy tarifingiz boʻyicha yaratadi.",
             ru: "Это изменение сделано, когда аккаунт Telegram был привязан к другому аккаунту Zenlygram, поэтому оно не отправлено. Сохранение как новой задачи создаст её в привязанном сейчас аккаунте Zenlygram по текущему тарифу."

@@ -59,6 +59,8 @@ class BazelCommandLine:
         self.enable_lenta = False
         self.lenta_applinks_host = None
         self.lenta_telegram_login_app_id = None
+        # Zenlygram — the purchase-code boundary (--//Telegram:enablePayments, App Store Guideline 5.6).
+        self.enable_payments = False
 
         self.common_args = [
             # https://docs.bazel.build/versions/master/command-line-reference.html
@@ -214,6 +216,9 @@ class BazelCommandLine:
         self.lenta_applinks_host = applinks_host
         self.lenta_telegram_login_app_id = telegram_login_app_id
 
+    def set_enable_payments(self):
+        self.enable_payments = True
+
     def get_startup_bazel_arguments(self):
         combined_arguments = []
         if self.bazel_user_root is not None:
@@ -247,6 +252,10 @@ class BazelCommandLine:
                 '--define=watchSigningIdentity={}'.format(self.watch_signing_identity or ''),
                 '--define=watchProvisioningProfile={}'.format(self.watch_provisioning_profile or ''),
             ]
+        # Zenlygram — only a configuration that sells (BuildConfiguration.sells_in_app_purchases) compiles
+        # the purchase code in; every other build contains none of it.
+        if getattr(self, 'enable_payments', False):
+            args += ['--//Telegram:enablePayments']
         if self.enable_lenta:
             args += ['--//Telegram:enableLenta']
             # Without an override, //Telegram:TelegramLentaEntitlements uses its built-in default host.
@@ -590,8 +599,10 @@ def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, argum
         sys.exit(1)
 
     if bazel_command_line is not None:
-        # Zenlygram — `sg_config.lenta_iaps` is written only into a --enableLenta build's sg_config.
-        build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl', minimum_os_version=minimum_os_version, enable_lenta=bool(getattr(arguments, 'enableLenta', False)))
+        # Zenlygram — `sg_config.lenta_iaps` is written only into a --enableLenta build's sg_config, and a build
+        # that carries no purchase code (the configuration sells nothing and Lenta is off: //Telegram:paymentsSetting
+        # off) gets neither `iaps` nor `apple_backend_enabled` embedded (App Store Guideline 5.6).
+        build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl', minimum_os_version=minimum_os_version, enable_lenta=bool(getattr(arguments, 'enableLenta', False)), without_purchase_code=build_configuration.builds_without_purchase_code and not bool(getattr(arguments, 'enablePayments', False)))
 
     provisioning_profile_files = []
     for file_name in os.listdir(provisioning_path):
@@ -774,6 +785,8 @@ def build(bazel, arguments):
     bazel_command_line.set_configuration(arguments.configuration)
     if arguments.enableLenta:
         bazel_command_line.set_enable_lenta(build_configuration.lenta_applinks_host, build_configuration.lenta_telegram_login_app_id)
+    if build_configuration.sells_in_app_purchases:
+        bazel_command_line.set_enable_payments()
     if arguments.embedWatchApp:
         if arguments.configuration in ('debug_arm64', 'release_arm64'):
             if arguments.watchApiId is None or arguments.watchApiHash is None:
@@ -858,6 +871,10 @@ def test(bazel, arguments):
 
     if arguments.enableLenta:
         bazel_command_line.set_enable_lenta(build_configuration.lenta_applinks_host, build_configuration.lenta_telegram_login_app_id)
+    # Zenlygram — the purchase suites are `#if SG_PAYMENTS`: a configuration that sells compiles them, and
+    # --enablePayments compiles them for any configuration (tests only; a build never takes the flag by hand).
+    if build_configuration.sells_in_app_purchases or arguments.enablePayments:
+        bazel_command_line.set_enable_payments()
     bazel_command_line.set_configuration('debug_sim_arm64')
     bazel_command_line.set_build_number('10000')
 
@@ -1094,6 +1111,15 @@ if __name__ == '__main__':
         action='store_true',
         default=False,
         help='Build the tests with --//Telegram:enableLenta (compiles the SG_LENTA branches).'
+    )
+    testParser.add_argument(
+        '--enablePayments',
+        action='store_true',
+        default=False,
+        help='Build the tests with --//Telegram:enablePayments (compiles the SG_PAYMENTS branches: the purchase '
+             'suites of SGEntitlement, SGCustomerSync, SGSettingsCatalog and SGConfig) whatever the configuration '
+             'sells. Without it the configuration decides, as for a build: one that sells nothing runs the suites of '
+             'a build without purchase code. Tests only — a build derives the flag from its configuration alone.'
     )
 
     generateProjectParser = subparsers.add_parser('generateProject', help='Generate Xcode project')

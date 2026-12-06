@@ -2,7 +2,6 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
-    "//Swiftgram/SGIAP:SGIAP",
     # Zenlygram — appstore_id for sgAppStoreUrl (SGAppStoreUrl.swift)
     "//submodules/BuildConfig:BuildConfig",
 ]
@@ -15,8 +14,15 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
-    deps = sgdeps + [
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
+    deps = select({
+        # Zenlygram — `SGIAPManager` on the shared context exists only in a build that sells.
+        "//Telegram:paymentsSetting": ["//Swiftgram/SGIAP:SGIAP"],
+        "//conditions:default": [],
+    }) + sgdeps + [
         "//submodules/TelegramAudio:TelegramAudio",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/TemporaryCachedPeerDataManager:TemporaryCachedPeerDataManager",

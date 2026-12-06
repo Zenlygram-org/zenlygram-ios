@@ -270,8 +270,10 @@ public final class SGTasksSyncCoordinator: SGTasksMigrationFence {
         case let .featureUsed(name):
             guard let feature = SGAnalyticsFeature(rawValue: name) else { return }
             SGAnalytics.featureUsed(feature, accountPeerId: accountPeerId)
+        #if SG_PAYMENTS
         case .paywallEntry:
             SGAnalytics.notePaywallEntry(.tasks)
+        #endif
         }
     }
 

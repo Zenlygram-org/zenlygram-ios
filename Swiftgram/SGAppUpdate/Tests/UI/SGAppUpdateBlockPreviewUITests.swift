@@ -108,7 +108,7 @@ final class SGAppUpdateBlockPreviewUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(help.frame.height, 44.0, "\(context): Help is \(help.frame.height) pt tall")
         XCTAssertGreaterThanOrEqual(help.frame.width, 44.0, "\(context): Help is \(help.frame.width) pt wide")
 
-        XCTAssertEqual(store.label, try text(scenario.storeButton == .testFlight ? "AppUpdate.Required.TestFlightButton" : "AppUpdate.Required.Button"), "\(context): the store button's caption")
+        XCTAssertEqual(store.label, try text("AppUpdate.Required.Button"), "\(context): the store button's caption")
         XCTAssertEqual(help.label, try text("AppUpdate.Required.Help"), "\(context): Help's caption")
         XCTAssertEqual(title.label, try text("AppUpdate.Required.Title"), "\(context): the title")
         let labels = Self.flatten(try block.snapshot()).map { $0.label }.filter { !$0.isEmpty }

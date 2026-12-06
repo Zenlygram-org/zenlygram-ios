@@ -11,7 +11,8 @@ import XCTest
 //    localization key; the notice line, Data & consent's status and the withdraw confirmation read exactly the
 //    strings the tables hold (with the dates in Asia/Tashkent, as the screens show them);
 //  - on the wall: "I agree" is disabled until the age box is ticked; "I don't agree" is there, under it, smaller and
-//    quiet (a text button, not a second filled one); the summary paragraph reads `Consent.Wall.Summary`; the account
+//    quiet (a text button, not a second filled one); the summary paragraph reads the wall's `Consent.Wall.Summary` or
+//    the prompt's `Consent.Wall.Summary.Optional`, never the wall's (consent is no condition of use there); the account
 //    line and the mode note are visible; with no notice the whole page fits without scrolling ("I agree" and "I don't
 //    agree" are hittable as soon as the wall or the prompt appears); the content column is at most 640 pt wide on
 //    iPad; the wall page carries neither
@@ -118,9 +119,9 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 20), "\(context): the withdraw confirmation never appeared")
         let texts = alert.staticTexts.allElementsBoundByIndex.map { $0.label }
         XCTAssertTrue(texts.contains(try text("DataConsent.Withdraw.Confirm.Title")), "\(context): the title, among \(texts)")
-        let message = try XCTUnwrap(texts.first { $0.contains(try text("DataConsent.Withdraw.Confirm.Text")) }, "\(context): no message with the withdraw text among \(texts)")
+        let message = try XCTUnwrap(texts.first { $0.contains(try text(SGCustomerSyncPreviewScenario.withdrawConfirmTextKey)) }, "\(context): no message with the withdraw text among \(texts)")
 
-        var expected = [try text("DataConsent.Withdraw.Confirm.Text")]
+        var expected = [try text(SGCustomerSyncPreviewScenario.withdrawConfirmTextKey)]
         if let unsent = withdrawal.unsent {
             if unsent > 0 {
                 expected.append(String(format: try text("DataConsent.Withdraw.Confirm.Unsent.\(Self.pluralForm(unsent, lang: lang))"), unsent))
@@ -175,10 +176,16 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         let accountFormat = try XCTUnwrap(table["Consent.Wall.Account"])
         XCTAssertEqual(account.label, String(format: accountFormat, SGCustomerSyncPreviewScenario.accountLine), "\(context): the account line")
 
-        // The summary paragraph and the "Consent text" row stand in for the document, which is not on this page.
+        // The summary paragraph and the "Consent text" row stand in for the document, which is not on this page. The
+        // prompt's summary says what agreeing keeps and never the wall's "To use Zenlygram ... we need your consent"
+        // (App Store Guideline 5.1.1): "I don't agree" keeps the app working there.
         let summary = app.descendants(matching: .any)["zg.consent.summary"]
         XCTAssertTrue(summary.exists, "\(context): no summary paragraph")
-        XCTAssertEqual(summary.label, table["Consent.Wall.Summary"], "\(context): the summary")
+        let summaryKey = scenario.screen == .prompt ? SGCustomerSyncPreviewScenario.optionalSummaryKey : SGCustomerSyncPreviewScenario.requiredSummaryKey
+        XCTAssertEqual(summary.label, table[summaryKey], "\(context): the summary")
+        if scenario.screen == .prompt {
+            XCTAssertNotEqual(summary.label, table[SGCustomerSyncPreviewScenario.requiredSummaryKey], "\(context): the prompt shows the wall's summary")
+        }
         XCTAssertEqual(app.buttons["zg.consent.text"].label, table["DataConsent.ReadText"], "\(context): the Consent text row")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "\(context): the language control belongs to the text page")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "\(context): the document belongs to the text page")
@@ -255,7 +262,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         XCTAssertEqual(app.buttons["zg.consent.agree"].label, uz["Consent.Wall.Agree"], "I agree after Back")
         XCTAssertEqual(app.buttons["zg.consent.decline"].label, uz["Consent.Wall.Decline"], "I don't agree after Back")
         XCTAssertEqual(app.descendants(matching: .any)["zg.consent.title"].label, uz["Consent.Wall.Title"], "the title after Back")
-        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.summary"].label, uz["Consent.Wall.Summary"], "the summary after Back")
+        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.summary"].label, uz[SGCustomerSyncPreviewScenario.requiredSummaryKey], "the summary after Back")
         XCTAssertEqual(app.descendants(matching: .any)["zg.consent.modenote"].label, uz["Consent.Wall.ModeNote.Required"], "the mode note after Back")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "the language control came back to the wall")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "the document came back to the wall")

@@ -31,7 +31,7 @@ public enum SGCallRecordingGate {
         }
     }
 
-    /// "Tell the other party" — off by default, and honest about what it does: it sends an ordinary
+    /// "Tell the other party" — on by default, and honest about what it does: it sends an ordinary
     /// chat message and plays a tone in the user's own ear. It cannot inject audio into the call
     /// itself (see SGCallRecordingSession's header comment).
     public static var notifyOtherParty: Bool {

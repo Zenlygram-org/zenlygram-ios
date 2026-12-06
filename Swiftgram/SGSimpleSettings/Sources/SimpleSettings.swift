@@ -241,9 +241,6 @@ public class SGSimpleSettings {
         case blockForeignUsers
         case ownPhoneNumber
         case sendRoundVideoFromGallery
-        case aiAssistantEnabled
-        case aiAssistantDisclosureAccepted
-        case autoProxyEnabled
         case autoDownloadDisabled
         case autoAcceptRequests
         case folderDisplayStyle
@@ -426,19 +423,17 @@ public class SGSimpleSettings {
         Keys.blockForeignUsers.rawValue: false,
         Keys.ownPhoneNumber.rawValue: "",
         Keys.sendRoundVideoFromGallery.rawValue: true,
-        Keys.aiAssistantEnabled.rawValue: false,
-        Keys.aiAssistantDisclosureAccepted.rawValue: false,
-        Keys.autoProxyEnabled.rawValue: false,
         Keys.autoDownloadDisabled.rawValue: false,
         Keys.autoAcceptRequests.rawValue: false,
         Keys.folderDisplayStyle.rawValue: "auto",
         Keys.showViewFirstMessage.rawValue: false,
         Keys.newBadgeFirstSeen.rawValue: [:],
         Keys.newBadgeInteracted.rawValue: [:],
-        // MARK: Zenlygram — call recording. Both OFF: recording never happens without the one-time
-        // consent screen, and the "tell the other party" notice is opt-in (owner's decision).
+        // MARK: Zenlygram — call recording. Consent OFF: recording never happens without the one-time
+        // consent screen. The "tell the other party" notice is ON by default (Guideline 2.5.14: a clear
+        // indication while recording); the user may turn it off.
         Keys.callRecordingConsentAccepted.rawValue: false,
-        Keys.callRecordingNotifyOtherParty.rawValue: false,
+        Keys.callRecordingNotifyOtherParty.rawValue: true,
         // OFF: nothing is uploaded until the user turns this on and reads what turning it on means.
         Keys.callRecordingSendToSavedMessages.rawValue: false,
         // Zenlygram — "none": the signed app-update policy decides (see `appUpdateDebugOverride`).
@@ -700,25 +695,16 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.sendRoundVideoFromGallery.rawValue)
     public var sendRoundVideoFromGallery: Bool
 
-    @UserDefault(key: Keys.aiAssistantEnabled.rawValue)
-    public var aiAssistantEnabled: Bool
-
-    // One-time App Store data-collection disclosure for the AI Assistant:
-    // set once the user confirms that selected message text goes to Anthropic
-    // and the API key stays in the local Keychain.
-    @UserDefault(key: Keys.aiAssistantDisclosureAccepted.rawValue)
-    public var aiAssistantDisclosureAccepted: Bool
-
     // MARK: Zenlygram — local call recording.
     //
-    // One-time consent for recording a call, in the same shape as `aiAssistantDisclosureAccepted`.
+    // One-time consent for recording a call.
     // Apple guideline 2.5.14 requires explicit consent before an app makes a record of user
     // activity; this flag IS that consent, and nothing sets it but the first-use screen. Recording
     // refuses forever while it is false.
     @UserDefault(key: Keys.callRecordingConsentAccepted.rawValue)
     public var callRecordingConsentAccepted: Bool
 
-    // Optional notice to the other party, default OFF. It sends a real chat message and plays a
+    // Notice to the other party, default ON. It sends a real chat message and plays a
     // local tone — it cannot put audio into the call itself, and the setting's description says so.
     @UserDefault(key: Keys.callRecordingNotifyOtherParty.rawValue)
     public var callRecordingNotifyOtherParty: Bool
@@ -748,9 +734,6 @@ public class SGSimpleSettings {
     // the three values reads as "none".
     @UserDefault(key: Keys.appUpdateDebugOverride.rawValue)
     public var appUpdateDebugOverride: String
-
-    @UserDefault(key: Keys.autoProxyEnabled.rawValue)
-    public var autoProxyEnabled: Bool
 
     @UserDefault(key: Keys.autoDownloadDisabled.rawValue)
     public var autoDownloadDisabled: Bool

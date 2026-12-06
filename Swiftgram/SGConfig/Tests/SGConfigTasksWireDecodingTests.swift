@@ -47,7 +47,9 @@ final class SGConfigTasksWireDecodingTests: XCTestCase {
             XCTAssertEqual(config?.tasksWire, 4, name)
             XCTAssertEqual(config?.apiUrl, "https://fixture.example.invalid", "\(name): a bad wire reset api_url")
             XCTAssertEqual(config?.consentMode, "optional", "\(name): a bad wire reset consent_mode")
+            #if SG_PAYMENTS
             XCTAssertEqual(config?.appleBackendEnabled, true, "\(name): a bad wire reset apple_backend_enabled")
+            #endif
         }
     }
 
@@ -60,8 +62,10 @@ final class SGConfigTasksWireDecodingTests: XCTestCase {
         XCTAssertEqual(config?.apiUrl, "https://127.0.0.1")
         XCTAssertEqual(config?.botUsername, "FixtureLocalBot")
         XCTAssertEqual(config?.entitlementKeys, ["k2026l": "AAAA"])
+        #if SG_PAYMENTS
         XCTAssertEqual(config?.appleBackendEnabled, false)
         XCTAssertEqual(config?.iaps, [])
+        #endif
         XCTAssertEqual(config?.consentMode, "required")
         XCTAssertEqual(config?.consentOperator?.stir, "000000000")
     }

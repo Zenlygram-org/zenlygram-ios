@@ -4,6 +4,8 @@ import Security
 import SGProtectedStore
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — Manage Subscription for a StoreKit snapshot an earlier build left behind (security L2).
 ///
 /// `SGEntitlement.manageableStoreKitSnapshot` is display-only: it may let Apple's management page appear
@@ -109,3 +111,5 @@ final class SGEntitlementStoreKitManageTests: XCTestCase {
         XCTAssertNil(self.makeEnabled(scope: .origin(try self.origin("https://api.b.zenlygram.test"))).manageableStoreKitSnapshot)
     }
 }
+
+#endif

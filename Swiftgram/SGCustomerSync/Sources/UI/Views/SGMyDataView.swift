@@ -31,6 +31,15 @@ final class SGMyDataViewModel: ObservableObject {
     var appeared: () -> Void = {}
     /// What the app keeps alive with this screen (observers, a request in flight).
     var lifetime: [AnyObject] = []
+    /// Whether the server's `subscription` section is shown when it names no grant. The server sends the section for
+    /// every account, as raw codes — "locked" for an account that holds nothing. False in a build that cannot sell
+    /// through the App Store (the app sets it from `SGEntitlement.isAppleBackendEnabled`): nothing is locked in such a
+    /// build, so a record that only says "locked" is left out; a record of a paid period, a trial or a grant
+    /// (`describesGrant`) is the account's own data and is shown in every build.
+    /// Only in a build that sells (`SG_PAYMENTS`): a build that sells nothing reads no subscription record at all.
+    #if SG_PAYMENTS
+    var showsSubscriptionWithoutGrant = true
+    #endif
 
     init(lang: String, state: State = .loading, timeZone: TimeZone = .current) {
         self.lang = lang
@@ -100,7 +109,11 @@ private struct SGMyDataContent: View {
                 }
             )
         case let .loaded(me):
+            #if SG_PAYMENTS
+            return AnyView(SGMyDataSections(me: me, c: c, timeZone: self.model.timeZone, showsSubscriptionWithoutGrant: self.model.showsSubscriptionWithoutGrant))
+            #else
             return AnyView(SGMyDataSections(me: me, c: c, timeZone: self.model.timeZone))
+            #endif
         }
     }
 }
@@ -110,6 +123,9 @@ private struct SGMyDataSections: View {
     let me: SGProfileMe
     let c: SGCustomerCaptions
     let timeZone: TimeZone
+    #if SG_PAYMENTS
+    var showsSubscriptionWithoutGrant = true
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -157,11 +173,14 @@ private struct SGMyDataSections: View {
             if let events = self.me.events {
                 SGMyDataEventsSection(events: events, c: self.c, timeZone: self.timeZone)
             }
-            if let subscription = self.me.subscription {
+            // A build without Zenlygram purchases never shows a subscription record, whatever the server sends.
+            #if SG_PAYMENTS
+            if let subscription = self.me.subscription, self.showsSubscriptionWithoutGrant || subscription.describesGrant {
                 SGCustomerSection(header: self.c("MyData.Section.Subscription")) {
                     SGCustomerValueRow(title: subscription.status ?? subscription.reason ?? "—", value: self.time(subscription.until) ?? "—", detail: subscription.source)
                 }
             }
+            #endif
             if let retention = self.me.retention {
                 SGMyDataRetentionSection(retention: retention, c: self.c)
             }

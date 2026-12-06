@@ -122,16 +122,23 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
         super.setUp()
         self.suite = "SGEntitlementOriginIsolationTests.\(UUID().uuidString)"
         self.keychain = KeychainFixture()
+        #if SG_PAYMENTS
         let legacyOutbox = [
             SGEntitlementOutboxEntry(id: "2000000111111111", signedTransaction: "legacy.com.signed.transaction", idempotencyKey: "legacy-idempotency-key", accountPeerId: self.account),
             SGEntitlementOutboxEntry(id: "2000000222222222", signedTransaction: "legacy.com.stuck.transaction", idempotencyKey: "legacy-stuck-key", accountPeerId: nil, attempts: 7, lastErrorCode: "apple_subscription_conflict", isStuck: true)
         ]
+        let legacyOutboxData = self.encoded(legacyOutbox)
+        #else
+        // A build that sells nothing has no outbox type. The legacy item is still seeded, as opaque
+        // bytes, so "nothing bare is ever read, written or deleted" covers it in this build too.
+        let legacyOutboxData = Data("[{\"legacy\":\"outbox\"}]".utf8)
+        #endif
         self.legacy = [
             self.legacySessionAccount: self.encoded(SGEntitlementSessionMaterial(refreshToken: String(repeating: "c", count: 64), entitlement: "legacy.com.jws", accountId: "01LEGACYCOM", deviceId: "01LEGACYDEV", until: "2030-01-01T00:00:00Z", pushTokenDigest: "legacy-receipt")),
             "device.id.v1": Data(String(repeating: "d", count: 64).utf8),
             "device.enclave.v1": Data("legacy-enclave-blob".utf8),
             "device.softkey.v1": Data(repeating: 0x5A, count: 32),
-            "apple.outbox.v1": self.encoded(legacyOutbox),
+            "apple.outbox.v1": legacyOutboxData,
             "clock.mark.v1": Data("{\"legacy\":\"clock\"}".utf8),
             "grace.firstlaunch.v1": Data("{\"legacy\":\"grace\"}".utf8),
             "grace.firstpaid.v1": Data("{\"legacy\":\"paidmark\"}".utf8)
@@ -289,6 +296,7 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
 
     // MARK: - Apple outbox
 
+    #if SG_PAYMENTS
     func test_aFreshOriginOutboxNeverSeesSendsOrRemovesLegacyEntries() {
         let outbox = SGEntitlementOutbox(store: self.makeStore(self.org))
         XCTAssertTrue(outbox.entries().isEmpty, "a .com attach would be sent to the new origin")
@@ -314,26 +322,32 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
 
     // MARK: - Install-wide items
 
+    #endif
+
     func test_theClockMarkAndLocalGraceStayInstallWide() {
         let org = self.makeStore(self.org)
         let other = self.makeStore(self.otherOrigin)
         XCTAssertEqual(org.clockMarkData(), self.legacy["clock.mark.v1"], "a new origin must not reset the clock high-water mark")
         XCTAssertEqual(other.clockMarkData(), self.legacy["clock.mark.v1"])
+        #if SG_PAYMENTS
         XCTAssertEqual(org.localGraceData(), self.legacy["grace.firstlaunch.v1"], "a new origin must not re-grant the local 7 days")
         XCTAssertEqual(other.localGraceData(), self.legacy["grace.firstlaunch.v1"])
         // D9: the paid-policy mark is the second half of the same window. Scoped by origin it would
         // re-base the seven days — a fresh grace — for every new backend origin.
         XCTAssertEqual(org.paidModeMarkRecord(), .present(self.legacy["grace.firstpaid.v1"]!), "a new origin must not re-base the paid-mode grace")
         XCTAssertEqual(other.paidModeMarkRecord(), .present(self.legacy["grace.firstpaid.v1"]!))
+        #endif
 
         let mark = Data("{\"moved\":true}".utf8)
         XCTAssertTrue(org.setClockMarkData(mark))
         XCTAssertEqual(self.keychain.value("clock.mark.v1"), mark)
         XCTAssertEqual(other.clockMarkData(), mark)
+        #if SG_PAYMENTS
         let paidMark = Data("{\"paid\":true}".utf8)
         XCTAssertTrue(org.setPaidModeMarkData(paidMark))
         XCTAssertEqual(self.keychain.value("grace.firstpaid.v1"), paidMark, "the mark is written under its bare, install-wide name")
         XCTAssertEqual(other.paidModeMarkRecord(), .present(paidMark), "another origin reads the same mark")
+        #endif
         for account in ["clock.mark.v1", "grace.firstlaunch.v1", "grace.firstpaid.v1"] {
             XCTAssertNil(self.keychain.value(self.org.scopedKey(account)), "\(account) was written under an origin scope")
         }
@@ -354,6 +368,7 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
         _ = store.softwareKeyBlob()
         store.setEnclaveKeyBlob(nil)
         store.setSoftwareKeyBlob(nil)
+        #if SG_PAYMENTS
         let outbox = SGEntitlementOutbox(store: store)
         _ = outbox.entries()
         outbox.enqueue(signedTransaction: "org.signed", transactionId: "2000000444444444", accountPeerId: nil)
@@ -361,6 +376,7 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
         _ = store.localGraceRecord()
         _ = store.paidModeMarkRecord()
         store.setPaidModeMarkData(Data("{\"paid\":true}".utf8))
+        #endif
         store.clearSession(accountPeerId: self.account)
         self.assertLegacyNeverAccessed()
         self.assertLegacyUntouched()

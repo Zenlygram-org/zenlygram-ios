@@ -204,14 +204,14 @@ final class SGAnalyticsPipelineTests: XCTestCase {
         self.uptime += 0.5
         self.record(.screenView(.zgHub), account: nil)
         self.uptime += 5
-        self.record(.screenView(.zgPro), account: nil)
+        self.record(.screenView(.zgLinkAccount), account: nil)
         self.uptime += 5
         self.record(.screenView(.zgHub), account: nil)
         self.pipeline.sessionEnd(accountPeerId: self.alice, reason: .background, at: self.now)
         self.pipeline.sessionStart(accountPeerId: self.alice, trigger: .foreground, at: self.now)
         self.record(.screenView(.zgHub), account: nil)
         let screens = self.events(self.aliceTg).filter { $0.name == "screen.view" }.map { $0.props["screen"] as? String }
-        XCTAssertEqual(screens, ["zg.hub", "zg.hub", "zg.pro", "zg.hub", "zg.hub"], "30 s after the last view of the same screen, another screen in between, a new session")
+        XCTAssertEqual(screens, ["zg.hub", "zg.hub", "zg.link_account", "zg.hub", "zg.hub"], "30 s after the last view of the same screen, another screen in between, a new session")
     }
 
     func testFeatureUsedIsKeptOncePerFeaturePerSession() {
@@ -325,16 +325,17 @@ final class SGAnalyticsPipelineTests: XCTestCase {
         SGAnalytics.screen(.zgHub)
         SGAnalytics.featureToggled(.vault, enabled: true, accountPeerId: self.bob)
         SGAnalytics.featureUsed(.translation)
-        SGAnalytics.error(.purchase, .storekit(2))
+        SGAnalytics.error(.backend, .http(503))
         SGAnalytics.tasksSyncIssue(.invalid, count: 2, accountPeerId: self.alice)
         XCTAssertEqual(sink.received.map(\.input), [
             .event(.vaultChatAdded), .event(.screenView(.zgHub)), .event(.featureToggle(.vault, enabled: true)), .event(.featureUsed(.translation)),
-            .error(.purchase, .storekit(2)), .tasksSyncIssue(.invalid, count: 2),
+            .error(.backend, .http(503)), .tasksSyncIssue(.invalid, count: 2),
         ])
         XCTAssertEqual(sink.received.map(\.account), [self.alice, nil, self.bob, nil, nil, self.alice])
         XCTAssertEqual(Set(sink.received.map(\.at)), [Date(timeIntervalSince1970: 1_793_527_200)])
     }
 
+    #if SG_PAYMENTS
     func testThePaywallEntryIsFreshForTenSeconds() {
         var uptime: TimeInterval = 100
         SGAnalytics.uptime = { uptime }
@@ -351,6 +352,7 @@ final class SGAnalyticsPipelineTests: XCTestCase {
         XCTAssertNil(SGAnalytics.peekPaywallEntry())
         XCTAssertEqual(SGAnalytics.takePaywallEntry(), .other, "stale after 10 s")
     }
+    #endif
 
     func testTheFacadeFeedsThePipeline() {
         self.configure(aliceRecords: true, bobRecords: false, active: self.alice)

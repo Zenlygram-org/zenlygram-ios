@@ -2,19 +2,27 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 
+# The purchase-code boundary (App Store Guideline 5.6): //Telegram:paymentsSetting is
+# --//Telegram:enablePayments or --//Telegram:enableLenta. The tests take the same define.
+SG_PAYMENTS_COPTS = select({
+    "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+    "//conditions:default": [],
+})
+
 swift_library(
     name = "SGConfig",
     module_name = "SGConfig",
     srcs = glob([
         "Sources/**/*.swift",
     ]),
-    # Zenlygram — SG_LENTA compiles the `sg_config.lenta_iaps` routing (flag-on builds only).
+    # Zenlygram — SG_LENTA compiles the `sg_config.lenta_iaps` routing (flag-on builds only);
+    # SG_PAYMENTS compiles the `iaps` / `apple_backend_enabled` fields (a build that sells, or Lenta).
     copts = [
         "-warnings-as-errors",
     ] + select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
         "//conditions:default": [],
-    }),
+    }) + SG_PAYMENTS_COPTS,
     deps = [
         "//submodules/BuildConfig:BuildConfig"
     ],
@@ -29,6 +37,7 @@ swift_library(
 swift_library(
     name = "SGConfigTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = glob([
         "Tests/**/*.swift",
     ]),

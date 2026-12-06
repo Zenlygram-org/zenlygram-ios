@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Ustawienia zawartości";
 
 "Settings.Tabs.Header" = "ZAKŁADKI";
 "Settings.Tabs.HideTabBar" = "Ukryj pasek zakładek";
@@ -87,7 +86,6 @@
 "Common.StarsUnavailable" = "Telegram Stars nie są dostępne do kupienia w Zenlygram.";
 "Common.UpdateOS" = "Wymagana aktualizacja iOS";
 
-"Message.HoldToShowOrReport" = "Przytrzymaj, aby Pokazać lub Zgłosić.";
 
 "Auth.AccountBackupReminder" = "Upewnij się, że masz zapasową metodę dostępu. Zachowaj SIM do SMS-ów lub zalogowaną dodatkową sesję, aby uniknąć zablokowania.";
 "Auth.UnofficialAppCodeTitle" = "Kod można uzyskać tylko za pomocą oficjalnej aplikacji";

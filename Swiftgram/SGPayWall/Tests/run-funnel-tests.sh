@@ -14,7 +14,9 @@ iap_root="$test_root/../../SGIAP/Sources"
 core_root="$test_root/../../SGCustomerSync/Core"
 target="$(uname -m)-apple-macos13.0"
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
+# A purchase suite: the modules it compiles keep their purchase code behind `#if SG_PAYMENTS`
+# (//Telegram:paymentsSetting, App Store Guideline 5.6), so every invocation here defines it.
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -D SG_PAYMENTS \
     -module-name SGEntitlement \
     -module-cache-path "$test_temp/module-cache" \
     -emit-module -emit-module-path "$test_temp/SGEntitlement.swiftmodule" \
@@ -42,7 +44,7 @@ xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
     "$entitlement_root/SGTasksWireJSON.swift" \
     "$entitlement_root/SGTasksWireOperation.swift"
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -D SG_PAYMENTS \
     -module-name SGIAP \
     -module-cache-path "$test_temp/module-cache" \
     -I "$test_temp" \
@@ -60,7 +62,7 @@ set -f
 set -- $(cat "$test_temp/core-sources")
 IFS=$old_ifs
 set +f
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -D SG_PAYMENTS \
     -module-name SGCustomerSyncCore \
     -module-cache-path "$test_temp/module-cache" \
     -emit-module -emit-module-path "$test_temp/SGCustomerSyncCore.swiftmodule" \
@@ -68,10 +70,11 @@ xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
     "$@"
 
 # The funnel and its tests stay warnings-as-errors (the BUILD target's copts).
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library -warnings-as-errors \
+xcrun --sdk macosx swiftc -target "$target" -parse-as-library -warnings-as-errors -D SG_PAYMENTS \
     -module-cache-path "$test_temp/module-cache" \
     -I "$test_temp" -L "$test_temp" -lSGEntitlement -lSGIAP -lSGCustomerSyncCore \
     "$test_root/../Sources/SGPayWallFunnel.swift" \
+    "$test_root/../../SGLinkAccount/Sources/SGLinkAccountFunnel.swift" \
     "$test_root/FunnelRulesTests.swift" \
     -o "$test_temp/funnel-tests"
 "$test_temp/funnel-tests"

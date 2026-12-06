@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Подешавања садржаја";
 
 "Settings.Tabs.Header" = "ТАБОВИ";
 "Settings.Tabs.HideTabBar" = "Сакриј Таб бар";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Телеграм Премијум није могуће купити у Zenlygram-у.";
 "Common.StarsUnavailable" = "Telegram Stars није могуће купити у Zenlygram-у.";
 
-"Message.HoldToShowOrReport" = "Држи да би показао или пријавио.";
 
 "Auth.AccountBackupReminder" = "Обезбеди да имаш методу приступа за резерву. Задржи СИМ за СМС или додатну сесију пријављену да избегнеш блокирање.";
 "Auth.UnofficialAppCodeTitle" = "Код можете добити само са званичном апликацијом";

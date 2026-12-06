@@ -279,7 +279,10 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
     // MARK: Zenlygram — whether the "Zenlygram Pro" row is on the Settings list right now
     // (`sharedContext.sgProEntryIsVisible`). Seeded synchronously in `init` so the first layout
     // already agrees with the signed policy, then kept current by the data pipeline.
+    // Only in a build that sells (SG_PAYMENTS): a build that sells nothing has no such row or state.
+    #if SG_PAYMENTS
     private(set) var sgProEntryIsVisible: Bool = false
+    #endif
     private(set) var data: PeerInfoScreenData?
     
     var state = PeerInfoState(
@@ -399,7 +402,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         self.callMessages = callMessages
         self.isSettings = isSettings
         // MARK: Zenlygram — only the Settings list has the Pro row; a cached, synchronous read.
+        #if SG_PAYMENTS
         self.sgProEntryIsVisible = isSettings && context.sharedContext.sgProEntryIsVisible(context: context)
+        #endif
         self.isMyProfile = isMyProfile
         self.chatLocation = chatLocation
         self.chatLocationContextHolder = chatLocationContextHolder
@@ -2541,7 +2546,11 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         // this pipeline when either moves, so the operator's flip reaches an open Settings list
         // within the policy's refresh latency, the way `showProfileId` is re-read below. Only the
         // Settings list has the row: every other peer screen subscribes to nothing.
+        #if SG_PAYMENTS
         let sgProEntryVisibility: Signal<Bool, NoError> = self.isSettings ? context.sharedContext.sgProEntryVisibility(context: context) : .single(false)
+        #else
+        let sgProEntryVisibility: Signal<Bool, NoError> = .single(false)
+        #endif
         self.dataDisposable = combineLatest(
             queue: Queue.mainQueue(),
             nearestChatParticipantSignal,
@@ -2553,7 +2562,11 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             guard let strongSelf = self else {
                 return
             }
+            #if SG_PAYMENTS
             strongSelf.sgProEntryIsVisible = sgProEntryIsVisible
+            #else
+            let _ = sgProEntryIsVisible
+            #endif
 
             var canDeleteReaction = false
             if let sourceMessage = reactionSourceMessage?._asMessage(), let reactionPeerId = data.peer?.id, let channel = sourceMessage.peers[sourceMessage.id.peerId] as? TelegramChannel, channel.hasPermission(.deleteAllMessages) {
@@ -5570,7 +5583,12 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
             insets.left += sectionInset
             insets.right += sectionInset
             
-            let items = self.isSettings ? settingsItems(showProfileId: self.showProfileId, sgProEntryIsVisible: self.sgProEntryIsVisible, data: self.data, context: self.context, presentationData: self.presentationData, interaction: self.interaction, isExpanded: self.headerNode.isAvatarExpanded) : infoItems(nearestChatParticipant: self.nearestChatParticipant, showProfileId: self.showProfileId, data: self.data, context: self.context, presentationData: self.presentationData, interaction: self.interaction, reactionSourceMessageId: self.reactionSourceMessageId, canDeleteReaction: self.canDeleteReaction, callMessages: self.callMessages, chatLocation: self.chatLocation, isOpenedFromChat: self.isOpenedFromChat, isMyProfile: self.isMyProfile)
+            #if SG_PAYMENTS
+            let sgProEntryIsVisible = self.sgProEntryIsVisible
+            #else
+            let sgProEntryIsVisible = false
+            #endif
+            let items = self.isSettings ? settingsItems(showProfileId: self.showProfileId, sgProEntryIsVisible, data: self.data, context: self.context, presentationData: self.presentationData, interaction: self.interaction, isExpanded: self.headerNode.isAvatarExpanded) : infoItems(nearestChatParticipant: self.nearestChatParticipant, showProfileId: self.showProfileId, data: self.data, context: self.context, presentationData: self.presentationData, interaction: self.interaction, reactionSourceMessageId: self.reactionSourceMessageId, canDeleteReaction: self.canDeleteReaction, callMessages: self.callMessages, chatLocation: self.chatLocation, isOpenedFromChat: self.isOpenedFromChat, isMyProfile: self.isMyProfile)
             
             contentHeight += headerHeight
             if !((self.isSettings || self.isMyProfile) && self.state.isEditing) {

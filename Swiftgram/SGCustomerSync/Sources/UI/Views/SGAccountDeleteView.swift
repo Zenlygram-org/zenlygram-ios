@@ -32,6 +32,8 @@ final class SGAccountDeleteViewModel: ObservableObject {
 
     @Published var state: State
     let lang: String
+    // The billing paragraph, its store name and its two flags exist only in a build that sells (`SG_PAYMENTS`).
+    #if SG_PAYMENTS
     /// "App Store" in `AccountDelete.Billing`.
     let storeName: String
     /// A StoreKit subscription is known on this device.
@@ -45,6 +47,7 @@ final class SGAccountDeleteViewModel: ObservableObject {
     /// D1, 2026-11-11): the subscription paragraph and Apple's "Manage subscription" link would point at a
     /// subscription that cannot exist.
     let showsBilling: Bool
+    #endif
     /// Presents the second confirmation (the app: a `UIAlertController` above the screen).
     var presentAlert: (SGCustomerAlert) -> Void = { _ in }
     /// Both confirmations given: the core fences the account and sends the request.
@@ -56,6 +59,7 @@ final class SGAccountDeleteViewModel: ObservableObject {
     /// What the app keeps alive with this screen (observers, the wall hold).
     var lifetime: [AnyObject] = []
 
+    #if SG_PAYMENTS
     init(lang: String, state: State, storeName: String = "App Store", billingEmphasised: Bool, showsBilling: Bool = true) {
         self.lang = lang
         self.state = state
@@ -63,6 +67,12 @@ final class SGAccountDeleteViewModel: ObservableObject {
         self.billingEmphasised = billingEmphasised
         self.showsBilling = showsBilling
     }
+    #else
+    init(lang: String, state: State) {
+        self.lang = lang
+        self.state = state
+    }
+    #endif
 
     /// "Delete my account and data": the second confirmation, then `confirm`.
     func requestDeletion() {
@@ -147,12 +157,19 @@ private struct SGAccountDeleteForm: View {
             SGCustomerSection {
                 VStack(alignment: .leading, spacing: 12) {
                     SGCustomerParagraph(text: c("AccountDelete.Deleted"))
+                    #if SG_PAYMENTS
                     SGCustomerParagraph(text: c("AccountDelete.Kept"))
+                    #else
+                    // A build without Zenlygram purchases holds no payment record: only the consent record is kept.
+                    SGCustomerParagraph(text: c("AccountDelete.KeptConsent"))
+                    #endif
                     SGCustomerParagraph(text: c("AccountDelete.Telegram"))
                     SGCustomerParagraph(text: c("AccountDelete.Timing"))
                 }
                 .padding(16)
             }
+            // The App Store billing paragraph exists only in a build that sells (Guideline 5.6 boundary).
+            #if SG_PAYMENTS
             if self.model.showsBilling {
                 VStack(alignment: .leading, spacing: 10) {
                     SGCustomerParagraph(text: c("AccountDelete.Billing", self.model.storeName), font: self.model.billingEmphasised ? .headline : .body, identifier: "zg.delete.billing")
@@ -171,6 +188,7 @@ private struct SGAccountDeleteForm: View {
                 .background(self.model.billingEmphasised ? Color.orange.opacity(0.18) : Color(UIColor.secondarySystemGroupedBackground))
                 .cornerRadius(10)
             }
+            #endif
             if case let .failed(failure) = self.model.state {
                 VStack(alignment: .leading, spacing: 6) {
                     SGCustomerParagraph(text: c(SGAccountDeleteForm.key(failure)), color: .red, identifier: "zg.delete.error")

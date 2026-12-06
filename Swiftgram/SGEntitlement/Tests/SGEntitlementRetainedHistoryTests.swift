@@ -3,6 +3,8 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — retained message history through `SGEntitlement` and the App Group mirror
 /// (`x-client-state.saved_history`): only NEW capture is gated (`createRetainedHistoryRecord`, the
 /// install-wide union like tasks and chat lock); nothing gates reading or removing what was
@@ -246,6 +248,8 @@ final class SGEntitlementRetainedHistoryTests: XCTestCase {
         XCTAssertEqual(self.mirrorFlag(nil, at: self.iat, enforcement: unconfigured), false)
     }
 }
+
+#endif // SG_PAYMENTS: the suite above drives the paid-mode capture rules; the one below is a rule of every build.
 
 /// Zenlygram — a capability this build refuses must stay refused, whatever the server says.
 final class SGEntitlementRefusedCapabilityTests: XCTestCase {

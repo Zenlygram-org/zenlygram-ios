@@ -4,6 +4,8 @@ import Security
 import SGProtectedStore
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the cached StoreKit snapshot after a manual Apple enable (security L2).
 ///
 /// The snapshot (`zg.ent.storekit.v1`) was install-wide and bare. A snapshot an earlier build left
@@ -125,3 +127,5 @@ final class SGEntitlementStoreKitSnapshotScopeTests: XCTestCase {
         XCTAssertEqual(self.sharedDefaults?.data(forKey: SGEntitlement.storeKitSnapshotKey), bare)
     }
 }
+
+#endif

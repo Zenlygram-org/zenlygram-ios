@@ -92,8 +92,10 @@ final class SGTasksTransportTests: XCTestCase {
 
     /// `fetch` nil: the scripted world answers. Otherwise the given seam (e.g. the real bounded
     /// exchange against `SGPolicyStubProtocol`), with every request still recorded first.
+    /// A build that sells (`SG_PAYMENTS`) asks the world for a sponsor proof (`World.issueProof`); a
+    /// build that sells nothing has no proof to ask for, so `proofsIssued` stays 0 there.
     private func transport(_ world: World, gate: SGEntitlementAccountGate = SGEntitlementAccountGate(), fetch: SGTasksTransport.Fetch? = nil, requestWire: Int = SGTasksWire.wireRevision) -> SGTasksTransport {
-        return SGTasksTransport(environment: SGTasksTransport.Environment(
+        let environment = SGTasksTransport.Environment(
             baseURL: self.baseURL,
             timeout: 5,
             gate: gate,
@@ -101,7 +103,6 @@ final class SGTasksTransportTests: XCTestCase {
             deviceCredentials: { world.credentials() },
             noteServerTime: { world.note($0) },
             adoptServerOffset: { world.adopt($0) },
-            creationProof: { _ in world.issueProof() },
             applySessionFailure: { world.apply($0, $1) },
             fetch: { request, timeout, limit in
                 world.duringFetch?(world)
@@ -112,7 +113,14 @@ final class SGTasksTransportTests: XCTestCase {
                 return scripted
             },
             requestWire: requestWire
-        ))
+        )
+        #if SG_PAYMENTS
+        var sponsored = environment
+        sponsored.creationProof = { _ in world.issueProof() }
+        return SGTasksTransport(environment: sponsored)
+        #else
+        return SGTasksTransport(environment: environment)
+        #endif
     }
 
     private static func answer(_ status: Int, _ body: String, retryAfter: Int? = nil, serverWire: Int? = nil) -> Result<SGTasksTransport.HTTPAnswer, SGEntitlementFailureClass> {
@@ -172,6 +180,7 @@ final class SGTasksTransportTests: XCTestCase {
         XCTAssertEqual(world.notedServerTimes, [SGTasksWire.Instant("2026-10-24T00:00:01Z")!.date])
     }
 
+    #if SG_PAYMENTS
     func test_aCreateReselectsItsProofAndCredentialsPerAttemptWithTheSameBusinessBytes() async throws {
         let request = try self.listCreate()
         let world = World(token: "tok-1", answers: [
@@ -188,6 +197,76 @@ final class SGTasksTransportTests: XCTestCase {
         XCTAssertEqual(world.requests.map { $0.value(forHTTPHeaderField: "X-Device-Nonce") }, ["nonce-1", "nonce-2"])
         XCTAssertTrue(world.applied.isEmpty, "the recovered nonce failure is not a session failure")
     }
+
+    /// An environment made without a sponsor (`creationProof` left at its default) sends no proof,
+    /// and its body is the same bytes a build that sells nothing sends.
+    func test_withoutASponsorTheBodyIsTheBodyOfABuildThatSellsNothing() throws {
+        let create = SGTasksWire.SealedMutation.mutation(try self.listCreate())
+        let environment = SGTasksTransport.Environment(
+            baseURL: self.baseURL,
+            timeout: 5,
+            gate: SGEntitlementAccountGate(),
+            storedRefreshToken: { _ in nil },
+            deviceCredentials: { nil },
+            noteServerTime: { _ in },
+            adoptServerOffset: { _ in },
+            applySessionFailure: { _, _ in },
+            fetch: { _, _, _ in .failure(.offline(.timeout)) }
+        )
+        XCTAssertNil(environment.creationProof(self.account))
+        XCTAssertEqual(SGTasksTransport.body(create, creationProof: nil), SGTasksTransport.body(create))
+        let batch = try self.batch()
+        XCTAssertEqual(SGTasksTransport.batchBody(batch, creationProof: nil), SGTasksTransport.batchBody(batch))
+    }
+    #else
+    /// A build that sells nothing has no sponsor proof (App Store Guideline 5.6): a create goes out on
+    /// every attempt as exactly its sealed bytes, with no `creation_proof`, and nothing asks for one.
+    func test_aCreateCarriesNoProofOnAnyAttemptWithTheSameBusinessBytes() async throws {
+        let request = try self.listCreate()
+        let world = World(token: "tok-1", answers: [
+            Self.error(401, "nonce_replayed"),
+            Self.answer(200, self.receiptBody(mutationId: self.mutationId.rawValue, operation: "list.create", kind: "list", id: self.listId.rawValue))
+        ])
+        world.proof = "sponsor"
+        let result = await self.transport(world).mutate(request, accountPeerId: self.account)
+        XCTAssertNoThrow(try result.get())
+        XCTAssertEqual(world.requests.count, 2)
+        let sealed = String(decoding: request.wireJSON, as: UTF8.self)
+        XCTAssertEqual(self.body(world.requests[0]), #"{"mutation":\#(sealed)}"#)
+        XCTAssertEqual(self.body(world.requests[1]), #"{"mutation":\#(sealed)}"#)
+        XCTAssertEqual(world.proofsIssued, 0, "no sponsor proof exists in this build")
+        XCTAssertEqual(world.requests.map { $0.value(forHTTPHeaderField: "X-Device-Nonce") }, ["nonce-1", "nonce-2"])
+        XCTAssertTrue(world.applied.isEmpty, "the recovered nonce failure is not a session failure")
+    }
+
+    /// The same for both routes and both creates: a `task.create` alone and a batch holding a create
+    /// carry no `creation_proof` key anywhere in their bodies.
+    func test_noCreateOfABuildThatSellsNothingCarriesAProof() async throws {
+        let taskCreate = try SGTasksWire.MutationRequest(mutationId: SGTasksWire.UUID("44444444-4444-4444-8444-444444444444")!, operation: .taskCreate(SGTasksWire.TaskCreate(
+            taskId: SGTasksWire.UUID("55555555-5555-4555-8555-555555555555")!,
+            content: SGTasksWire.Content(listId: nil, title: "Ish", description: nil, dueAt: nil, priority: 0, sortOrder: 0, annotation: nil),
+            createdAt: nil,
+            isCompleted: false,
+            completedAt: nil
+        )))
+        let batch = try self.batch()
+        XCTAssertTrue(batch.containsCreation)
+        let world = World(token: "tok-1", answers: [])
+        world.proof = "sponsor"
+        let transport = self.transport(world)
+        _ = await transport.mutate(try self.listCreate(), accountPeerId: self.account)
+        _ = await transport.mutate(taskCreate, accountPeerId: self.account)
+        _ = await transport.mutateBatch(batch, accountPeerId: self.account)
+        XCTAssertEqual(world.requests.count, 3)
+        XCTAssertEqual(self.body(world.requests[1]), "{\"mutation\":" + String(decoding: taskCreate.wireJSON, as: UTF8.self) + "}")
+        XCTAssertEqual(world.requests[2].httpBody, SGTasksWireCodec.batchBody(batch))
+        for request in world.requests {
+            XCTAssertFalse(self.body(request).contains("creation_proof"), request.url?.path ?? "")
+            XCTAssertFalse(self.body(request).contains("jws"), request.url?.path ?? "")
+        }
+        XCTAssertEqual(world.proofsIssued, 0)
+    }
+    #endif
 
     func test_aCreateWithoutAnySponsorIsSentWithoutProof() async throws {
         let request = try self.listCreate()
@@ -795,7 +874,6 @@ final class SGTasksTransportTests: XCTestCase {
             deviceCredentials: { nil },
             noteServerTime: { _ in },
             adoptServerOffset: { _ in },
-            creationProof: { _ in nil },
             applySessionFailure: { _, _ in },
             fetch: { _, _, _ in .failure(.offline(.timeout)) }
         )
@@ -830,8 +908,14 @@ final class SGTasksTransportTests: XCTestCase {
         let patch = String(decoding: try self.patch().wireJSON, as: UTF8.self)
         var expected = #"{"schema_version":1,"batch_id":"99999999-9999-4999-8999-999999999999","mutations":[{"origin":"migration","#
         expected += String(create.dropFirst()) + "," + patch
+        #if SG_PAYMENTS
         expected += #"],"creation_proof":{"jws":"sponsor-1"}}"#
         XCTAssertEqual(self.body(sent), expected, "sealed bytes byte for byte; one proof, because a create is in the batch")
+        #else
+        expected += "]}"
+        XCTAssertEqual(self.body(sent), expected, "sealed bytes byte for byte; no proof in a build that sells nothing, create or not")
+        XCTAssertEqual(world.proofsIssued, 0)
+        #endif
         XCTAssertEqual(world.limits.first, SGTasksTransport.batchResponseLimit)
         XCTAssertEqual(SGTasksTransport.batchResponseLimit, 262144)
         XCTAssertEqual(world.timeouts.first, 10, "the batch call alone waits 10 s idle (20 s whole)")

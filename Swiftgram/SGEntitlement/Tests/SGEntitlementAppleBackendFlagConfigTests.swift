@@ -2,6 +2,8 @@ import XCTest
 import SGConfig
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: `apple_backend_enabled` is read only by a build that sells
+
 /// Zenlygram — `sg_config.apple_backend_enabled` as the build reads it: a JSON `true` and nothing
 /// else enables it. Absent, `false`, `null`, a string, a number or any other type all read as held,
 /// and a bad value never resets the other fields (the lenient per-field decoder).
@@ -57,3 +59,5 @@ final class SGEntitlementAppleBackendFlagConfigTests: XCTestCase {
         XCTAssertEqual(self.decode(String(decoding: data, as: UTF8.self))?.appleBackendEnabled, true)
     }
 }
+
+#endif

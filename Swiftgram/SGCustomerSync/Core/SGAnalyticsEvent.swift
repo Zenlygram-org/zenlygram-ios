@@ -24,8 +24,13 @@ public enum SGAnalyticsTaxonomy {
 /// `enums.screen`: the screens a client reports (Telegram-native surfaces only at tab level).
 public enum SGAnalyticsScreen: String, CaseIterable, Equatable, Hashable {
     case zgHub = "zg.hub"
+    // The purchase screens and every purchase event below exist only in a build that sells
+    // (`SG_PAYMENTS`, //Telegram:paymentsSetting): a build that sells nothing has no screen to
+    // report and carries none of these names (App Store Guideline 5.6).
+    #if SG_PAYMENTS
     case zgPro = "zg.pro"
     case zgPaywall = "zg.paywall"
+    #endif
     case zgLinkAccount = "zg.link_account"
     case zgDataConsent = "zg.data_consent"
     case zgMyData = "zg.my_data"
@@ -85,7 +90,9 @@ public enum SGAnalyticsErrorDomain: String, CaseIterable, Equatable, Hashable {
     case link
     case tasksSync = "tasks_sync"
     case tasksMigration = "tasks_migration"
+    #if SG_PAYMENTS
     case purchase
+    #endif
     case consentUpload = "consent_upload"
     case profileSync = "profile_sync"
     case eventsUpload = "events_upload"
@@ -95,12 +102,14 @@ public enum SGAnalyticsErrorDomain: String, CaseIterable, Equatable, Hashable {
     case other
 }
 
+#if SG_PAYMENTS
 /// `enums.rail`: where a purchase runs.
 public enum SGAnalyticsRail: String, CaseIterable, Equatable, Hashable {
     case apple
     case google
     case web
 }
+#endif
 
 /// `enums.tasks_scope`.
 public enum SGAnalyticsTasksScope: String, CaseIterable, Equatable, Hashable {
@@ -171,6 +180,7 @@ public enum SGAnalyticsEditHistoryKind: String, CaseIterable, Equatable, Hashabl
     case deleted
 }
 
+#if SG_PAYMENTS
 /// `pro.screen_view.source`: how the paywall was reached (`SGAnalytics.takePaywallEntry()`).
 public enum SGAnalyticsProSource: String, CaseIterable, Equatable, Hashable {
     case settings
@@ -210,6 +220,7 @@ public enum SGAnalyticsTrialOutcome: String, CaseIterable, Equatable, Hashable {
     case refused
     case failed
 }
+#endif
 
 /// `link.attempt.trigger`.
 public enum SGAnalyticsLinkTrigger: String, CaseIterable, Equatable, Hashable {
@@ -231,6 +242,7 @@ public enum SGAnalyticsLinkOutcome: String, CaseIterable, Equatable, Hashable {
 
 // MARK: - Validated values (`types.<name>`)
 
+#if SG_PAYMENTS
 /// `types.product_id`: `^[A-Za-z0-9._-]{1,100}$`.
 public struct SGAnalyticsProductId: Equatable, Hashable {
     public let rawValue: String
@@ -254,6 +266,7 @@ public struct SGAnalyticsBasePlanId: Equatable, Hashable {
         self.rawValue = value
     }
 }
+#endif
 
 /// `types.error_code` (contract §3.4): `^[a-z0-9][a-z0-9_.-]{0,63}$`, a stable code — a backend
 /// `error`, `http_<nnn>`, `timeout`, `offline`, `dns`, `tls`, `storekit_<int>`, `sqlite_<int>`,
@@ -294,10 +307,12 @@ public struct SGAnalyticsErrorCode: Equatable, Hashable {
         return code.flatMap(SGAnalyticsErrorCode.init) ?? .unknown
     }
 
+    #if SG_PAYMENTS
     /// `storekit_<code>` (a StoreKit error code).
     public static func storekit(_ code: Int) -> SGAnalyticsErrorCode {
         return SGAnalyticsErrorCode("storekit_\(code)") ?? .unknown
     }
+    #endif
 
     /// `sqlite_<code>` (an SQLite result code).
     public static func sqlite(_ code: Int) -> SGAnalyticsErrorCode {
@@ -343,6 +358,7 @@ public enum SGAnalyticsEvent: Equatable {
     case chatLockUnlocked(method: SGAnalyticsUnlockMethod)
     case chatLockLockRemoved
     case editHistoryViewed(kind: SGAnalyticsEditHistoryKind)
+    #if SG_PAYMENTS
     case proScreenView(source: SGAnalyticsProSource, mode: SGAnalyticsProMode)
     case proPlanSelect(productId: SGAnalyticsProductId, rail: SGAnalyticsRail, basePlanId: SGAnalyticsBasePlanId?)
     case proPurchaseStart(productId: SGAnalyticsProductId, rail: SGAnalyticsRail, basePlanId: SGAnalyticsBasePlanId?)
@@ -350,6 +366,7 @@ public enum SGAnalyticsEvent: Equatable {
     case proPurchaseFail(productId: SGAnalyticsProductId, rail: SGAnalyticsRail, basePlanId: SGAnalyticsBasePlanId?, reason: SGAnalyticsPurchaseFailReason, errorCode: SGAnalyticsErrorCode?)
     case proRestore(rail: SGAnalyticsRail, outcome: SGAnalyticsRestoreOutcome, errorCode: SGAnalyticsErrorCode?)
     case proTrialStart(outcome: SGAnalyticsTrialOutcome, errorCode: SGAnalyticsErrorCode?)
+    #endif
     case linkAttempt(trigger: SGAnalyticsLinkTrigger, method: SGAnalyticsLinkMethod, outcome: SGAnalyticsLinkOutcome, errorCode: SGAnalyticsErrorCode?, durationS: Int?)
 
     /// The registry name.
@@ -400,6 +417,7 @@ public enum SGAnalyticsEvent: Equatable {
             return SGAnalyticsPayload("chat_lock.lock_removed", [:])
         case let .editHistoryViewed(kind):
             return SGAnalyticsPayload("edit_history.viewed", ["kind": .string(kind.rawValue)])
+        #if SG_PAYMENTS
         case let .proScreenView(source, mode):
             return SGAnalyticsPayload("pro.screen_view", ["source": .string(source.rawValue), "mode": .string(mode.rawValue)])
         case let .proPlanSelect(productId, rail, basePlanId):
@@ -423,6 +441,7 @@ public enum SGAnalyticsEvent: Equatable {
             var props: [String: SGAnalyticsValue] = ["outcome": .string(outcome.rawValue)]
             props["error_code"] = errorCode.map { .string($0.rawValue) }
             return SGAnalyticsPayload("pro.trial_start", props)
+        #endif
         case let .linkAttempt(trigger, method, outcome, errorCode, durationS):
             var props: [String: SGAnalyticsValue] = ["trigger": .string(trigger.rawValue), "method": .string(method.rawValue), "outcome": .string(outcome.rawValue)]
             props["error_code"] = errorCode.map { .string($0.rawValue) }
@@ -431,11 +450,13 @@ public enum SGAnalyticsEvent: Equatable {
         }
     }
 
+    #if SG_PAYMENTS
     private static func purchaseProps(_ productId: SGAnalyticsProductId, _ rail: SGAnalyticsRail, _ basePlanId: SGAnalyticsBasePlanId?) -> [String: SGAnalyticsValue] {
         var props: [String: SGAnalyticsValue] = ["product_id": .string(productId.rawValue), "rail": .string(rail.rawValue)]
         props["base_plan_id"] = basePlanId.map { .string($0.rawValue) }
         return props
     }
+    #endif
 }
 
 // MARK: - Wire form
@@ -585,23 +606,28 @@ enum SGAnalyticsIntegerType: String, CaseIterable {
 
 /// The string `types` of the registry, each an anchored ASCII pattern checked byte by byte.
 enum SGAnalyticsPatternType: String, CaseIterable {
+    #if SG_PAYMENTS
     case productId = "product_id"
     case basePlanId = "base_plan_id"
+    #endif
     case errorCode = "error_code"
 
     /// The registry's `pattern`, verbatim (`SGAnalyticsRegistryTests` compares it).
     var pattern: String {
         switch self {
+        #if SG_PAYMENTS
         case .productId:
             return "^[A-Za-z0-9._-]{1,100}$"
         case .basePlanId:
             return "^[a-z0-9][a-z0-9-]{0,62}$"
+        #endif
         case .errorCode:
             return "^[a-z0-9][a-z0-9_.-]{0,63}$"
         }
     }
 
     func accepts(_ text: String) -> Bool {
+        #if SG_PAYMENTS
         let bytes = Array(text.utf8)
         func isLower(_ byte: UInt8) -> Bool {
             return byte >= UInt8(ascii: "a") && byte <= UInt8(ascii: "z")
@@ -623,6 +649,12 @@ enum SGAnalyticsPatternType: String, CaseIterable {
         case .errorCode:
             return SGCustomerLogCode.isStableCode(text)
         }
+        #else
+        switch self {
+        case .errorCode:
+            return SGCustomerLogCode.isStableCode(text)
+        }
+        #endif
     }
 }
 
@@ -680,32 +712,29 @@ enum SGAnalyticsSchema {
     }
 
     /// `enums`.
-    static let enums: [String: [String]] = [
-        "screen": SGAnalyticsScreen.allCases.map(\.rawValue),
-        "feature": SGAnalyticsFeature.allCases.map(\.rawValue),
-        "error_domain": SGAnalyticsErrorDomain.allCases.map(\.rawValue),
-        "rail": SGAnalyticsRail.allCases.map(\.rawValue),
-        "tasks_scope": SGAnalyticsTasksScope.allCases.map(\.rawValue),
-    ]
+    static let enums: [String: [String]] = {
+        var enums: [String: [String]] = [
+            "screen": SGAnalyticsScreen.allCases.map(\.rawValue),
+            "feature": SGAnalyticsFeature.allCases.map(\.rawValue),
+            "error_domain": SGAnalyticsErrorDomain.allCases.map(\.rawValue),
+            "tasks_scope": SGAnalyticsTasksScope.allCases.map(\.rawValue),
+        ]
+        // A dictionary literal cannot hold `#if`: the purchase entries are added in a build that sells.
+        #if SG_PAYMENTS
+        enums["rail"] = SGAnalyticsRail.allCases.map(\.rawValue)
+        #endif
+        return enums
+    }()
 
     /// `events`: name → prop → rule.
     static let events: [String: [String: Rule]] = {
         let screen = Rule.Kind.named("screen", SGAnalyticsScreen.allCases.map(\.rawValue))
         let feature = Rule.Kind.named("feature", SGAnalyticsFeature.allCases.map(\.rawValue))
         let errorDomain = Rule.Kind.named("error_domain", SGAnalyticsErrorDomain.allCases.map(\.rawValue))
-        let rail = Rule.Kind.named("rail", SGAnalyticsRail.allCases.map(\.rawValue))
         let scope = Rule.Kind.named("tasks_scope", SGAnalyticsTasksScope.allCases.map(\.rawValue))
         let unlockMethod = Rule.Kind.inline(SGAnalyticsUnlockMethod.allCases.map(\.rawValue))
         let errorCode = Rule.Kind.pattern(.errorCode)
-        let purchase: [String: Rule] = [
-            "product_id": .required(.pattern(.productId)),
-            "rail": .required(rail),
-            "base_plan_id": .optional(.pattern(.basePlanId)),
-        ]
-        func merged(_ base: [String: Rule], _ extra: [String: Rule]) -> [String: Rule] {
-            return base.merging(extra, uniquingKeysWith: { _, new in new })
-        }
-        return [
+        var events: [String: [String: Rule]] = [
             "app.session_start": ["trigger": .required(.inline(SGAnalyticsSessionTrigger.allCases.map(\.rawValue)))],
             "app.session_end": [
                 "duration_s": .required(.integer(.durationS)),
@@ -747,26 +776,6 @@ enum SGAnalyticsSchema {
             "chat_lock.unlocked": ["method": .required(unlockMethod)],
             "chat_lock.lock_removed": [:],
             "edit_history.viewed": ["kind": .required(.inline(SGAnalyticsEditHistoryKind.allCases.map(\.rawValue)))],
-            "pro.screen_view": [
-                "source": .required(.inline(SGAnalyticsProSource.allCases.map(\.rawValue))),
-                "mode": .required(.inline(SGAnalyticsProMode.allCases.map(\.rawValue))),
-            ],
-            "pro.plan_select": purchase,
-            "pro.purchase_start": purchase,
-            "pro.purchase_success": merged(purchase, ["trial": .required(.boolean)]),
-            "pro.purchase_fail": merged(purchase, [
-                "reason": .required(.inline(SGAnalyticsPurchaseFailReason.allCases.map(\.rawValue))),
-                "error_code": .optional(errorCode),
-            ]),
-            "pro.restore": [
-                "rail": .required(rail),
-                "outcome": .required(.inline(SGAnalyticsRestoreOutcome.allCases.map(\.rawValue))),
-                "error_code": .optional(errorCode),
-            ],
-            "pro.trial_start": [
-                "outcome": .required(.inline(SGAnalyticsTrialOutcome.allCases.map(\.rawValue))),
-                "error_code": .optional(errorCode),
-            ],
             "link.attempt": [
                 "trigger": .required(.inline(SGAnalyticsLinkTrigger.allCases.map(\.rawValue))),
                 "method": .required(.inline(SGAnalyticsLinkMethod.allCases.map(\.rawValue))),
@@ -780,5 +789,38 @@ enum SGAnalyticsSchema {
                 "count": .required(.integer(.count)),
             ],
         ]
+        // The purchase events (a dictionary literal cannot hold `#if`): only in a build that sells.
+        #if SG_PAYMENTS
+        let rail = Rule.Kind.named("rail", SGAnalyticsRail.allCases.map(\.rawValue))
+        let purchase: [String: Rule] = [
+            "product_id": .required(.pattern(.productId)),
+            "rail": .required(rail),
+            "base_plan_id": .optional(.pattern(.basePlanId)),
+        ]
+        func merged(_ base: [String: Rule], _ extra: [String: Rule]) -> [String: Rule] {
+            return base.merging(extra, uniquingKeysWith: { _, new in new })
+        }
+        events["pro.screen_view"] = [
+            "source": .required(.inline(SGAnalyticsProSource.allCases.map(\.rawValue))),
+            "mode": .required(.inline(SGAnalyticsProMode.allCases.map(\.rawValue))),
+        ]
+        events["pro.plan_select"] = purchase
+        events["pro.purchase_start"] = purchase
+        events["pro.purchase_success"] = merged(purchase, ["trial": .required(.boolean)])
+        events["pro.purchase_fail"] = merged(purchase, [
+            "reason": .required(.inline(SGAnalyticsPurchaseFailReason.allCases.map(\.rawValue))),
+            "error_code": .optional(errorCode),
+        ])
+        events["pro.restore"] = [
+            "rail": .required(rail),
+            "outcome": .required(.inline(SGAnalyticsRestoreOutcome.allCases.map(\.rawValue))),
+            "error_code": .optional(errorCode),
+        ]
+        events["pro.trial_start"] = [
+            "outcome": .required(.inline(SGAnalyticsTrialOutcome.allCases.map(\.rawValue))),
+            "error_code": .optional(errorCode),
+        ]
+        #endif
+        return events
     }()
 }

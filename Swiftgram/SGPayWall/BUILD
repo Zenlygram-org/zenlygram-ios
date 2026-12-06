@@ -19,6 +19,8 @@ SGPAYWALL_DEPS = [
     "//Swiftgram/SGCustomerSync:SGCustomerSyncCore",
     "//Swiftgram/SGEntitlement:SGEntitlement",
     "//Swiftgram/SGIAP:SGIAP",
+    # The Link screen and the shared bind rules live in SGLinkAccount (always linked).
+    "//Swiftgram/SGLinkAccount:SGLinkAccount",
     "//Swiftgram/SGLogging:SGLogging",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGSwiftUI:SGSwiftUI",

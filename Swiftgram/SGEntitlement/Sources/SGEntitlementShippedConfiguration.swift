@@ -20,10 +20,15 @@ extension SGEntitlementPinnedKeys {
 extension SGEntitlementEnforcement {
     /// What this build ships. `SG_CONFIG` is a build constant, so this is read once.
     public static let shipped: SGEntitlementEnforcement = {
+        #if SG_PAYMENTS
         return SGEntitlementEnforcement(
             canVerifyTokens: !SGEntitlementPinnedKeys.shipped.isEmpty,
             knowsProducts: !SG_CONFIG.iaps.isEmpty
         )
+        #else
+        // A build that sells nothing knows no product: only its pinned keys make it enforcing.
+        return SGEntitlementEnforcement(canVerifyTokens: !SGEntitlementPinnedKeys.shipped.isEmpty)
+        #endif
     }()
 }
 
@@ -35,6 +40,7 @@ extension SGEntitlementPublicPolicyConfiguration {
 
     /// `config`'s explicit public policy, or nil when either field is absent or invalid.
     static func resolve(_ config: SGConfig) -> SGEntitlementPublicPolicyConfiguration? {
+        #if SG_PAYMENTS
         guard let raw = config.publicPolicyUrl, let url = URL(string: raw),
               let endpoint = SGEntitlementPolicyEndpoint(url: url),
               let keys = config.publicPolicyKeys
@@ -42,6 +48,13 @@ extension SGEntitlementPublicPolicyConfiguration {
             return nil
         }
         return SGEntitlementPublicPolicyConfiguration(endpoint: endpoint, keysByKid: keys)
+        #else
+        // A build that sells nothing: the URL names the origin of the app-update policy only.
+        guard let raw = config.publicPolicyUrl, let url = URL(string: raw), let keys = config.publicPolicyKeys else {
+            return nil
+        }
+        return SGEntitlementPublicPolicyConfiguration(url: url, keysByKid: keys)
+        #endif
     }
 
     /// Whether `sg_config` named `public_policy_url` or `public_policy_keys` at all, valid or not. A
@@ -72,10 +85,12 @@ extension SGEntitlementStoreScope {
     }()
 }
 
+#if SG_PAYMENTS
 extension SGEntitlementAppleBackendConfiguration {
     /// What this build ships: `apple_backend_enabled` (false unless JSON `true`) and `iaps`.
     public static let shipped = SGEntitlementAppleBackendConfiguration(isFlagEnabled: SG_CONFIG.appleBackendEnabled, productIds: SG_CONFIG.iaps)
 }
+#endif
 
 /// Zenlygram — the `X-Tasks-Wire` value this BUILD sends on every Tasks request (wf15 §8.2).
 ///

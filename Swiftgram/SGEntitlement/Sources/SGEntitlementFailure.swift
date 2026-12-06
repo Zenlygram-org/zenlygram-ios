@@ -54,6 +54,9 @@ public enum SGEntitlementRefusalCode: String, CaseIterable, Hashable {
     case invalidPubkey = "invalid_pubkey"
     case bindPaused = "bind_paused"
     case bindNotFound = "bind_not_found"
+    // The trial and App Store purchase refusals answer requests only a build that sells makes
+    // (`SG_PAYMENTS`); a build that sells nothing does not know their names.
+    #if SG_PAYMENTS
     case trialAlreadyUsed = "trial_already_used"
     case trialDeviceCap = "trial_device_cap"
     case trialDeviceBlocked = "trial_device_blocked"
@@ -77,6 +80,7 @@ public enum SGEntitlementRefusalCode: String, CaseIterable, Hashable {
     /// attempt gets the same answer.
     case appleFamilyShared = "apple_family_shared"
     case appleTemporarilyUnavailable = "apple_temporarily_unavailable"
+    #endif
     case idempotencyInFlight = "idempotency_in_flight"
     case notFound = "not_found"
     case methodNotAllowed = "method_not_allowed"
@@ -184,9 +188,14 @@ public enum SGEntitlementFailureMapping {
             }
         case let .refused(code):
             switch code {
-            case .invalidRequest, .invalidProduct, .unknownProduct, .invalidTransaction, .appleTransactionInvalid, .notFound, .methodNotAllowed, .requestFailed:
+            case .invalidRequest, .notFound, .methodNotAllowed, .requestFailed:
                 // Client or configuration bugs. Never the user's problem and never the subscription's.
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .temporarilyUnavailable)
+            #if SG_PAYMENTS
+            case .invalidProduct, .unknownProduct, .invalidTransaction, .appleTransactionInvalid:
+                // Client or configuration bugs. Never the user's problem and never the subscription's.
+                return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .temporarilyUnavailable)
+            #endif
             case .invalidPubkey:
                 // Regenerate the keypair and bind again: handled by the bind flow, not by a retry here.
                 return SGEntitlementRecovery(consequence: .dropSession(.enclaveKey), retry: .stop, message: .temporarilyUnavailable)
@@ -194,6 +203,7 @@ public enum SGEntitlementFailureMapping {
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .linkingUnavailable)
             case .bindNotFound:
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .linkingDidNotGoThrough)
+            #if SG_PAYMENTS
             case .trialAlreadyUsed:
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .trialAlreadyUsed)
             case .trialDeviceCap:
@@ -218,6 +228,7 @@ public enum SGEntitlementFailureMapping {
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .stop, message: .purchaseNeedsHelp)
             case .appleTemporarilyUnavailable:
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .backoff(after: nil), message: nil)
+            #endif
             case .idempotencyInFlight:
                 // The first attempt is still running: wait about a second and retry with the SAME key.
                 return SGEntitlementRecovery(consequence: .keepEverything, retry: .backoff(after: 1.0), message: nil)

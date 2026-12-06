@@ -16,7 +16,7 @@
 # ("sgtasks.…") and reverse-DNS names ("uz.zenlygram.…") are not glyphs and pass.
 #
 # The self-test runs first and the gate counts as green only when its seven outcomes match: the real
-# `settings_interface_unlimitedPins_subtitle` declaration next to clean `tasks_*` declarations passes;
+# (formerly real) `settings_interface_unlimitedPins_subtitle` declaration next to clean `tasks_*` declarations passes;
 # a `tasks_*` uz value with "shu qurilmada", a `tasks_*` uz value with an ASCII apostrophe between
 # letters, a `tab_tasks` value with "Bulut" and a Swift file with the literal "icloud.slash" each fail;
 # of the two `dump Tasks` trees (`*.tree.txt`, checked with the `dump` subcommand) the one whose only

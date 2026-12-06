@@ -1,5 +1,7 @@
 import SGSimpleSettings
+#if SG_PAYMENTS
 import SGIAP
+#endif
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -1382,6 +1384,10 @@ public protocol SharedAccountContext: AnyObject {
     var immediateExperimentalUISettings: ExperimentalUISettings { get }
     // MARK: Swiftgram
     var immediateSGStatus: SGStatus { get }
+    // MARK: Zenlygram — the purchase surface exists only in a build that sells (SG_PAYMENTS,
+    // //Telegram:paymentsSetting). Without it there is no StoreKit manager, no paywall and no Pro
+    // screen to make, so callers cannot reach one (App Store Guideline 5.6).
+    #if SG_PAYMENTS
     var SGIAP: SGIAPManager? { get }
     func makeSGProController(context: AccountContext) -> ViewController
     func makeSGPayWallController(context: AccountContext) -> ViewController?
@@ -1393,7 +1399,7 @@ public protocol SharedAccountContext: AnyObject {
     func makeSGProEntryController(context: AccountContext) -> ViewController?
     // MARK: Zenlygram — whether any Pro entry point is shown right now (`sgProSurfacesVisible`,
     // SGPayWall): with the Apple backend on, only while the signed monetization policy is PAID or
-    // this account holds Pro; a build whose Apple backend is held keeps its status screen. Read
+    // this account holds Pro; never in a build whose Apple backend is held, which sells nothing. Read
     // synchronously from the cached decision (never the network), so it is safe inside a list
     // builder. The signal emits the current value at once and again on every entitlement or
     // StoreKit change, so a Settings list rebuilds within the policy's refresh latency of the
@@ -1404,6 +1410,7 @@ public protocol SharedAccountContext: AnyObject {
     // account). `makeSGProController` above is upstream Swiftgram's free-extras screen and sells
     // nothing; the two are different products that unfortunately share a word.
     func makeSGProSubscriptionController(context: AccountContext) -> ViewController
+    #endif
     func makeSGUpdateIOSController() -> ViewController
 
     var currentInAppNotificationSettings: Atomic<InAppNotificationSettings> { get }

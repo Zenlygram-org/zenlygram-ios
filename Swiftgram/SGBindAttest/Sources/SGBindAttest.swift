@@ -5,7 +5,7 @@ import AccountContext
 import Display
 import TelegramPresentationData
 import SGEntitlement
-import SGPayWall
+import SGLinkAccount
 
 /// The whole Telegram side of one attestation (resolve + `requestMainWebView`) must answer within
 /// this, or the link screen shows the code instead.

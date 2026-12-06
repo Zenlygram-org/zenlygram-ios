@@ -26,18 +26,20 @@ final class SGAnalyticsRegistryTests: XCTestCase {
 
     func testThePublicEnumsEqualTheRegistryOneToOne() throws {
         let registry = try SGAnalyticsRegistry.vendored()
-        let named: [(String, [String])] = [
+        var named: [(String, [String])] = [
             ("screen", SGAnalyticsScreen.allCases.map(\.rawValue)),
             ("feature", SGAnalyticsFeature.allCases.map(\.rawValue)),
             ("error_domain", SGAnalyticsErrorDomain.allCases.map(\.rawValue)),
-            ("rail", SGAnalyticsRail.allCases.map(\.rawValue)),
             ("tasks_scope", SGAnalyticsTasksScope.allCases.map(\.rawValue)),
         ]
+        #if SG_PAYMENTS
+        named.append(("rail", SGAnalyticsRail.allCases.map(\.rawValue)))
+        #endif
         XCTAssertEqual(Set(registry.enums.keys), Set(named.map(\.0)))
         for (name, values) in named {
             XCTAssertEqual(registry.enums[name], values, name)
         }
-        let inline: [(String, String, [String])] = [
+        var inline: [(String, String, [String])] = [
             ("app.session_start", "trigger", SGAnalyticsSessionTrigger.allCases.map(\.rawValue)),
             ("app.session_end", "reason", SGAnalyticsSessionEndReason.allCases.map(\.rawValue)),
             ("tasks.shared", "action", SGAnalyticsTasksSharedAction.allCases.map(\.rawValue)),
@@ -47,15 +49,19 @@ final class SGAnalyticsRegistryTests: XCTestCase {
             ("chat_lock.unlocked", "method", SGAnalyticsUnlockMethod.allCases.map(\.rawValue)),
             ("chat_lock.lock_set", "method", SGAnalyticsLockMethod.allCases.map(\.rawValue)),
             ("edit_history.viewed", "kind", SGAnalyticsEditHistoryKind.allCases.map(\.rawValue)),
+            ("link.attempt", "trigger", SGAnalyticsLinkTrigger.allCases.map(\.rawValue)),
+            ("link.attempt", "method", SGAnalyticsLinkMethod.allCases.map(\.rawValue)),
+            ("link.attempt", "outcome", SGAnalyticsLinkOutcome.allCases.map(\.rawValue)),
+        ]
+        #if SG_PAYMENTS
+        inline += [
             ("pro.screen_view", "source", SGAnalyticsProSource.allCases.map(\.rawValue)),
             ("pro.screen_view", "mode", SGAnalyticsProMode.allCases.map(\.rawValue)),
             ("pro.purchase_fail", "reason", SGAnalyticsPurchaseFailReason.allCases.map(\.rawValue)),
             ("pro.restore", "outcome", SGAnalyticsRestoreOutcome.allCases.map(\.rawValue)),
             ("pro.trial_start", "outcome", SGAnalyticsTrialOutcome.allCases.map(\.rawValue)),
-            ("link.attempt", "trigger", SGAnalyticsLinkTrigger.allCases.map(\.rawValue)),
-            ("link.attempt", "method", SGAnalyticsLinkMethod.allCases.map(\.rawValue)),
-            ("link.attempt", "outcome", SGAnalyticsLinkOutcome.allCases.map(\.rawValue)),
         ]
+        #endif
         var inlineInRegistry: [String] = []
         for (event, rules) in registry.events {
             for (prop, rule) in rules where rule["enum"] is [Any] {
@@ -71,7 +77,11 @@ final class SGAnalyticsRegistryTests: XCTestCase {
     func testTheSchemaEqualsTheRegistryOneToOne() throws {
         let registry = try SGAnalyticsRegistry.vendored()
         XCTAssertEqual(Set(registry.events.keys), Set(SGAnalyticsSchema.events.keys))
+        #if SG_PAYMENTS
         XCTAssertEqual(registry.events.count, 29)
+        #else
+        XCTAssertEqual(registry.events.count, 22, "the 29 events of the registry without the seven purchase events")
+        #endif
         for (name, rules) in registry.events {
             let schema = try XCTUnwrap(SGAnalyticsSchema.events[name], name)
             XCTAssertEqual(Set(rules.keys), Set(schema.keys), name)
@@ -169,7 +179,12 @@ final class SGAnalyticsRegistryTests: XCTestCase {
             XCTAssertNil(registry.verdict(name: payload.name, props: try XCTUnwrap(object["props"] as? [String: Any])), payload.name)
             XCTAssertEqual(SGAnalyticsWireEvent.validated(object), event, payload.name)
         }
+        #if SG_PAYMENTS
         XCTAssertGreaterThan(largest, 400, "the largest values were exercised")
+        #else
+        // Without the purchase events (a 100-byte product id and a 63-byte base plan) the largest is smaller.
+        XCTAssertGreaterThan(largest, 300, "the largest values were exercised")
+        #endif
     }
 
     func testIntegersAreClampedToTheirRegistryTypes() {
@@ -187,6 +202,7 @@ final class SGAnalyticsRegistryTests: XCTestCase {
     }
 
     func testValuesAreValidatedAtConstruction() {
+        #if SG_PAYMENTS
         XCTAssertNil(SGAnalyticsProductId(""))
         XCTAssertNil(SGAnalyticsProductId(String(repeating: "a", count: 101)))
         XCTAssertNil(SGAnalyticsProductId("zenlygram pro"))
@@ -194,6 +210,7 @@ final class SGAnalyticsRegistryTests: XCTestCase {
         XCTAssertNil(SGAnalyticsBasePlanId("Monthly"))
         XCTAssertNil(SGAnalyticsBasePlanId("-monthly"))
         XCTAssertEqual(SGAnalyticsBasePlanId("monthly-base")?.rawValue, "monthly-base")
+        #endif
         XCTAssertNil(SGAnalyticsErrorCode("Connection refused"))
         XCTAssertNil(SGAnalyticsErrorCode("https://zenlygram.org/v1"))
         XCTAssertNil(SGAnalyticsErrorCode(""))
@@ -204,8 +221,10 @@ final class SGAnalyticsRegistryTests: XCTestCase {
         XCTAssertEqual(SGAnalyticsErrorCode.backend("rate_limited").rawValue, "rate_limited")
         XCTAssertEqual(SGAnalyticsErrorCode.backend("Rate limited, try later"), .unknown)
         XCTAssertEqual(SGAnalyticsErrorCode.backend(nil), .unknown)
+        #if SG_PAYMENTS
         XCTAssertEqual(SGAnalyticsErrorCode.storekit(2).rawValue, "storekit_2")
         XCTAssertEqual(SGAnalyticsErrorCode.storekit(-1).rawValue, "storekit_-1")
+        #endif
         XCTAssertEqual(SGAnalyticsErrorCode.sqlite(13).rawValue, "sqlite_13")
         XCTAssertEqual(SGAnalyticsErrorCode.telegram(rpcError: "BOT_INVALID").rawValue, "telegram_bot_invalid")
         XCTAssertEqual(SGAnalyticsErrorCode.telegram(rpcError: "FLOOD_WAIT_30").rawValue, "telegram_flood_wait_30")
@@ -255,13 +274,72 @@ struct SGAnalyticsRegistry {
         for (name, value) in events {
             parsed[name] = try XCTUnwrap(value as? [String: [String: Any]], name)
         }
-        return SGAnalyticsRegistry(
+        let full = SGAnalyticsRegistry(
             version: try XCTUnwrap(SGCustomerJSON.integer(object["taxonomy_version"])),
             types: try XCTUnwrap(object["types"] as? [String: [String: Any]]),
             enums: try XCTUnwrap(object["enums"] as? [String: [String]]),
             events: parsed
         )
+        #if SG_PAYMENTS
+        return full
+        #else
+        return try full.withoutPurchases()
+        #endif
     }
+
+    #if !SG_PAYMENTS
+    // The purchase part of the registry (contract §3.2). A build that sells nothing (`SG_PAYMENTS`
+    // off, App Store Guideline 5.6) compiles none of it: it can build none of these events and knows
+    // none of these names. The server's registry stays the superset — it accepts every event this
+    // build can send — so the suite compares the client with the registry MINUS exactly this list.
+    static let purchaseEvents: Set<String> = ["pro.screen_view", "pro.plan_select", "pro.purchase_start", "pro.purchase_success", "pro.purchase_fail", "pro.restore", "pro.trial_start"]
+    static let purchaseEnums: Set<String> = ["rail"]
+    static let purchaseEnumValues: [String: Set<String>] = ["screen": ["zg.pro", "zg.paywall"], "error_domain": ["purchase"]]
+    static let purchaseTypes: Set<String> = ["product_id", "base_plan_id"]
+
+    /// Whether a fixture event is one this build cannot build: a purchase event, or an event that
+    /// carries a purchase value of a shared enum (the `zg.pro` screen, the `purchase` error domain).
+    static func isPurchase(event raw: [String: Any]) -> Bool {
+        if SGAnalyticsRegistry.purchaseEvents.contains(raw["name"] as? String ?? "") {
+            return true
+        }
+        let props = raw["props"] as? [String: Any] ?? [:]
+        if let screen = props["screen"] as? String, SGAnalyticsRegistry.purchaseEnumValues["screen"]?.contains(screen) == true {
+            return true
+        }
+        if let domain = props["domain"] as? String, SGAnalyticsRegistry.purchaseEnumValues["error_domain"]?.contains(domain) == true {
+            return true
+        }
+        return false
+    }
+
+    /// The registry without its purchase part. Every listed name must exist in the vendored file
+    /// (the list cannot rot), and nothing that remains may still refer to a removed name.
+    func withoutPurchases() throws -> SGAnalyticsRegistry {
+        XCTAssertTrue(SGAnalyticsRegistry.purchaseEvents.isSubset(of: Set(self.events.keys)))
+        XCTAssertTrue(SGAnalyticsRegistry.purchaseEnums.isSubset(of: Set(self.enums.keys)))
+        XCTAssertTrue(SGAnalyticsRegistry.purchaseTypes.isSubset(of: Set(self.types.keys)))
+        var enums = self.enums.filter { !SGAnalyticsRegistry.purchaseEnums.contains($0.key) }
+        for (name, removed) in SGAnalyticsRegistry.purchaseEnumValues {
+            let values = try XCTUnwrap(enums[name], name)
+            XCTAssertTrue(removed.isSubset(of: Set(values)), name)
+            enums[name] = values.filter { !removed.contains($0) }
+        }
+        let events = self.events.filter { !SGAnalyticsRegistry.purchaseEvents.contains($0.key) }
+        let types = self.types.filter { !SGAnalyticsRegistry.purchaseTypes.contains($0.key) }
+        for (event, rules) in events {
+            for (prop, rule) in rules {
+                if let named = rule["enum"] as? String {
+                    XCTAssertNotNil(enums[named], "\(event).\(prop) names a purchase enum")
+                }
+                if let type = rule["type"] as? String, type != "boolean" {
+                    XCTAssertNotNil(types[type], "\(event).\(prop) names a purchase type")
+                }
+            }
+        }
+        return SGAnalyticsRegistry(version: self.version, types: types, enums: enums, events: events)
+    }
+    #endif
 
     /// nil when the server would store the event as sent; else why not (`unknown_event`,
     /// `invalid_props`, or `undeclared_prop` — the server would drop it, the app must never send one).
@@ -334,8 +412,10 @@ struct SGAnalyticsRegistry {
 /// Events the app can build: every case with every enum value, the largest values, the pipeline's
 /// own events, and the typed builder of a fixture event.
 enum SGAnalyticsTestSamples {
+    #if SG_PAYMENTS
     static let product = SGAnalyticsProductId("zenlygram.pro.monthly")!
     static let basePlan = SGAnalyticsBasePlanId("monthly-base")!
+    #endif
 
     static func everyEvent() -> [SGAnalyticsEvent] {
         var events: [SGAnalyticsEvent] = []
@@ -371,6 +451,7 @@ enum SGAnalyticsTestSamples {
             events += [.chatLockLockSet(method: method, biometric: true), .chatLockLockSet(method: method, biometric: false)]
         }
         events += SGAnalyticsEditHistoryKind.allCases.map { .editHistoryViewed(kind: $0) }
+        #if SG_PAYMENTS
         for source in SGAnalyticsProSource.allCases {
             events += SGAnalyticsProMode.allCases.map { .proScreenView(source: source, mode: $0) }
         }
@@ -396,6 +477,7 @@ enum SGAnalyticsTestSamples {
         for outcome in SGAnalyticsTrialOutcome.allCases {
             events += [.proTrialStart(outcome: outcome, errorCode: nil), .proTrialStart(outcome: outcome, errorCode: SGAnalyticsErrorCode("trial_used"))]
         }
+        #endif
         for trigger in SGAnalyticsLinkTrigger.allCases {
             for method in SGAnalyticsLinkMethod.allCases {
                 for outcome in SGAnalyticsLinkOutcome.allCases {
@@ -411,19 +493,24 @@ enum SGAnalyticsTestSamples {
 
     /// The longest values every patterned or integer prop allows.
     static func largestEvents() -> [SGAnalyticsEvent] {
-        let product = SGAnalyticsProductId(String(repeating: "P", count: 100))!
-        let plan = SGAnalyticsBasePlanId("p" + String(repeating: "-", count: 62))!
         let code = SGAnalyticsErrorCode("e" + String(repeating: "_", count: 63))!
-        return [
-            .proPurchaseFail(productId: product, rail: .google, basePlanId: plan, reason: .notAllowed, errorCode: code),
-            .proPurchaseSuccess(productId: product, rail: .google, basePlanId: plan, trial: true),
-            .proRestore(rail: .apple, outcome: .restored, errorCode: code),
-            .proTrialStart(outcome: .refused, errorCode: code),
+        var events: [SGAnalyticsEvent] = [
             .tasksMigration(phase: .completed, lists: 100_000, tasks: 100_000, skipped: 100_000, durationS: 86_400, errorCode: code),
             .linkAttempt(trigger: .manual, method: .attest, outcome: .success, errorCode: code, durationS: 86_400),
             .screenView(.tasksUnsentChanges),
             .featureToggle(.roundVideoFromGallery, enabled: false),
         ]
+        #if SG_PAYMENTS
+        let product = SGAnalyticsProductId(String(repeating: "P", count: 100))!
+        let plan = SGAnalyticsBasePlanId("p" + String(repeating: "-", count: 62))!
+        events += [
+            .proPurchaseFail(productId: product, rail: .google, basePlanId: plan, reason: .notAllowed, errorCode: code),
+            .proPurchaseSuccess(productId: product, rail: .google, basePlanId: plan, trial: true),
+            .proRestore(rail: .apple, outcome: .restored, errorCode: code),
+            .proTrialStart(outcome: .refused, errorCode: code),
+        ]
+        #endif
+        return events
     }
 
     static func pipelinePayloads() -> [SGAnalyticsPayload] {
@@ -459,12 +546,14 @@ enum SGAnalyticsTestSamples {
         func scope() -> SGAnalyticsTasksScope? {
             return string("scope").flatMap(SGAnalyticsTasksScope.init(rawValue:))
         }
+        #if SG_PAYMENTS
         func purchase() -> (SGAnalyticsProductId, SGAnalyticsRail, SGAnalyticsBasePlanId?)? {
             guard let product = string("product_id").flatMap(SGAnalyticsProductId.init), let rail = string("rail").flatMap(SGAnalyticsRail.init(rawValue:)) else {
                 return nil
             }
             return (product, rail, string("base_plan_id").flatMap(SGAnalyticsBasePlanId.init))
         }
+        #endif
         let event: SGAnalyticsEvent?
         switch name {
         case "app.session_start":
@@ -523,6 +612,7 @@ enum SGAnalyticsTestSamples {
             event = .chatLockLockRemoved
         case "edit_history.viewed":
             event = string("kind").flatMap(SGAnalyticsEditHistoryKind.init(rawValue:)).map { .editHistoryViewed(kind: $0) }
+        #if SG_PAYMENTS
         case "pro.screen_view":
             guard let source = string("source").flatMap(SGAnalyticsProSource.init(rawValue:)), let mode = string("mode").flatMap(SGAnalyticsProMode.init(rawValue:)) else {
                 return nil
@@ -547,6 +637,7 @@ enum SGAnalyticsTestSamples {
             event = .proRestore(rail: rail, outcome: outcome, errorCode: code("error_code"))
         case "pro.trial_start":
             event = string("outcome").flatMap(SGAnalyticsTrialOutcome.init(rawValue:)).map { .proTrialStart(outcome: $0, errorCode: code("error_code")) }
+        #endif
         case "link.attempt":
             guard let trigger = string("trigger").flatMap(SGAnalyticsLinkTrigger.init(rawValue:)), let method = string("method").flatMap(SGAnalyticsLinkMethod.init(rawValue:)),
                   let outcome = string("outcome").flatMap(SGAnalyticsLinkOutcome.init(rawValue:)) else {

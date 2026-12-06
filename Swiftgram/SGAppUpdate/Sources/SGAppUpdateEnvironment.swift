@@ -33,23 +33,17 @@ public struct SGAppUpdatePresentation {
 
 /// What the presenter needs from the app (§4f–g), installed once by AppDelegate
 /// (`SGAppUpdate.configure(environment:)`) as soon as the build configuration is known — before any
-/// root exists, so the first frame already knows the QA override and the TestFlight variant. Every
+/// root exists, so the first frame already knows the QA override. The block looks and acts the same in
+/// every build and on every install (no TestFlight or sandbox variant). Every
 /// closure is resolved when it is called, never when it is installed: the shared context is created
 /// after the environment is.
 public struct SGAppUpdateEnvironment {
     /// `BuildConfig.isAppStoreBuild`: a store build never reads the QA override (§4h) — the belt under
     /// the compile-time exclusion (`SG_APP_UPDATE_DEBUG_OVERRIDE`).
     public var isAppStoreBuild: Bool
-    /// `Bundle.main.appStoreReceiptURL` ends in `sandboxReceipt` (`SGDeviceInfo.distribution`'s rule):
-    /// a TestFlight build offers "Open TestFlight".
-    public var isSandboxReceipt: Bool
     public var presentation: () -> SGAppUpdatePresentation
     /// `applicationBindings.openAppStorePage`: `itms-apps://…/id<appstore_id>`, the build's App Store id.
     public var openAppStorePage: () -> Void
-    /// TestFlight's page of this app (`itms-beta://…`); the completion says whether something opened
-    /// it — `false` (no TestFlight on the device) makes the presenter open the App Store instead.
-    /// `UIApplication.open`'s own answer: no `canOpenURL`, so no `LSApplicationQueriesSchemes` entry.
-    public var openTestFlightPage: (@escaping (Bool) -> Void) -> Void
     /// The Help link (`applicationBindings.openUrl`).
     public var openURL: (URL) -> Void
     /// `callManager.hasActiveCall`: no reminder during a call; a block that goes up during one brings
@@ -66,20 +60,16 @@ public struct SGAppUpdateEnvironment {
 
     public init(
         isAppStoreBuild: Bool,
-        isSandboxReceipt: Bool,
         presentation: @escaping () -> SGAppUpdatePresentation,
         openAppStorePage: @escaping () -> Void,
-        openTestFlightPage: @escaping (@escaping (Bool) -> Void) -> Void,
         openURL: @escaping (URL) -> Void,
         hasActiveCall: @escaping () -> Bool,
         navigateToCurrentCall: @escaping () -> Void,
         isWindowRoot: @escaping (NavigationController) -> Bool
     ) {
         self.isAppStoreBuild = isAppStoreBuild
-        self.isSandboxReceipt = isSandboxReceipt
         self.presentation = presentation
         self.openAppStorePage = openAppStorePage
-        self.openTestFlightPage = openTestFlightPage
         self.openURL = openURL
         self.hasActiveCall = hasActiveCall
         self.navigateToCurrentCall = navigateToCurrentCall
@@ -91,14 +81,10 @@ public struct SGAppUpdateEnvironment {
     /// the window's, so no reminder.
     static let unconfigured = SGAppUpdateEnvironment(
         isAppStoreBuild: true,
-        isSandboxReceipt: false,
         presentation: {
             return SGAppUpdatePresentation(theme: defaultPresentationTheme, fontSize: .regular, lang: "en")
         },
         openAppStorePage: {},
-        openTestFlightPage: { completion in
-            completion(false)
-        },
         openURL: { _ in },
         hasActiveCall: { false },
         navigateToCurrentCall: {},

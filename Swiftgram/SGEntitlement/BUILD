@@ -2,6 +2,18 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 
+# Zenlygram — the purchase-code boundary (App Store Guideline 5.6). The monetization policy, the trial,
+# the App Store purchase requests, the StoreKit snapshot, the Apple provenance ledger, the attach outbox
+# and the local grace are compiled only into a build that sells (`#if SG_PAYMENTS`,
+# //Telegram:paymentsSetting = --//Telegram:enablePayments or --//Telegram:enableLenta). A build that
+# sells nothing decides from the cached token and the shipped set alone and carries none of that code.
+# The test libraries take the same define, so each suite is compiled for the module it links: the
+# purchase suites only with payments, the rest in both.
+SG_PAYMENTS_COPTS = select({
+    "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+    "//conditions:default": [],
+})
+
 # Zenlygram — the entitlement: JWS verification against the pinned keys, Keychain storage, the clock
 # high-water mark, grace evaluation, the degraded-mode predicate, the App Group mirror for the NSE
 # and the bind / refresh / trial / Apple client.
@@ -17,7 +29,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_PAYMENTS_COPTS,
     deps = [
         "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
         "//Swiftgram/SGProtectedStore:SGProtectedStore",
@@ -31,6 +43,7 @@ swift_library(
 swift_library(
     name = "SGEntitlementTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = glob([
         "Tests/**/*.swift",
     ]),
@@ -51,6 +64,7 @@ swift_library(
 swift_library(
     name = "SGEntitlementOriginTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGEntitlementTestSupport.swift",
         "Tests/SGEntitlementPolicyStubProtocol.swift",
@@ -99,6 +113,7 @@ ios_unit_test(
 swift_library(
     name = "SGEntitlementPublicPolicyTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGEntitlementTestSupport.swift",
         "Tests/SGEntitlementPolicyStubProtocol.swift",
@@ -147,6 +162,7 @@ ios_unit_test(
 swift_library(
     name = "SGEntitlementRealtimeTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGEntitlementTestSupport.swift",
         "Tests/SGTasksRealtimeTests.swift",
@@ -178,6 +194,7 @@ ios_unit_test(
 swift_library(
     name = "SGEntitlementBindAttestTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGEntitlementTestSupport.swift",
         "Tests/SGEntitlementPolicyStubProtocol.swift",
@@ -209,6 +226,7 @@ ios_unit_test(
 swift_library(
     name = "SGEntitlementCustomerDataTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGEntitlementTestSupport.swift",
         "Tests/SGEntitlementPathStubProtocol.swift",

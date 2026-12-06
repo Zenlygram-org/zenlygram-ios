@@ -6,10 +6,10 @@ What it scans
   * every string literal inside each `var|func tasks_*` or `tab_tasks` declaration of the
     `SGTasksL10n*.swift` files. A declaration runs from its `var|func` line to the next `var|func`
     declaration at the same member level (or the closing brace of the type); comments are never
-    scanned. The ~120 non-Tasks declarations of SGTasksL10n.swift (`settings_*`, `about_*`,
-    `accounts_*`, `tips_*`, `update_*`, `iap_*`, …) belong to other screens and are not gated;
+    scanned. A non-Tasks declaration (none is left in SGTasksL10n.swift since the inherited
+    `settings_*`, `about_*`, `tips_*`, … texts were removed) is not gated;
   * the three `Tasks.Cloud.LogoutNotice` values of `SGLocalizable.strings` (en, uz, ru);
-  * rule (b) of §15.4 (WP-I0b): the 11 consent-flow summaries of owner item O6b in the same three
+  * rule (b) of §15.4 (WP-I0b): the 15 consent-flow summaries of owner item O6b in the same three
     tables, for the cloud words only (bulut, cloud, облак, облач) — their "shu qurilmada" /
     "on this device" say where the app keeps working, not a Tasks scope;
   * rule (a) of §15.4 (WP-I2b, F19): every string literal of every `*.swift` file under
@@ -82,12 +82,16 @@ O6B_KEYS = (
     "LinkAccount.Intro",
     "LinkAccount.Intro.Free",
     "Consent.Wall.Summary",
+    "Consent.Wall.Summary.Free",
+    "Consent.Wall.Summary.Optional",
     "Consent.Wall.ModeNote.Optional",
     "Consent.Declined.Text",
+    "Consent.Declined.Text.Free",
     "Consent.Declined.Logout.LastAccount",
     "DataConsent.Status.None",
     "DataConsent.Status.Declined",
     "DataConsent.Withdraw.Confirm.Text",
+    "DataConsent.Withdraw.Confirm.Text.Free",
     "DataConsent.Withdraw.Optional",
     "AccountDelete.Deleted",
 )

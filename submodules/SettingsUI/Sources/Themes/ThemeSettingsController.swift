@@ -639,12 +639,17 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
             // place rather than deleted so an upstream sync does not silently re-introduce the gate.
             // Do NOT re-point it at `SGEntitlement`: Zenlygram Pro is Vault / Chat Lock / Tasks /
             // Edit History (+ later AI), and nothing else.
+            // A build without SG_PAYMENTS has no paywall to present.
             } else if icon.isSGPro && context.sharedContext.immediateSGStatus.status < 2 {
+                #if SG_PAYMENTS
                 if let payWallController = context.sharedContext.makeSGPayWallController(context: context) {
                     presentControllerImpl?(payWallController, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
                 } else {
                     presentControllerImpl?(context.sharedContext.makeSGUpdateIOSController(), nil)
                 }
+                #else
+                presentControllerImpl?(context.sharedContext.makeSGUpdateIOSController(), nil)
+                #endif
             } else {
                 currentAppIconName.set(icon.name)
                 context.sharedContext.applicationBindings.requestSetAlternateIconName(icon.isDefault ? nil : icon.name, { _ in

@@ -24,7 +24,7 @@ import SGEntitlement
 ///   up; suppressed on an activation that came with a notification tap / deep link / shortcut, while a block, a
 ///   call, an overlay or a modal is up, and on the login root; never offered by a policy adopted mid-session; offered
 ///   at most once per launch; the marker written only once the alert actually appeared;
-/// - the TestFlight button variant with the App Store as its fallback, the Help link;
+/// - the store button (the App Store in every build), the Help link;
 /// - the QA override of a non-store build (compiled into non-store builds only), which never writes the marker.
 final class SGAppUpdatePresenterTests: XCTestCase {
     /// A Dynamic Island phone in portrait with the keyboard closed.
@@ -66,10 +66,7 @@ final class SGAppUpdatePresenterTests: XCTestCase {
     /// What the presenter asked of the app, and which root the main window shows (`isWindowRoot`).
     private final class Recorder {
         var isAppStoreBuild = false
-        var isSandboxReceipt = false
         var storeOpens = 0
-        var testFlightOpens = 0
-        var testFlightAnswer = true
         var urls: [URL] = []
         var hasActiveCall = false
         var navigateCalls = 0
@@ -79,16 +76,11 @@ final class SGAppUpdatePresenterTests: XCTestCase {
         func environment() -> SGAppUpdateEnvironment {
             return SGAppUpdateEnvironment(
                 isAppStoreBuild: self.isAppStoreBuild,
-                isSandboxReceipt: self.isSandboxReceipt,
                 presentation: {
                     return SGAppUpdatePresentation(theme: defaultPresentationTheme, fontSize: .regular, lang: "en")
                 },
                 openAppStorePage: { [unowned self] in
                     self.storeOpens += 1
-                },
-                openTestFlightPage: { [unowned self] completion in
-                    self.testFlightOpens += 1
-                    completion(self.testFlightAnswer)
                 },
                 openURL: { [unowned self] url in
                     self.urls.append(url)
@@ -684,29 +676,10 @@ final class SGAppUpdatePresenterTests: XCTestCase {
 
     // MARK: - The buttons
 
-    func test_aSandboxReceiptBuildOffersTestFlight_withTheAppStoreAsItsFallback() throws {
+    func test_theStoreButtonOpensTheAppStore() throws {
         let decisions = Decisions()
         decisions.decision = self.block
-        let recorder = Recorder()
-        recorder.isSandboxReceipt = true
-        let presenter = self.makePresenter(decisions, recorder)
-        let root = self.makeRoot()
-        _ = presenter.attach(root: root, kind: .authorized)
-        let block = try XCTUnwrap(presenter.blockController(over: root) as? SGAppUpdateBlockController)
-
-        XCTAssertEqual(block.model.storeButton, .testFlight)
-        XCTAssertEqual(block.model.storeButtonTitleKey, "AppUpdate.Required.TestFlightButton")
-
-        block.model.actions.openStore()
-        XCTAssertEqual(recorder.testFlightOpens, 1)
-        XCTAssertEqual(recorder.storeOpens, 0, "TestFlight opened it")
-
-        recorder.testFlightAnswer = false
-        block.model.actions.openStore()
-        XCTAssertEqual(recorder.testFlightOpens, 2)
-        XCTAssertEqual(recorder.storeOpens, 1, "no TestFlight on the device: the App Store")
-
-        // A store build: the App Store, nothing else.
+        // Every build and every install: the App Store, nothing else (no TestFlight or sandbox variant).
         let storeRecorder = Recorder()
         let storePresenter = self.makePresenter(decisions, storeRecorder)
         let storeRoot = self.makeRoot()
@@ -716,7 +689,6 @@ final class SGAppUpdatePresenterTests: XCTestCase {
         XCTAssertEqual(storeBlock.model.storeButtonTitleKey, "AppUpdate.Required.Button")
         storeBlock.model.actions.openStore()
         XCTAssertEqual(storeRecorder.storeOpens, 1)
-        XCTAssertEqual(storeRecorder.testFlightOpens, 0)
     }
 
     func test_theHelpLinkOpensZenlygramOrg() throws {

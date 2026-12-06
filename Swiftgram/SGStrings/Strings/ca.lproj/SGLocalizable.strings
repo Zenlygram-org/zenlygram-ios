@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Configuració del Contingut";
 
 "Settings.Tabs.Header" = "PESTANYES";
 "Settings.Tabs.HideTabBar" = "Amagar barra de pestanyes";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium no es pot comprar a Zenlygram.";
 "Common.StarsUnavailable" = "Les Telegram Stars no es poden comprar a Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Mantingues per Mostrar o Informar.";
 
 "Auth.AccountBackupReminder" = "Assegura't de tenir un mètode d'accés de reserva. Mantingues un SIM per a SMS o una sessió addicional registrada per evitar quedar bloquejat.";
 "Auth.UnofficialAppCodeTitle" = "Només pots obtenir el codi amb l'aplicació oficial";

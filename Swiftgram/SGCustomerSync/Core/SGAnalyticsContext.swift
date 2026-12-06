@@ -8,8 +8,9 @@ public enum SGCustomerDeviceClass: String, CaseIterable, Equatable {
 }
 
 /// Zenlygram — `distribution`, the values an iOS build can be (contract §2.4.3; `play` and `direct`
-/// are Android's): `GlobalExperimentalSettings.isAppStoreBuild` false → `debug`; true with a
-/// `sandboxReceipt` → `testflight`; else `appstore` (design 40 §9.2).
+/// are Android's): `GlobalExperimentalSettings.isAppStoreBuild` false → `debug`; else `appstore`.
+/// The app does not tell TestFlight from the App Store (no receipt check); `testflight` stays a
+/// valid wire value of the contract but this app no longer sends it.
 public enum SGCustomerDistribution: String, CaseIterable, Equatable {
     case appstore
     case testflight

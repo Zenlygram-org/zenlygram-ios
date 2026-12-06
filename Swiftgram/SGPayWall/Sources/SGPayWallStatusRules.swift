@@ -26,11 +26,15 @@ import Foundation
 //    without an app update. A holder keeps the status screen (Restore, Manage) in either mode.
 //  - The PAYMENT part can be off while the BACKEND stays on (`SGEntitlement.isAppleBackendEnabled`
 //    false: `sg_config.apple_backend_enabled` false and no product ids — a build that does not sell
-//    through Apple, such as a simulator or development build without the product pair). Then `SGIAP`
+//    through Apple: a simulator or development build without the product pair, and the App Store
+//    release 12.9.2). Then `SGIAP`
 //    runs no StoreKit work at all and no App Store subscription can exist for this app, so nothing
 //    here may mention one: no Restore, no Manage Subscription, no plan line, no way into the
 //    paywall's purchase options. Linking, the server-signed access (free, a horizon) and the
-//    consent-required wording stay: they are the backend's, not Apple's.
+//    consent-required wording stay: they are the backend's, not Apple's. Such a build also shows
+//    NO Pro surface at all (`sgProSurfacesVisible` false since 2026-11-18): it decides everything
+//    under FREE, so there is no Pro to brand, and the status screen is reached by nobody in it.
+//    The screen's own rules for a held build stay below; only the tests exercise them.
 //  - `SGEntitlement`'s decision describes the ACTIVE account. A screen built for another account
 //    (an account switch while it is on screen) must neither render that decision as its own nor act.
 
@@ -550,16 +554,23 @@ struct SGPayWallOffer: Equatable {
 /// Restore and Apple's management page must stay reachable for a subscriber after a flip back to
 /// free (monetization-policy.json x-client-state.ui).
 ///
-/// With the Apple backend HELD nothing is sold whatever the policy says and nothing changes at a
-/// flip, so the surfaces keep their long-standing behaviour: shown, leading to the status screen
-/// that says Pro is free (or what the account holds). The rule is about the SERVER flip, which only
-/// an Apple-enabled build can act on.
+/// With the Apple backend HELD the build sells nothing and decides everything under FREE whatever
+/// the policy says (`SGEntitlement.paidModeRequiresAppleBackend`), so there is no Pro to offer, to
+/// explain or to manage: no surface is shown, to a holder either, and nothing a server sends can
+/// bring one back — the only input that matters here, `isAppleBackendEnabled`, is a build constant
+/// (`sg_config`'s flag and product list, compiled in). Such a build used to keep
+/// the status screen, which said that Pro is free and then listed what "needs an active
+/// subscription": wording about a product the build does not have (changed 2026-11-18). What is
+/// left is what a non-holder sees while free in a build that sells: the features themselves, the
+/// neutral ACCOUNT & DATA rows and the identity-only copy of the Link screen.
 public func sgProSurfacesVisible(isAppleBackendEnabled: Bool, monetization: SGProMonetization, holdsPro: Bool) -> Bool {
     guard isAppleBackendEnabled else {
-        return true
+        return false
     }
     return monetization == .paid || holdsPro
 }
+
+// MARK: - The Link screen's copy
 
 // MARK: - The Settings row "Zenlygram Pro"
 
@@ -572,16 +583,18 @@ public enum SGProEntryDestination: Equatable {
     case hidden
 }
 
-/// With the Apple backend held nothing is sold, so the paywall — "premium version", the plans, the
-/// purchase button — is never the right screen: everyone gets the status screen, which says that
-/// Pro is free (or what the account holds) and offers no purchase. With it on, whoever already HOLDS
-/// Pro or is billed by Apple gets the status screen (`holdsPro` is `sgProSettingsRowOpensStatus`,
-/// SGPayWallStatus.swift); everyone else gets the offer while the signed policy is PAID, and no row
-/// at all while it is FREE (`.hidden`, `sgProSurfacesVisible`).
+/// With the Apple backend held nothing is sold and no Pro surface exists (`sgProSurfacesVisible`):
+/// the row is `.hidden` for everyone, whatever the policy says and whatever the account holds. With
+/// it on, whoever already HOLDS Pro or is billed by Apple gets the status screen (`holdsPro` is
+/// `sgProSettingsRowOpensStatus`, SGPayWallStatus.swift); everyone else gets the offer while the
+/// signed policy is PAID, and no row at all while it is FREE (`.hidden`).
 public func sgProEntryDestination(isAppleBackendEnabled: Bool, monetization: SGProMonetization, holdsPro: Bool) -> SGProEntryDestination {
     guard sgProSurfacesVisible(isAppleBackendEnabled: isAppleBackendEnabled, monetization: monetization, holdsPro: holdsPro) else {
         return .hidden
     }
+    // A held build never gets past the guard above. The first operand stays so that the paywall —
+    // "premium version", the plans, the purchase button — can never become its destination, should
+    // the surfaces rule ever be relaxed for such a build.
     if !isAppleBackendEnabled || holdsPro {
         return .status
     }

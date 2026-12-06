@@ -25,3 +25,35 @@ filegroup(
         "//visibility:public",
     ],
 )
+
+# Zenlygram — the purchase-text boundary (App Store Guideline 5.6). A build without
+# //Telegram:paymentsSetting ships every SGLocalizable.strings without the keys only purchase code reads
+# (paywall, trial, restore, subscription status), listed in payments-only-keys.txt, and without comments. The list is derived
+# from the sources by scripts/payments-strings.py (`list` regenerates it, `check` fails when it is stale
+# or when shipped code names a removed key); the filter below only drops those keys and the comments.
+SG_LOCALIZABLE_FILES = glob(["Strings/*.lproj/SGLocalizable.strings"])
+
+[genrule(
+    name = "SGLocalizableShipped_{}".format(path.split("/")[1].replace(".lproj", "")),
+    srcs = [
+        path,
+        "payments-only-keys.txt",
+    ],
+    outs = ["Shipped/{}/SGLocalizable.strings".format(path.split("/")[1])],
+    tools = ["//scripts:payments-strings.py"],
+    cmd = "python3 -I $(location //scripts:payments-strings.py) filter $(location payments-only-keys.txt) $(location {}) $@".format(path),
+) for path in SG_LOCALIZABLE_FILES]
+
+filegroup(
+    name = "SGLocalizableStringsShipped",
+    srcs = select({
+        "//Telegram:paymentsSetting": SG_LOCALIZABLE_FILES,
+        "//conditions:default": [
+            ":SGLocalizableShipped_{}".format(path.split("/")[1].replace(".lproj", ""))
+            for path in SG_LOCALIZABLE_FILES
+        ],
+    }),
+    visibility = [
+        "//visibility:public",
+    ],
+)

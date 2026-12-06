@@ -1,7 +1,7 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
 # Zenlygram — the Telegram half of "Link Telegram Account" (bind-attest v1): the account's silent
-# Mini App attestation over MTProto and its in-app opening of the fallback bot link. SGPayWall has
+# Mini App attestation over MTProto and its in-app opening of the fallback bot link. SGLinkAccount has
 # no TelegramCore; every caller that holds an AccountContext builds the screen's
 # `SGLinkAccountTelegram` here.
 swift_library(
@@ -20,7 +20,7 @@ swift_library(
         "//submodules/Display:Display",
         "//submodules/TelegramPresentationData:TelegramPresentationData",
         "//Swiftgram/SGEntitlement:SGEntitlement",
-        "//Swiftgram/SGPayWall:SGPayWall",
+        "//Swiftgram/SGLinkAccount:SGLinkAccount",
     ],
     visibility = [
         "//visibility:public",

@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "कंटेंट सेटिंग्स";
 
 "Settings.Tabs.Header" = "टैब";
 "Settings.Tabs.HideTabBar" = "टैब बार छिपाएं";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Zenlygram में Telegram Premium नहीं खरीदा जा सकता।";
 "Common.StarsUnavailable" = "Zenlygram में Telegram Stars नहीं खरीदे जा सकते।";
 
-"Message.HoldToShowOrReport" = "दिखाने या रिपोर्ट करने के लिए दबाए रखें।";
 
 "Auth.AccountBackupReminder" = "सुनिश्चित करें कि आपके पास बैकअप एक्सेस विधि है। एसएमएस के लिए एक सिम रखें या बाहर निकलने से बचने के लिए एक अतिरिक्त सत्र में लॉग इन करें।";
 "Auth.UnofficialAppCodeTitle" = "आप केवल आधिकारिक ऐप से ही कोड प्राप्त कर सकते हैं";

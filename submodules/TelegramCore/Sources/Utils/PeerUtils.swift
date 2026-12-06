@@ -31,13 +31,6 @@ public extension Peer {
             break
         }
         
-        // MARK: Swiftgram
-        let chatId = self.id.id._internalGetInt64Value()
-        if contentSettings.appConfiguration.sgWebSettings.global.forceReasons.contains(chatId) {
-            return "Unavailable in Zenlygram due to App Store Guidelines"
-        } else if contentSettings.appConfiguration.sgWebSettings.global.unforceReasons.contains(chatId) {
-            return nil
-        }
         if let restrictionInfo = restrictionInfo {
             for rule in restrictionInfo.rules {
                 if rule.reason == "sensitive" {

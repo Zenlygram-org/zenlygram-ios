@@ -1,6 +1,8 @@
 import XCTest
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// What one failed `/apple/attach` does to an outbox entry. The entry is a value, so these run on the
 /// host without the Keychain-backed store; `SGEntitlementOutbox` only persists the result.
 final class SGEntitlementOutboxEntryTests: XCTestCase {
@@ -190,3 +192,5 @@ final class SGEntitlementOutboxEntryTests: XCTestCase {
         }
     }
 }
+
+#endif

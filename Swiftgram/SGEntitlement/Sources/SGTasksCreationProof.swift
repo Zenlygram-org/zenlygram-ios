@@ -1,5 +1,11 @@
 import Foundation
 
+// A build that sells only (`SG_PAYMENTS`, //Telegram:paymentsSetting): the sponsor proof is another
+// signed-in account's genuine Tasks grant, sent as evidence with a create. A build that sells nothing
+// compiles none of this file and sends every create with no `creation_proof` at all (App Store
+// Guideline 5.6).
+#if SG_PAYMENTS
+
 /// Zenlygram — which entitlement JWS, if any, travels as `creation_proof.jws` on a `list.create` /
 /// `task.create` (`x-creation-proof.native` / `native_cloud_state` / `token_purpose`).
 ///
@@ -76,3 +82,5 @@ enum SGTasksCreationProof {
         return (jws, until, claims.exp)
     }
 }
+
+#endif

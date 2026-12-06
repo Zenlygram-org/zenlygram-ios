@@ -896,6 +896,8 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                 case "sg":
                     if let path = parsedUrl.pathComponents.last {
                         switch path {
+                            // MARK: Zenlygram — the debug menus and the restart link exist in a DEBUG build only.
+                            #if DEBUG
                             case "debug":
                                 // Zenlygram — same App Store gate as sgdebug: this menu links to "Zenlygram Debug".
                                 if GlobalExperimentalSettings.isAppStoreBuild {
@@ -910,6 +912,7 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     navigationController?.pushViewController(sgDebugController(context: context))
                                 }
                                 return
+                            #endif
                             case "settings":
                                 // Zenlygram — the plain hub; `tg://sg/settings?row=<key>` (a row focus) carries
                                 // a query and is handled in the query branch above.
@@ -924,12 +927,13 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                 }
                                 return
                             case "pro", "premium", "buy":
+                                #if SG_PAYMENTS
                                 // MARK: Zenlygram — the deep link opens exactly what the Settings
                                 // row "Zenlygram Pro" opens (`makeSGProEntryController`): the
-                                // status screen for a holder (and for everyone with the Apple
-                                // backend held), the paywall for a non-holder while the signed
-                                // policy sells, and no Pro screen at all while Pro is hidden for a
-                                // non-holder in free mode (D1, 2026-11-11) — a link must not reach
+                                // status screen for a holder, the paywall for a non-holder while
+                                // the signed policy sells, and no Pro screen at all while Pro is
+                                // hidden — for a non-holder in free mode (D1, 2026-11-11) and
+                                // always with the Apple backend held — a link must not reach
                                 // a surface the app otherwise hides. It gates nothing. It used to
                                 // open upstream Swiftgram's free-extras screen
                                 // (`makeSGProController`) because `SGStatus` is clamped to Pro,
@@ -949,6 +953,13 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     // carries no Pro branding while free; no paywall entry is noted.
                                     navigationController?.pushViewController(sgSettingsController(context: context))
                                 }
+                                #else
+                                // MARK: Zenlygram — a build that sells nothing has no Pro or paywall screen
+                                // (Guideline 5.6). `tg://premium` also arrives from Telegram's own Premium
+                                // promos; it lands on Settings ▸ Zenlygram, where the app's features live.
+                                navigationController?.pushViewController(sgSettingsController(context: context))
+                                #endif
+                            #if DEBUG
                             case "restart":
                                 // Zenlygram — an App Store build never terminates itself (HIG; reviewers report
                                 // exit(0) as a crash); same gate as the debug and restore deep links around this.
@@ -970,6 +981,8 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     ),
                                     nil
                                 )
+                            #endif
+                            #if SG_PAYMENTS
                             case "restore_purchases", "pro_restore", "validate", "restore":
                                 // Zenlygram — Pro is free (SGIAP is nil); don't show a "Restoring…" toast in App Store builds.
                                 if GlobalExperimentalSettings.isAppStoreBuild {
@@ -985,6 +998,7 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     ),
                                 nil)
                                 context.sharedContext.SGIAP?.restorePurchases(accountPeerId: context.account.peerId.toInt64()) {}
+                            #endif
                             default:
                                 break
                         }

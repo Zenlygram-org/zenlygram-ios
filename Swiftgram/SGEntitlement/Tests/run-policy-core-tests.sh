@@ -21,43 +21,57 @@ platform=$(xcrun --sdk macosx --show-sdk-platform-path)
 developer_frameworks="$platform/Developer/Library/Frameworks"
 developer_lib="$platform/Developer/usr/lib"
 target="$(uname -m)-apple-macos13.0"
-bundle="$work/SGEntitlementPolicyCoreTests.xctest"
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library -enable-testing \
-    -module-name SGEntitlement \
-    -module-cache-path "$work/module-cache" \
-    -emit-module -emit-module-path "$work/SGEntitlement.swiftmodule" \
-    -emit-library -static -o "$work/libSGEntitlement.a" \
-    "$sources/SGAppUpdatePolicy.swift" \
-    "$sources/SGEntitlementAPI.swift" \
-    "$sources/SGEntitlementAccountGate.swift" \
-    "$sources/SGEntitlementAccountClaimsLedger.swift" \
-    "$sources/SGEntitlementAppleProvenance.swift" \
-    "$sources/SGEntitlementBackoff.swift" \
-    "$sources/SGEntitlementBinding.swift" \
-    "$sources/SGEntitlementBoundedFetch.swift" \
-    "$sources/SGEntitlementCapability.swift" \
-    "$sources/SGEntitlementClaims.swift" \
-    "$sources/SGEntitlementCrypto.swift" \
-    "$sources/SGEntitlementEnforcement.swift" \
-    "$sources/SGEntitlementEvaluator.swift" \
-    "$sources/SGEntitlementFailure.swift" \
-    "$sources/SGEntitlementLocalGrace.swift" \
-    "$sources/SGEntitlementOutboxEntry.swift" \
-    "$sources/SGEntitlementPinnedKeys.swift" \
-    "$sources/SGEntitlementPolicy.swift" \
-    "$sources/SGEntitlementPolicyEndpoint.swift" \
-    "$sources/SGEntitlementRetainedHistoryCapture.swift" \
-    "$sources/SGEntitlementState.swift" \
-    "$sources/SGEntitlementTokenVerifier.swift" \
-    "$sources/SGTasksError.swift" \
-    "$sources/SGTasksWire.swift" \
-    "$sources/SGTasksWireCodec.swift" \
-    "$sources/SGTasksWireJSON.swift" \
-    "$sources/SGTasksWireOperation.swift"
 
-mkdir -p "$bundle/Contents/MacOS"
-cat > "$bundle/Contents/Info.plist" <<'PLIST'
+# One pass: the core and its tests compiled with the given swiftc flags, then run. The purchase rules
+# (the monetization policy, the paid-mode evaluator, the StoreKit fallback, the local grace, the attach
+# outbox) exist only under `-D SG_PAYMENTS` (//Telegram:paymentsSetting, App Store Guideline 5.6); a
+# build that sells nothing compiles none of them, so the suite runs twice: every purchase suite is
+# `#if SG_PAYMENTS`, `SGEntitlementNoPurchaseCoreTests` is the reverse, the rest runs in both.
+run_pass() {
+    name=$1
+    shift
+    pass="$work/$name"
+    bundle="$pass/SGEntitlementPolicyCoreTests.xctest"
+    mkdir -p "$pass"
+    echo "== $name"
+
+    xcrun --sdk macosx swiftc -target "$target" -parse-as-library -enable-testing "$@" \
+        -module-name SGEntitlement \
+        -module-cache-path "$work/module-cache" \
+        -emit-module -emit-module-path "$pass/SGEntitlement.swiftmodule" \
+        -emit-library -static -o "$pass/libSGEntitlement.a" \
+        "$sources/SGAppUpdatePolicy.swift" \
+        "$sources/SGEntitlementAPI.swift" \
+        "$sources/SGEntitlementAccountGate.swift" \
+        "$sources/SGEntitlementAccountClaimsLedger.swift" \
+        "$sources/SGEntitlementAppleProvenance.swift" \
+        "$sources/SGEntitlementBackoff.swift" \
+        "$sources/SGEntitlementBinding.swift" \
+        "$sources/SGEntitlementBoundedFetch.swift" \
+        "$sources/SGEntitlementCapability.swift" \
+        "$sources/SGEntitlementClaims.swift" \
+        "$sources/SGEntitlementCrypto.swift" \
+        "$sources/SGEntitlementEnforcement.swift" \
+        "$sources/SGEntitlementEvaluator.swift" \
+        "$sources/SGEntitlementFailure.swift" \
+        "$sources/SGEntitlementLocalGrace.swift" \
+        "$sources/SGEntitlementOutboxEntry.swift" \
+        "$sources/SGEntitlementPinnedKeys.swift" \
+        "$sources/SGEntitlementPolicy.swift" \
+        "$sources/SGEntitlementPolicyEndpoint.swift" \
+        "$sources/SGEntitlementRetainedHistoryCapture.swift" \
+        "$sources/SGEntitlementState.swift" \
+        "$sources/SGEntitlementTokenVerifier.swift" \
+        "$sources/SGTasksError.swift" \
+        "$sources/SGTasksWire.swift" \
+        "$sources/SGTasksWireCodec.swift" \
+        "$sources/SGTasksWireJSON.swift" \
+        "$sources/SGTasksWireOperation.swift"
+
+
+    mkdir -p "$bundle/Contents/MacOS"
+    cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -72,28 +86,34 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-xcrun --sdk macosx swiftc -target "$target" -parse-as-library \
-    -module-name SGEntitlementPolicyCoreTests \
-    -module-cache-path "$work/module-cache" \
-    -I "$work" -L "$work" -lSGEntitlement \
-    -F "$developer_frameworks" -I "$developer_lib" -L "$developer_lib" \
-    -framework XCTest \
-    -Xlinker -bundle \
-    -Xlinker -rpath -Xlinker "$developer_frameworks" \
-    -Xlinker -rpath -Xlinker "$developer_lib" \
-    -o "$bundle/Contents/MacOS/SGEntitlementPolicyCoreTests" \
-    "$test_root/SGEntitlementTestSupport.swift" \
-    "$test_root/SGEntitlementTokenVerifierTests.swift" \
-    "$test_root/SGEntitlementPolicyTests.swift" \
-    "$test_root/SGAppUpdatePolicyTests.swift" \
-    "$test_root/SGEntitlementMonetizationEvaluatorTests.swift" \
-    "$test_root/SGEntitlementFailureMappingTests.swift" \
-    "$test_root/SGEntitlementOutboxEntryTests.swift" \
-    "$test_root/SGEntitlementRetainedHistoryCaptureTests.swift" \
-    "$test_root/SGEntitlementPolicyStubProtocol.swift" \
-    "$test_root/SGEntitlementBoundedFetchTests.swift" \
-    "$test_root/SGEntitlementPolicyEndpointTests.swift" \
-    "$test_root/SGEntitlementAccountClaimsLedgerTests.swift" \
-    "$test_root/SGTasksWireTests.swift"
+    xcrun --sdk macosx swiftc -target "$target" -parse-as-library "$@" \
+        -module-name SGEntitlementPolicyCoreTests \
+        -module-cache-path "$work/module-cache" \
+        -I "$pass" -L "$pass" -lSGEntitlement \
+        -F "$developer_frameworks" -I "$developer_lib" -L "$developer_lib" \
+        -framework XCTest \
+        -Xlinker -bundle \
+        -Xlinker -rpath -Xlinker "$developer_frameworks" \
+        -Xlinker -rpath -Xlinker "$developer_lib" \
+        -o "$bundle/Contents/MacOS/SGEntitlementPolicyCoreTests" \
+        "$test_root/SGEntitlementTestSupport.swift" \
+        "$test_root/SGEntitlementTokenVerifierTests.swift" \
+        "$test_root/SGEntitlementPolicyTests.swift" \
+        "$test_root/SGAppUpdatePolicyTests.swift" \
+        "$test_root/SGEntitlementMonetizationEvaluatorTests.swift" \
+        "$test_root/SGEntitlementFailureMappingTests.swift" \
+        "$test_root/SGEntitlementOutboxEntryTests.swift" \
+        "$test_root/SGEntitlementRetainedHistoryCaptureTests.swift" \
+        "$test_root/SGEntitlementPolicyStubProtocol.swift" \
+        "$test_root/SGEntitlementBoundedFetchTests.swift" \
+        "$test_root/SGEntitlementPolicyEndpointTests.swift" \
+        "$test_root/SGEntitlementAccountClaimsLedgerTests.swift" \
+        "$test_root/SGEntitlementNoPurchaseCoreTests.swift" \
+        "$test_root/SGTasksWireTests.swift"
 
-xcrun xctest "$bundle"
+
+    xcrun xctest "$bundle"
+}
+
+run_pass with-payments -D SG_PAYMENTS
+run_pass without-payments

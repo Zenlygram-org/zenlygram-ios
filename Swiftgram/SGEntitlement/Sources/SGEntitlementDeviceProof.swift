@@ -5,11 +5,14 @@ import CryptoKit
 /// Each mode belongs to exactly one route, and the mode and path are both signed, so a proof cannot
 /// move between routes or intents.
 public enum SGEntitlementDeviceProofMode: String, CaseIterable {
+    // The two App Store receipt proofs exist only in a build that sells (`SG_PAYMENTS`).
+    #if SG_PAYMENTS
     /// Anonymous `/apple/attach`: this install's key held this receipt first (orphan metadata).
     case appleOrphan = "apple-orphan"
     /// Authenticated, EXPLICIT Restore: claim this receipt's still-unlinked orphan. Never sent by a
     /// background attach.
     case appleRestore = "apple-restore"
+    #endif
     /// `/bind/poll`: the key `/bind/start` registered asks to merge the orphans it proved.
     case bindMerge = "bind-merge"
     /// `/bind/attest`: the key `/bind/start` registered presents Telegram-signed `initData` for its
@@ -18,8 +21,10 @@ public enum SGEntitlementDeviceProofMode: String, CaseIterable {
 
     public var canonicalPath: String {
         switch self {
+        #if SG_PAYMENTS
         case .appleOrphan, .appleRestore:
             return "/v1/apple/attach"
+        #endif
         case .bindMerge:
             return "/v1/bind/poll"
         case .bindAttest:
@@ -107,6 +112,7 @@ public enum SGEntitlementDeviceProof {
         )
     }
 
+    #if SG_PAYMENTS
     /// The anonymous `/apple/attach` credentials: the headers and the body `device_pubkey`, composed
     /// from ONE material or not at all. The server treats a present `device_pubkey` as the proof
     /// protocol and rejects it without a proof, and rejects an empty or malformed proof; this build
@@ -118,6 +124,7 @@ public enum SGEntitlementDeviceProof {
         }
         return (material.headers, material.publicKeySPKIBase64)
     }
+    #endif
 
     /// What `/bind/poll` (and `/bind/attest`, with its own mode) may do, decided BEFORE anything is
     /// sent.

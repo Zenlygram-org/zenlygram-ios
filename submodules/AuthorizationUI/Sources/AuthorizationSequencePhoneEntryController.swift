@@ -13,9 +13,6 @@ import PhoneNumberFormat
 import DebugSettingsUI
 import MessageUI
 import AuthenticationServices
-// MARK: Swiftgram
-import SGAutoProxy
-import SGStrings
 
 // Zenlygram — passkey login needs the webcredentials:telegram.org associated domain that only the official
 // bundles have, so the assertion always fails in this bundle. Same gate as sgPasskeysAvailable in PasskeysScreen
@@ -100,9 +97,6 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
         
         if !otherAccountPhoneNumbers.1.isEmpty {
             self.navigationItem.leftBarButtonItem = UIBarButtonItem(title: "___close", style: .plain, target: self, action: #selector(self.cancelPressed))
-        } else if SGAutoProxyManager.shared.isAvailable {
-            // MARK: Swiftgram — hidden entirely when the bundled proxy list ships empty.
-            self.navigationItem.leftBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "lock.shield"), style: .plain, target: self, action: #selector(self.sgAutoProxyPressed))
         }
         
         if let countriesConfiguration {
@@ -120,24 +114,6 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     
     @objc private func cancelPressed() {
         self.back()
-    }
-
-    // MARK: Swiftgram
-    @objc private func sgAutoProxyPressed() {
-        let lang = self.presentationData.strings.baseLanguageCode
-        let isOn = SGAutoProxyManager.shared.isEnabled
-        let alert = UIAlertController(title: i18n("AutoProxy.Title", lang), message: i18n(isOn ? "AutoProxy.Status.On" : "AutoProxy.Status.Off", lang), preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: i18n(isOn ? "AutoProxy.Disable" : "AutoProxy.Enable", lang), style: isOn ? .destructive : .default, handler: { [weak self] _ in
-            guard let self = self else {
-                return
-            }
-            SGAutoProxyManager.shared.setEnabled(!isOn, sharedContext: self.sharedContext)
-        }))
-        alert.addAction(UIAlertAction(title: self.presentationData.strings.Common_Cancel, style: .cancel, handler: nil))
-        if let popover = alert.popoverPresentationController {
-            popover.barButtonItem = self.navigationItem.leftBarButtonItem
-        }
-        self.present(alert, animated: true, completion: nil)
     }
 
     func updateNavigationItems() {
@@ -172,8 +148,11 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
     }
     
     override public func loadDisplayNode() {
-        // Zenlygram — the 10-tap login debug gesture is compiled out of release (App Store) builds entirely,
-        // so the debug controller is never referenced in the shipped binary (was a runtime isAppStoreBuild guard).
+        // Zenlygram — only this sign-in entrance to the debug menu is compiled out of release (App Store) builds
+        // (it was a runtime isAppStoreBuild guard): the 10-tap recognizer on the title still counts taps, but its
+        // action is empty there, so the sign-in screen cannot open the debug controller. The debug controller itself
+        // is still linked into the release binary, and its other entrances stay behind the isAppStoreBuild build
+        // constant, as before.
         #if DEBUG
         let debugAction: () -> Void = { [weak self] in
             guard let strongSelf = self else {
@@ -459,8 +438,9 @@ public final class AuthorizationSequencePhoneEntryController: ViewController, MF
                 actions.append(TextAlertAction(type: .defaultAction, title: self.presentationData.strings.Common_OK, action: {}))
                 self.present(textAlertController(sharedContext: self.sharedContext, title: nil, text: self.presentationData.strings.Login_PhoneNumberAlreadyAuthorized, actions: actions), in: .window(.root))
             } else {
-                // MARK: Swiftgram — the Telegram test-DC switch (enter 0000000000) is compiled out of release
-                // (App Store) builds, so the magic number is not present in the shipped binary.
+                // MARK: Swiftgram
+                // Zenlygram — the Telegram test-DC switch (enter 0000000000) is compiled out of release
+                // (App Store) builds: neither the check nor its literal is compiled into the shipped binary.
                 #if DEBUG
                 if number == "0000000000" {
                     self.sharedContext.beginNewAuth(testingEnvironment: true)

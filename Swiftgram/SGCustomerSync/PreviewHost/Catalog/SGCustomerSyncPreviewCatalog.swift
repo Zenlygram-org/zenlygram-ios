@@ -136,9 +136,43 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     /// The text page: Back, the language control and the full document; no decision, no summary, no row.
     private static let textPage = ["zg.consent.wall", "zg.consent.text.page", "zg.consent.text.back", "zg.consent.lang", "zg.consent.text.body"]
     private static let dataRows = ["zg.data.status", "zg.data.text", "zg.data.mydata", "zg.data.delete", "zg.data.policy", "zg.data.operator", "zg.data.storage", "zg.data.footer"]
+    /// What the deletion screen says is kept (`SGAccountDeleteForm`): payment records only where purchases exist.
+    #if SG_PAYMENTS
+    private static let keptKey = "AccountDelete.Kept"
+    #else
+    private static let keptKey = "AccountDelete.KeptConsent"
+    #endif
 
-    /// Every `zg.*` identifier the scenario must show.
+    /// The optional prompt's summary (`sgConsentSummaryKey`): what agreeing keeps, never a condition of use; the same
+    /// key in every build.
+    public static let optionalSummaryKey = "Consent.Wall.Summary.Optional"
+
+    // What differs by build. A host built with payments renders the screens of a build that sells (the required
+    // wall's summary, the decline text and the withdraw confirmation may name the subscription; the deletion screen
+    // has its billing paragraph). A host built without them (SG_PAYMENTS off) renders the only copy such a build has —
+    // what the App Store build shows — so the suite checks that copy, and that no billing paragraph is on the screen.
+    #if SG_PAYMENTS
+    public static let requiredSummaryKey = "Consent.Wall.Summary"
+    public static let declinedTextKey = "Consent.Declined.Text"
+    public static let withdrawConfirmTextKey = "DataConsent.Withdraw.Confirm.Text"
+    /// Identifiers and captions only a build that sells shows.
+    static let purchaseOnlyIdentifiers: [String] = []
+    static let purchaseOnlyKeys: [String] = []
+    #else
+    public static let requiredSummaryKey = "Consent.Wall.Summary.Free"
+    public static let declinedTextKey = "Consent.Declined.Text.Free"
+    public static let withdrawConfirmTextKey = "DataConsent.Withdraw.Confirm.Text.Free"
+    static let purchaseOnlyIdentifiers: [String] = ["zg.delete.billing", "zg.delete.manage"]
+    static let purchaseOnlyKeys: [String] = ["AccountDelete.ManageSubscription"]
+    #endif
+
+    /// Every `zg.*` identifier the scenario must show in this build.
     public var presentIdentifiers: [String] {
+        return self.sellingPresentIdentifiers.filter { !Self.purchaseOnlyIdentifiers.contains($0) }
+    }
+
+    /// Every `zg.*` identifier the scenario shows in a build that sells.
+    private var sellingPresentIdentifiers: [String] {
         switch self {
         case .wallNone:
             return ["zg.consent.wall"] + Self.consentPage + Self.decision
@@ -206,8 +240,13 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
         }
     }
 
-    /// `zg.*` identifiers the scenario must NOT show.
+    /// `zg.*` identifiers the scenario must NOT show in this build: the written list, and — in a build that sells
+    /// nothing — the purchase-only ones a build that sells would show on this screen.
     public var absentIdentifiers: [String] {
+        return self.sellingAbsentIdentifiers + self.sellingPresentIdentifiers.filter { Self.purchaseOnlyIdentifiers.contains($0) }
+    }
+
+    private var sellingAbsentIdentifiers: [String] {
         switch self {
         case .wallNone:
             return ["zg.consent.notice", "zg.consent.close", "zg.consent.textunavailable", "zg.consent.savefailed", "zg.consent.withdraw.status"] + Self.consentPageAbsent
@@ -279,18 +318,22 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     /// Captions (string table keys without placeholders) that must be on screen; compared case-insensitively
     /// (section headers are shown in upper case).
     public var presentKeys: [String] {
+        return self.sellingPresentKeys.filter { !Self.purchaseOnlyKeys.contains($0) }
+    }
+
+    private var sellingPresentKeys: [String] {
         switch self {
         case .wallNone, .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallSaveFailed, .wallWithdrawnSending,
              .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked, .wallWithdrawnRemote:
-            return ["Consent.Wall.Title", "Consent.Wall.Summary", "DataConsent.ReadText", "Consent.Wall.AgeHint", "Consent.Wall.ModeNote.Required", "Consent.Wall.Agree", "Consent.Wall.Decline", "Settings.Data.Header"]
+            return ["Consent.Wall.Title", Self.requiredSummaryKey, "DataConsent.ReadText", "Consent.Wall.AgeHint", "Consent.Wall.ModeNote.Required", "Consent.Wall.Agree", "Consent.Wall.Decline", "Settings.Data.Header"]
         case .wallTextUnavailable:
             return ["Consent.Wall.Title", "Consent.Wall.TextUnavailable", "Settings.Data.Header"]
         case .promptNone, .promptReconsent:
-            return ["Consent.Wall.Title", "Consent.Wall.Summary", "DataConsent.ReadText", "Consent.Wall.ModeNote.Optional", "Consent.Wall.Agree", "Consent.Wall.Decline"]
+            return ["Consent.Wall.Title", Self.optionalSummaryKey, "DataConsent.ReadText", "Consent.Wall.ModeNote.Optional", "Consent.Wall.Agree", "Consent.Wall.Decline"]
         case .wallText:
             return ["DataConsent.ReadText", "Consent.Wall.Language", "Consent.Declined.Back"]
         case .declinedOneAccount, .declinedWithdrawable:
-            return ["Consent.Declined.Title", "Consent.Declined.Text", "Consent.Declined.Back", "Consent.Declined.Delete", "Consent.Declined.Logout", "DataConsent.MyData", "Consent.Declined.PrivacyPolicy"]
+            return ["Consent.Declined.Title", Self.declinedTextKey, "Consent.Declined.Back", "Consent.Declined.Delete", "Consent.Declined.Logout", "DataConsent.MyData", "Consent.Declined.PrivacyPolicy"]
         case .declinedTwoAccounts:
             return ["Consent.Declined.Title", "Consent.Declined.Back", "Consent.Declined.Delete", "Consent.Declined.Logout", "Consent.Declined.SwitchAccount"]
         case .rightsPage:
@@ -298,7 +341,7 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
         case .wallMyData, .myDataLoaded:
             return ["MyData.Section.Account", "MyData.Field.TelegramId", "MyData.Section.Consent", "MyData.Section.Profile", "MyData.Field.Phone", "MyData.Section.Devices", "MyData.Section.Events", "MyData.Section.Retention"]
         case .wallDelete, .deleteLinked, .deleteBilling:
-            return ["AccountDelete.Deleted", "AccountDelete.Kept", "AccountDelete.Telegram", "AccountDelete.Timing", "AccountDelete.ManageSubscription", "AccountDelete.Confirm"]
+            return ["AccountDelete.Deleted", Self.keptKey, "AccountDelete.Telegram", "AccountDelete.Timing", "AccountDelete.ManageSubscription", "AccountDelete.Confirm"]
         case .dataGranted, .dataPending, .dataNone, .dataDeclined, .dataWithdrawn, .dataSending, .dataWithdrawPending, .dataWithdrawUnlinked,
              .dataReconsent, .dataLinkEnded, .dataRejected:
             return ["DataConsent.ReadText", "DataConsent.MyData", "DataConsent.Delete", "DataConsent.Storage", "DataConsent.Footer"]

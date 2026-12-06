@@ -8,7 +8,11 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + select({
+        # The paywall-entry analytics of the create gate exists only in a build that sells.
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
@@ -32,7 +36,7 @@ swift_library(
         # Zenlygram — Cloud Tasks: the wire types (SGTasksWire), the linked-session read and change
         # notification, and the existing Telegram-account linking screen as the unlinked recovery.
         "//Swiftgram/SGEntitlement:SGEntitlement",
-        "//Swiftgram/SGPayWall:SGPayWall",
+        "//Swiftgram/SGLinkAccount:SGLinkAccount",
         # The link screen's Telegram half (bind-attest + in-app bot link) for this account.
         "//Swiftgram/SGBindAttest:SGBindAttest",
         # Zenlygram — Cloud Tasks: read-only rows disable link detection (`EnabledEntityTypes`) so

@@ -2,6 +2,14 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 
+# The two subscription rows (`proSubscription`, `proRestorePurchases`) are catalog rows only of a build
+# that sells (`#if SG_PAYMENTS`, //Telegram:paymentsSetting, App Store Guideline 5.6); the tests take the
+# same define, so the frozen inventory they pin is the one of the build they link.
+SG_PAYMENTS_COPTS = select({
+    "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+    "//conditions:default": [],
+})
+
 # Zenlygram — the Settings → Zenlygram hub-and-pages inventory (settings IA, 2026-11): the pages in hub
 # order, the hub's own rows, every row key's page, the deep-link focus keys and the string keys the hub
 # introduced. Data only — Foundation, no UIKit, no SG_LENTA (the catalog never names Lenta) — so its tests
@@ -14,19 +22,21 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_PAYMENTS_COPTS,
     deps = [],
     visibility = [
         "//visibility:public",
     ],
 )
 
-# Hostless XCTest over the catalog: every row placed once, the frozen 107-key inventory, page(containing:),
-# the id bases, the NEW-badge oracle and the en/ru/uz tables (the app's SGLocalizable.strings land at the
-# bundle root as `<lang>.lproj/SGLocalizable.strings`, the SGCustomerSyncCoreTests pattern).
+# Hostless XCTest over the catalog: every row placed once, the frozen 103-key inventory (101 without
+# SG_PAYMENTS), page(containing:), the id bases, the NEW-badge oracle and the en/ru/uz tables (the app's
+# SGLocalizable.strings land at the bundle root as `<lang>.lproj/SGLocalizable.strings`, the
+# SGCustomerSyncCoreTests pattern).
 swift_library(
     name = "SGSettingsCatalogTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = glob([
         "Tests/**/*.swift",
     ]),

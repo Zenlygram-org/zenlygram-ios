@@ -51,6 +51,14 @@ extension SGCustomerSyncPreviewScenario {
         )
     }
 
+    /// Launch argument `-held 1`: render every scenario as a build that cannot sell through the App Store does
+    /// (`namesSubscription`, `showsSubscriptionWithoutGrant` and `showsBilling` false, as the app sets them from
+    /// `SGEntitlement.isAppleBackendEnabled`). Without it the scenarios keep the captions of a build that sells,
+    /// which is what the UI tests check.
+    static var rendersBuildThatCannotSell: Bool {
+        return UserDefaults.standard.bool(forKey: "held")
+    }
+
     static func log(_ action: String) {
         NSLog("SGCustomerSyncPreview action: %@", action)
     }
@@ -87,6 +95,9 @@ extension SGCustomerSyncPreviewScenario {
     func wallModel(lang: String, present: @escaping (SGCustomerAlert) -> Void) -> SGConsentWallViewModel {
         let kind = self.wallKind
         let model = SGConsentWallViewModel(kind: kind, mode: kind.isPrompt ? .optional : .required, texts: SGCustomerSyncPreviewScenario.texts, locale: SGConsentLocale.forWall(languageCode: lang), privacyPolicyURL: SGCustomerSyncPreviewScenario.privacyPolicyURL)
+        #if SG_PAYMENTS
+        model.namesSubscription = !SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell
+        #endif
         model.accountLine = SGCustomerSyncPreviewScenario.accountLine
         model.decidedAt = SGCustomerSyncPreviewScenario.decisionDate
         switch self {
@@ -117,7 +128,7 @@ extension SGCustomerSyncPreviewScenario {
             SGCustomerSyncPreviewScenario.log("switch")
         }
         model.actions.withdraw = {
-            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, mode: .required, isLinked: true, withdraw: {
+            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, mode: .required, isLinked: true, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
                 SGCustomerSyncPreviewScenario.log("withdraw")
             }, deleteInstead: nil))
         }
@@ -214,7 +225,7 @@ extension SGCustomerSyncPreviewScenario {
         guard let withdrawal = self.withdrawal else {
             return nil
         }
-        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, mode: withdrawal.optional ? .optional : .required, isLinked: withdrawal.linked, withdraw: {
+        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, mode: withdrawal.optional ? .optional : .required, isLinked: withdrawal.linked, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
             SGCustomerSyncPreviewScenario.log("withdraw")
         }, deleteInstead: {
             SGCustomerSyncPreviewScenario.log("delete instead")
@@ -224,7 +235,12 @@ extension SGCustomerSyncPreviewScenario {
     // MARK: Deletion and My data
 
     static func deleteModel(lang: String, state: SGAccountDeleteViewModel.State, billingEmphasised: Bool, present: @escaping (SGCustomerAlert) -> Void) -> SGAccountDeleteViewModel {
-        let model = SGAccountDeleteViewModel(lang: lang, state: state, billingEmphasised: billingEmphasised)
+        #if SG_PAYMENTS
+        let model = SGAccountDeleteViewModel(lang: lang, state: state, billingEmphasised: billingEmphasised, showsBilling: !SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell)
+        #else
+        // A host built without payments renders the only deletion screen such a build has.
+        let model = SGAccountDeleteViewModel(lang: lang, state: state)
+        #endif
         model.presentAlert = present
         model.confirm = { SGCustomerSyncPreviewScenario.log("delete") }
         model.openURL = { url in SGCustomerSyncPreviewScenario.log("open \(url.absoluteString)") }
@@ -251,6 +267,9 @@ extension SGCustomerSyncPreviewScenario {
 
     static func myDataModel(lang: String, state: SGMyDataViewModel.State) -> SGMyDataViewModel {
         let model = SGMyDataViewModel(lang: lang, state: state, timeZone: TimeZone(identifier: "Asia/Tashkent") ?? .current)
+        #if SG_PAYMENTS
+        model.showsSubscriptionWithoutGrant = !SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell
+        #endif
         model.reload = { SGCustomerSyncPreviewScenario.log("retry") }
         return model
     }

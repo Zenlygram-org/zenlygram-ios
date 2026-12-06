@@ -217,12 +217,14 @@ func tasksErrorAlert(context: AccountContext, text: String) -> ViewController {
     ])
 }
 
-/// The CREATE gate of every Tasks create path (`sgEntitlementGate(.createTask)`), recording the
-/// paywall entry right before the gate presents the paywall (taxonomy v1, `.paywallEntry`).
+/// The CREATE gate of every Tasks create path (`sgEntitlementGate(.createTask)`). A build that sells
+/// records the paywall entry right before the gate presents the paywall (taxonomy v1, `.paywallEntry`).
 func tasksCreateGate(context: AccountContext, present: (ViewController) -> Void) -> Bool {
+    #if SG_PAYMENTS
     if case .blocked = SGEntitlement.gate(.createTask) {
         SGTasksAnalytics.emit(.paywallEntry, accountPeerId: context.account.peerId.toInt64())
     }
+    #endif
     return sgEntitlementGate(.createTask, context: context, present: present)
 }
 

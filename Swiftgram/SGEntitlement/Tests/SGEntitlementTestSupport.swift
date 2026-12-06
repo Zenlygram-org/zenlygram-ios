@@ -146,10 +146,12 @@ enum SGEntitlementTestPolicy {
         return SGEntitlementTestToken.make(key: key, kid: kid, payload: self.claims(mode: mode, revision: revision, iat: iat, exp: exp, version: version, trialDays: trialDays, localGraceDays: localGraceDays))
     }
 
+    #if SG_PAYMENTS
     /// An accepted state holding `token`, re-verified exactly as a relaunch would.
     static func state(_ token: String, pinned: SGEntitlementPinnedKeys) -> SGEntitlementPolicyState {
         return SGEntitlementPolicyState.restoring(stored: token, pinnedKeys: pinned)
     }
+    #endif
 }
 
 /// Zenlygram — real ES256 APP-UPDATE policy tokens (`GET /v1/app-policy`, contract

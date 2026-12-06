@@ -1,8 +1,11 @@
 // MARK: Swiftgram
+#if SG_PAYMENTS
 import SGIAP
 import SGPayWall
-import SGBindAttest
 import SGProUI
+#endif
+import SGBindAttest
+import SGLinkAccount
 import SGSettingsUI
 import SGSimpleSettings
 import SGEntitlement
@@ -306,7 +309,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     // MARK: Zenlygram — entitlement plumbing (see the wiring in init).
     private var sgEntitlementAccountDisposable: Disposable?
     private var sgEntitlementChangeObserver: NSObjectProtocol?
+    #if SG_PAYMENTS
     public var SGIAP: SGIAPManager?
+    #endif
     
     public var presentGlobalController: (ViewController, Any?) -> Void = { _, _ in }
     public var presentCrossfadeController: () -> Void = {}
@@ -609,7 +614,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 sgUpdateEntitlementMirroredFlags()
             })
         }
+        #if SG_PAYMENTS
         self.initSGIAP(isMainApp: applicationBindings.isMainApp)
+        #endif
         sgChatLockConfigure(self) // SG: Chat Lock
         //
         
@@ -4814,6 +4821,7 @@ extension SharedAccountContextImpl {
 
 // MARK: Swiftgram
 extension SharedAccountContextImpl {
+    #if SG_PAYMENTS
     func initSGIAP(isMainApp: Bool) {
         // MARK: Zenlygram — the money path exists again, main app only (no extension links SGIAP).
         //
@@ -4883,14 +4891,13 @@ extension SharedAccountContextImpl {
     public func makeSGProEntryController(context: AccountContext) -> ViewController? {
         // MARK: Zenlygram — the Settings row "Zenlygram Pro" (`sgProEntryDestination`). With the
         // Apple backend held (`apple_backend_enabled` false — a build without the product pair)
-        // nothing is sold, so the paywall is never the right screen: everyone gets the status
-        // screen, which says Pro is free and offers no purchase. With it on, someone who holds Pro
-        // or is billed by Apple gets the status screen too (`sgProSettingsRowOpensStatus`): it
-        // shows what they have, where the paywall would offer them a second subscription. Everyone
-        // else gets the paywall, pushed so it slides in from the right like every other row — while
-        // the signed policy is PAID; while it is FREE nothing is sold and no Pro surface is shown
-        // (D1, 2026-11-11), so there is nothing to open: nil, and the row itself is not on screen
-        // (`sgProEntryIsVisible`).
+        // nothing is sold and no Pro surface exists: nil, for everyone (2026-11-18). With it on,
+        // someone who holds Pro or is billed by Apple gets the status screen
+        // (`sgProSettingsRowOpensStatus`): it shows what they have, where the paywall would offer
+        // them a second subscription. Everyone else gets the paywall, pushed so it slides in from
+        // the right like every other row — while the signed policy is PAID; while it is FREE
+        // nothing is sold and no Pro surface is shown (D1, 2026-11-11), so there is nothing to
+        // open: nil, and the row itself is not on screen (`sgProEntryIsVisible`).
         switch self.resolveSGProEntryDestination(context: context) {
         case .status:
             return self.makeSGProSubscriptionController(context: context)
@@ -4987,7 +4994,8 @@ extension SharedAccountContextImpl {
             }
         )
     }
-    
+    #endif
+
     public func makeSGUpdateIOSController() -> ViewController {
         let presentationData = self.currentPresentationData.with { $0 }
         let controller = textAlertController(sharedContext: self, title: nil, text: "Common.UpdateOS".i18n(presentationData.strings.baseLanguageCode), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {

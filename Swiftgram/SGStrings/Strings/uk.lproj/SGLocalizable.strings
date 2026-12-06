@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Налаштування контенту";
 
 "Settings.Tabs.Header" = "ВКЛАДКИ";
 "Settings.Tabs.HideTabBar" = "Приховати панель вкладок";
@@ -87,7 +86,6 @@
 "Common.StarsUnavailable" = "Telegram Stars не можна придбати в Zenlygram.";
 "Common.UpdateOS" = "Необхідне оновлення iOS";
 
-"Message.HoldToShowOrReport" = "Затисніть, щоб переглянути або поскаржитись.";
 
 "Auth.AccountBackupReminder" = "Переконайтеся, що у вас є резервний метод доступу. Тримайте SIM-карту для SMS або додаткову сесію, щоб не втратити доступ до акаунту.";
 "Auth.UnofficialAppCodeTitle" = "Ви можете отримати код тільки з офіційним додатком";

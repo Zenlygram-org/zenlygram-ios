@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the evaluation rule under the signed monetization mode.
 ///
 /// Free: every install — never bound, unbound, past its local grace — gets the four shipped Pro
@@ -56,10 +58,9 @@ final class SGEntitlementMonetizationEvaluatorTests: XCTestCase {
         let decision = self.evaluate(.free, now: self.at(60))
         XCTAssertEqual(decision.state, .unlocked(capabilities: self.base))
         XCTAssertEqual(decision.source, .freeAccess)
-        for action in SGEntitlementGatedAction.allCases where action != .useAIAssistant {
+        for action in SGEntitlementGatedAction.allCases {
             XCTAssertTrue(decision.state.allows(action), "\(action.rawValue) is free in free mode")
         }
-        XCTAssertFalse(decision.state.allows(SGEntitlementGatedAction.useAIAssistant), "free mode is not a future AI unlock")
     }
 
     func test_free_anExpiredLocalGraceStillUnlocks_andTheGraceIsNotWhatGrants() {
@@ -454,3 +455,5 @@ final class SGEntitlementMonetizationEvaluatorTests: XCTestCase {
         }
     }
 }
+
+#endif

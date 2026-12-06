@@ -42,6 +42,13 @@ import CryptoKit
 //
 // Foundation + CryptoKit only, so it runs on the host (`Tests/run-policy-core-tests.sh`).
 
+// The monetization policy — its mode, claims, verifier, acceptance order and state — exists only in a
+// build that sells (`SG_PAYMENTS`, //Telegram:paymentsSetting). A build that sells nothing has no
+// paid mode to learn about: it never requests, parses or stores this policy, and carries none of
+// this code (App Store Guideline 5.6). What the two public policies share — the signed envelope, the
+// failure cases, the store, the refresh gate and the transport — stays below for the app-update
+// policy (`SGAppUpdatePolicy`).
+#if SG_PAYMENTS
 /// Whether Zenlygram sells subscriptions right now.
 public enum SGEntitlementPolicyMode: String, Equatable, Hashable, CaseIterable {
     /// Everyone gets the shipped Pro capabilities; nothing new is sold. The initial mode.
@@ -89,6 +96,7 @@ public struct SGEntitlementPolicy: Equatable {
         return self.revision == other.revision && self.issuedAt == other.issuedAt
     }
 }
+#endif
 
 /// Why a policy did not authenticate (or, when fetched, was not current). Shared by the two public
 /// policies' verifiers (`SGEntitlementPolicyVerifier`, `SGAppUpdatePolicyVerifier`).
@@ -197,6 +205,7 @@ enum SGSignedPolicyJWS {
     }
 }
 
+#if SG_PAYMENTS
 public enum SGEntitlementPolicyVerifier {
     static let issuer = "zenlygram"
     static let audience = "zenlygram-monetization"
@@ -435,6 +444,7 @@ public struct SGEntitlementPolicyState: Equatable {
         return SGEntitlementPolicyState(accepted: policy)
     }
 }
+#endif
 
 /// An accepted policy's signed bytes, in the app group (non-secret: a policy names no one). One slot
 /// per public policy, each under its own LAYOUT key — `zg.ent.policy.v1` for the monetization policy,
@@ -449,8 +459,16 @@ public struct SGEntitlementPolicyState: Equatable {
 /// another origin's server signed — the bare legacy `defaultsKey` included — are never read, imported,
 /// overwritten or deleted, and can never out-rank a scope's first policy.
 public final class SGEntitlementPolicyStore {
+    #if SG_PAYMENTS
     /// The monetization policy's layout key (`SGEntitlementPolicy`).
     public static let defaultsKey = "zg.ent.policy.v1"
+    /// The layout key a store holds unless another is named: the monetization policy's.
+    public static let defaultBaseKey = SGEntitlementPolicyStore.defaultsKey
+    #else
+    /// The layout key a store holds unless another is named. A build that sells nothing has one
+    /// public policy only, the app-update policy, and no monetization slot at all.
+    public static let defaultBaseKey = SGEntitlementPolicyStore.appUpdateDefaultsKey
+    #endif
     /// The app-update policy's layout key (`SGAppUpdatePolicy`): the same layout, its own slot.
     public static let appUpdateDefaultsKey = "zg.app.policy.v1"
     /// The app-update reminder's marker (`SGAppUpdateDecision.remind`): the `latest` the one alert
@@ -465,7 +483,7 @@ public final class SGEntitlementPolicyStore {
     /// The defaults key this store reads and writes, and no other.
     public let key: String
 
-    public init(defaults: UserDefaults?, baseKey: String = SGEntitlementPolicyStore.defaultsKey) {
+    public init(defaults: UserDefaults?, baseKey: String = SGEntitlementPolicyStore.defaultBaseKey) {
         self.defaults = defaults
         self.baseKey = baseKey
         self.origin = nil
@@ -480,7 +498,7 @@ public final class SGEntitlementPolicyStore {
     }
 
     /// `<baseKey>@https://host[:port]` — `zg.ent.policy.v1@…` unless another layout key is named.
-    public static func originKey(_ origin: String, baseKey: String = SGEntitlementPolicyStore.defaultsKey) -> String {
+    public static func originKey(_ origin: String, baseKey: String = SGEntitlementPolicyStore.defaultBaseKey) -> String {
         return "\(baseKey)@\(origin)"
     }
 
@@ -510,6 +528,7 @@ public final class SGEntitlementPolicyStore {
         return defaults.string(forKey: self.key) == token
     }
 
+    #if SG_PAYMENTS
     /// D9 — the marker of the one-time "Zenlygram Pro is now a subscription" notice
     /// (`SGEntitlement.takePaidModeNotice`), kept next to the policy it belongs to (`<key>.noticed`,
     /// so it is scoped exactly like the policy). It follows the FLIP, not the revision: nil means
@@ -536,6 +555,7 @@ public final class SGEntitlementPolicyStore {
     private var noticedRevisionKey: String {
         return "\(self.key).noticed"
     }
+    #endif
 
     /// The `latest` the app-update reminder was shown for (`SGAppUpdateDecision.evaluate`'s
     /// `remindedLatest`), as the policy named it; nil when no reminder was ever shown under this
@@ -583,6 +603,7 @@ struct SGEntitlementPolicyRefreshGate {
         return true
     }
 
+    #if SG_PAYMENTS
     /// A user's purchase asks for its own fresh policy: it shares the one-request-in-flight slot
     /// (never two policy requests at once) but is not held back by a background refresh's cooldown.
     /// It counts as an attempt for that cadence.
@@ -594,6 +615,7 @@ struct SGEntitlementPolicyRefreshGate {
         self.lastAttemptAt = uptime
         return true
     }
+    #endif
 
     mutating func finish() {
         self.isInFlight = false
@@ -617,6 +639,7 @@ public enum SGEntitlementPolicyRefreshAttempt: Equatable {
     case skipped
 }
 
+#if SG_PAYMENTS
 /// Whether a NEW App Store purchase may start, decided by a policy fetched for that purchase
 /// (`SGEntitlement.authorizeNewPurchase`). Never the cached mode.
 public enum SGEntitlementPurchaseAuthorization: Equatable {
@@ -630,3 +653,4 @@ public enum SGEntitlementPurchaseAuthorization: Equatable {
     /// Another policy request is in flight: try again in a moment.
     case busy
 }
+#endif

@@ -1,6 +1,8 @@
 import XCTest
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — `SGEntitlement.resolveLocalGrace`: the local grace record is minted ONCE. A record
 /// that merely could not be read (a launch before the first unlock after a reboot) is never
 /// re-minted, never cached and never mirrored; the window is granted in memory for that one
@@ -166,3 +168,5 @@ final class SGEntitlementLocalGraceLoadTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(SGEntitlementPaidModeMark.self, from: self.encodedMark(mark)), mark)
     }
 }
+
+#endif

@@ -42,7 +42,18 @@ final class SGAnalyticsBatcherTests: XCTestCase {
             let context = SGAnalyticsContext(facts: SGAnalyticsTestSamples.iPhoneFacts)
             SGCustomerSyncTestFixtures.assertJSON(context.encoded(), equals: fixtureContext, id)
             var events: [Data] = []
-            for raw in try XCTUnwrap(body["events"] as? [[String: Any]], id) {
+            var rawEvents = try XCTUnwrap(body["events"] as? [[String: Any]], id)
+            var expectedBody = body
+            #if !SG_PAYMENTS
+            // A build that sells nothing cannot build a purchase event: it builds the same envelope
+            // without them (the shared fixture stays the server's superset).
+            rawEvents = rawEvents.filter { !SGAnalyticsRegistry.isPurchase(event: $0) }
+            expectedBody["events"] = rawEvents
+            if rawEvents.isEmpty {
+                continue
+            }
+            #endif
+            for raw in rawEvents {
                 let name = try XCTUnwrap(raw["name"] as? String)
                 let payload = try XCTUnwrap(SGAnalyticsTestSamples.typedPayload(name: name, props: try XCTUnwrap(raw["props"] as? [String: Any])), "\(id): no builder makes \(raw)")
                 let event = SGAnalyticsWireEvent(id: try XCTUnwrap(raw["id"] as? String), ts: try XCTUnwrap(raw["ts"] as? String), sessionId: try XCTUnwrap(raw["session_id"] as? String), seq: try XCTUnwrap(SGCustomerJSON.integer(raw["seq"])), payload: payload)
@@ -52,8 +63,8 @@ final class SGAnalyticsBatcherTests: XCTestCase {
                 names.insert(name)
             }
             let envelope = SGAnalyticsBatcher.envelope(batchId: try XCTUnwrap(body["batch_id"] as? String), sentAt: sentAt, context: context.encoded(), events: events)
-            SGCustomerSyncTestFixtures.assertJSON(envelope, equals: body, id)
-            XCTAssertNotNil(SGAnalyticsBatcher.validatedEnvelope(body), "\(id) is an envelope this client can build")
+            SGCustomerSyncTestFixtures.assertJSON(envelope, equals: expectedBody, id)
+            XCTAssertNotNil(SGAnalyticsBatcher.validatedEnvelope(expectedBody), "\(id) is an envelope this client can build")
             let expected = try XCTUnwrap(item["expected"] as? [String: Any], id)
             XCTAssertEqual((expected["rejected"] as? [Any])?.count, 0, id)
             XCTAssertEqual(SGCustomerJSON.integer(expected["dropped_props"]), 0, id)

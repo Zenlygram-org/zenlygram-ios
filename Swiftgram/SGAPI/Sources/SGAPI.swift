@@ -49,10 +49,5 @@ public func getSGAPIRegDate(token: String, deviceToken: String, userId: Int64) -
 }
 
 
-public func postSGReceipt(token: String, deviceToken: String, encodedReceiptData: Data) -> Signal<Void, SGAPIError> {
-    return Signal { subscriber in
-        SGLogger.shared.log("SGAPI", "Remote backend disabled: receipt upload skipped")
-        subscriber.putCompletion()
-        return EmptyDisposable
-    }
-}
+// Zenlygram — upstream's App Store receipt upload (`postSGReceipt`) had no caller in any build and is
+// removed: this app's own purchase code lives behind SG_PAYMENTS and never used it.

@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Ρυθμίσεις Περιεχομένου";
 
 "Settings.Tabs.Header" = "TABS";
 "Settings.Tabs.HideTabBar" = "Απόκρυψη γραμμής καρτελών";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Το Telegram Premium δεν είναι διαθέσιμο για αγορά στο Zenlygram.";
 "Common.StarsUnavailable" = "Τα Telegram Stars δεν είναι διαθέσιμα για αγορά στο Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Κρατήστε για προβολή ή αναφορά.";
 
 "Auth.AccountBackupReminder" = "Βεβαιωθείτε ότι έχετε μια μέθοδο πρόσβασης αντιγράφων ασφαλείας. Κρατήστε μια SIM για SMS ή μια πρόσθετη συνεδρία συνδεδεμένη για να αποφύγετε να κλειδωθεί.";
 "Auth.UnofficialAppCodeTitle" = "Μπορείτε να πάρετε τον κωδικό μόνο με επίσημη εφαρμογή";

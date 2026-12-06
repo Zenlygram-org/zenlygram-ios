@@ -13,7 +13,14 @@ import SGSettingsCatalog
 final class SGSettingsCatalogTests: XCTestCase {
     private static let locales = ["en", "ru", "uz"]
 
-    // MARK: - The frozen inventory (spec §1.4): 75 + 4 + 3 + 13 + 12 = 107 keys
+    // MARK: - The frozen inventory (spec §1.4, less the removed proxy row): 73 + 4 + 3 + 11 + 12 = 103 keys in a
+    // build that sells; 101 in a build that sells nothing, which has neither subscription row (9 disclosure links).
+
+    #if SG_PAYMENTS
+    private static let inventoryCount = 103
+    #else
+    private static let inventoryCount = 101
+    #endif
 
     /// Every `SGBoolSetting` case of the flag-off build, in declaration order (`showLentaTab` is flag-on).
     private static let boolSettings: [String] = [
@@ -27,10 +34,10 @@ final class SGSettingsCatalogTests: XCTestCase {
         "disableChatSwipeOptions", "disableGalleryCamera", "disableGalleryCameraPreview", "disableSendAsButton",
         "disableSnapDeletionEffect", "stickerTimestamp", "hideRecordingButton", "hideTabBar", "showDC",
         "showCreationDate", "showRegDate", "compactChatList", "unlimitedPinnedChats", "unreadReminderEnabled",
-        "blockForeignUsers", "sendRoundVideoFromGallery", "aiAssistantEnabled", "compactMessagePreview",
+        "blockForeignUsers", "sendRoundVideoFromGallery", "compactMessagePreview",
         "compactFolderNames", "allChatsHidden", "defaultEmojisFirst", "messageDoubleTapActionOutgoingEdit",
         "wideChannelPosts", "forceEmojiTab", "forceBuiltInMic", "secondsInMessages", "hideChannelBottomButton",
-        "confirmCalls", "swipeForVideoPIP", "enableVoipTcp", "autoProxyEnabled", "autoDownloadDisabled",
+        "confirmCalls", "swipeForVideoPIP", "enableVoipTcp", "autoDownloadDisabled",
         "autoAcceptRequests", "showViewFirstMessage", "showDeletedMessages", "nyStyleSnow", "nyStyleLightning",
         "tabBarSearchEnabled", "secretVaultEnabled", "secretVaultUseSecretCode", "callRecordingNotifyOtherParty",
         "callRecordingSendToSavedMessages",
@@ -45,13 +52,19 @@ final class SGSettingsCatalogTests: XCTestCase {
         "accountColorsSaturation", "outgoingPhotoQuality", "stickerSize",
     ]
 
-    /// Every `SGDisclosureLink` case of the flag-off build that renders a row (`helperBots` stays
-    /// commented out; `lenta` is flag-on).
+    /// Every `SGDisclosureLink` case of the flag-off build that renders a row (`lenta` is flag-on).
     private static let disclosureLinks: [String] = [
-        "contentSettings", "languageSettings", "tasks", "chatLock", "secretVaultChangePin", "protectionRecovery",
-        "aiAssistantApiKey", "callRecordings", "proSubscription", "proRestorePurchases", "proLinkAccount",
+        "languageSettings", "tasks", "chatLock", "secretVaultChangePin", "protectionRecovery",
+        "callRecordings", "linkAccount",
         "dataConsent", "privacyPolicy",
-    ]
+    ] + SGSettingsCatalogTests.purchaseLinks
+
+    /// The two subscription rows: only a build that sells has them (`SG_PAYMENTS`).
+    #if SG_PAYMENTS
+    private static let purchaseLinks: [String] = ["proSubscription", "proRestorePurchases"]
+    #else
+    private static let purchaseLinks: [String] = []
+    #endif
 
     /// The hub rows that open a page, in hub order.
     private static let pageKeys: [String] = [
@@ -64,8 +77,14 @@ final class SGSettingsCatalogTests: XCTestCase {
     }
 
     /// The `SGSettingsFocus` statics (§2.3).
-    private static let focusStatics: [SGSettingsFocus] = [
-        .proSubscription, .proRestorePurchases, .proLinkAccount, .dataConsent, .privacyPolicy,
+    #if SG_PAYMENTS
+    private static let purchaseFocusStatics: [SGSettingsFocus] = [.proSubscription, .proRestorePurchases]
+    #else
+    private static let purchaseFocusStatics: [SGSettingsFocus] = []
+    #endif
+
+    private static let focusStatics: [SGSettingsFocus] = SGSettingsCatalogTests.purchaseFocusStatics + [
+        .linkAccount, .dataConsent, .privacyPolicy,
         .secretVault, .secretVaultEnabled, .chatLock, .tasks, .history, .showDeletedMessages, .editHistoryEnabled,
         .callRecording, .callRecordings, .showTasksTab, .unreadReminderEnabled,
     ]
@@ -98,21 +117,28 @@ final class SGSettingsCatalogTests: XCTestCase {
 
     func testInventoryIsComplete() {
         let frozen = Self.frozenInventory
-        XCTAssertEqual(Self.boolSettings.count, 75)
+        XCTAssertEqual(Self.boolSettings.count, 73)
         XCTAssertEqual(Self.oneFromManySettings.count, 4)
         XCTAssertEqual(Self.sliderSettings.count, 3)
-        XCTAssertEqual(Self.disclosureLinks.count, 13)
+        XCTAssertEqual(Self.disclosureLinks.count, 9 + Self.purchaseLinks.count, "nine links of every build, and the two subscription rows of a build that sells")
+        #if SG_PAYMENTS
+        XCTAssertEqual(Self.purchaseLinks, ["proSubscription", "proRestorePurchases"])
+        #else
+        XCTAssertEqual(Self.purchaseLinks, [])
+        XCTAssertEqual(Set(SGSettingsCatalog.allRowKeys).intersection(["proSubscription", "proRestorePurchases", "proLinkAccount"]), [], "a build that sells nothing has no subscription row")
+        XCTAssertTrue(SGSettingsCatalog.allRowKeys.contains("linkAccount"))
+        #endif
         XCTAssertEqual(Self.pageKeys.count, 12)
-        XCTAssertEqual(frozen.count, 107)
+        XCTAssertEqual(frozen.count, SGSettingsCatalogTests.inventoryCount)
         XCTAssertEqual(Set(frozen).count, frozen.count, "the frozen list repeats a key")
 
         let all = SGSettingsCatalog.allRowKeys
         XCTAssertEqual(Set(all).count, all.count, "allRowKeys lists a key twice")
         XCTAssertEqual(Set(all).subtracting(frozen).sorted(), [], "the catalog places rows the inventory does not know")
         XCTAssertEqual(Set(frozen).subtracting(all).sorted(), [], "the catalog forgets rows of the inventory")
-        XCTAssertEqual(all.count, 107)
+        XCTAssertEqual(all.count, SGSettingsCatalogTests.inventoryCount)
 
-        for absent in ["helperBots", "lenta", "showLentaTab"] {
+        for absent in ["helperBots", "lenta", "showLentaTab", "aiAssistantEnabled", "aiAssistantApiKey", "contentSettings"] {
             XCTAssertFalse(all.contains(absent), "\(absent) must not be in the catalog")
             XCTAssertNil(SGSettingsCatalog.page(containing: absent))
         }
@@ -197,7 +223,7 @@ final class SGSettingsCatalogTests: XCTestCase {
             }
         }
         XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.count, SGSettingsPage.allCases.count)
-        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 14)
+        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 12)
     }
 
     func testStringsEnRuUz() throws {

@@ -115,10 +115,13 @@ final class SGAppUpdatePolicyVerifierTests: XCTestCase {
         XCTAssertEqual(self.authenticate(monetizationV2), .wrongPurpose)
 
         let appUpdate = SGEntitlementTestAppUpdatePolicy.make(key: self.key, revision: 3, iat: self.iat, ios: self.versions("12.9.0", "12.10.0"))
+        #if SG_PAYMENTS
+        // The monetization verifier exists only in a build that sells.
         guard case let .failure(failure) = SGEntitlementPolicyVerifier.authenticate(appUpdate, pinnedKeys: self.pinned) else {
             return XCTFail("an app-update policy must never set the monetization mode")
         }
         XCTAssertEqual(failure, .wrongPurpose)
+        #endif
         XCTAssertEqual(SGEntitlementTokenVerifier.verify(appUpdate, pinnedKeys: self.pinned, boundDeviceId: nil).failureValue, .wrongPurpose, "…nor pass as an entitlement")
 
         let entitlement = SGEntitlementTestToken.make(key: self.key, kid: self.kid, payload: SGEntitlementTestToken.claims())
@@ -221,8 +224,12 @@ final class SGAppUpdatePolicyVerifierTests: XCTestCase {
         XCTAssertEqual(self.authenticate(SGEntitlementTestAppUpdatePolicy.make(key: self.key, iat: self.iat, exp: self.iat - 1)), .invalidClaims)
         XCTAssertEqual(self.authenticate(SGEntitlementTestAppUpdatePolicy.make(key: self.key, iat: self.iat, exp: self.iat + 86401)), .invalidClaims, "exp - iat <= 86400")
         XCTAssertNil(self.authenticate(SGEntitlementTestAppUpdatePolicy.make(key: self.key, iat: self.iat, exp: self.iat + 86400)))
+        XCTAssertEqual(SGAppUpdatePolicyVerifier.maximumLifetime, 86400)
+        XCTAssertEqual(SGAppUpdatePolicyVerifier.maximumClockSkew, 300)
+        #if SG_PAYMENTS
         XCTAssertEqual(SGAppUpdatePolicyVerifier.maximumLifetime, SGEntitlementPolicyVerifier.maximumLifetime)
         XCTAssertEqual(SGAppUpdatePolicyVerifier.maximumClockSkew, SGEntitlementPolicyVerifier.maximumClockSkew, "the fetched window is the monetization policy's")
+        #endif
     }
 
     func test_aFetchedPolicyMustBeInsideTheSkewedWindow() {
@@ -385,9 +392,16 @@ final class SGAppUpdatePolicyStateTests: XCTestCase {
 
     func test_theAppUpdateSlotIsItsOwnScopedKeyBesideTheMonetizationSlot() {
         let defaults = UserDefaults(suiteName: self.suiteName)
-        let monetization = SGEntitlementPolicyStore(defaults: defaults).scoped(toOrigin: "https://zenlygram.org")
-        let appUpdate = monetization.rebased(to: SGEntitlementPolicyStore.appUpdateDefaultsKey)
+        // The default slot: the monetization policy's in a build that sells; in a build that sells
+        // nothing there is only the app-update slot, and rebasing it is the identity.
+        let defaultSlot = SGEntitlementPolicyStore(defaults: defaults).scoped(toOrigin: "https://zenlygram.org")
+        let appUpdate = defaultSlot.rebased(to: SGEntitlementPolicyStore.appUpdateDefaultsKey)
+        #if SG_PAYMENTS
+        let monetization = defaultSlot
         XCTAssertEqual(monetization.key, "zg.ent.policy.v1@https://zenlygram.org")
+        #else
+        XCTAssertEqual(defaultSlot.key, "zg.app.policy.v1@https://zenlygram.org", "a build that sells nothing has no monetization slot")
+        #endif
         XCTAssertEqual(appUpdate.key, "zg.app.policy.v1@https://zenlygram.org", "the same origin, the app-update layout key")
         XCTAssertEqual(appUpdate.baseKey, "zg.app.policy.v1")
         XCTAssertEqual(SGEntitlementPolicyStore.originKey("https://zenlygram.org", baseKey: SGEntitlementPolicyStore.appUpdateDefaultsKey), appUpdate.key)
@@ -397,8 +411,12 @@ final class SGAppUpdatePolicyStateTests: XCTestCase {
         let token = self.policy(revision: 4, ios: self.versions("12.9.0", "12.10.0"))
         XCTAssertTrue(appUpdate.save(token))
         XCTAssertEqual(appUpdate.load(), token, "the exact signed bytes are persisted")
+        #if SG_PAYMENTS
         XCTAssertNil(monetization.load(), "the monetization slot is untouched")
         XCTAssertNil(defaults?.string(forKey: SGEntitlementPolicyStore.defaultsKey))
+        #endif
+        XCTAssertNil(defaults?.string(forKey: "zg.ent.policy.v1@https://zenlygram.org"), "nothing is ever written under the monetization slot's name")
+        XCTAssertNil(defaults?.string(forKey: "zg.ent.policy.v1"))
         XCTAssertNil(defaults?.string(forKey: SGEntitlementPolicyStore.appUpdateDefaultsKey), "the bare key is never written")
 
         let relaunched = SGEntitlementPolicyStore(defaults: UserDefaults(suiteName: self.suiteName)).scoped(toOrigin: "https://zenlygram.org").rebased(to: SGEntitlementPolicyStore.appUpdateDefaultsKey)
@@ -556,6 +574,7 @@ final class SGAppUpdateDecisionTests: XCTestCase {
 /// Two gates: an app-policy attempt never consumes the monetization gate's in-flight slot or its
 /// cooldown, and never the purchase slot.
 final class SGAppUpdatePolicyGateTests: XCTestCase {
+    #if SG_PAYMENTS
     func test_twoGatesAreIndependent() {
         var monetization = SGEntitlementPolicyRefreshGate()
         var appUpdate = SGEntitlementPolicyRefreshGate()
@@ -569,4 +588,5 @@ final class SGAppUpdatePolicyGateTests: XCTestCase {
         XCTAssertFalse(appUpdate.begin(uptime: 1059))
         XCTAssertTrue(appUpdate.begin(uptime: 1060))
     }
+    #endif
 }

@@ -29,22 +29,27 @@ public enum SGEntitlementSource: String, CaseIterable, Hashable {
     case none
     /// A verified entitlement JWS.
     case token
+    #if SG_PAYMENTS
     /// `storeKitFallback()`: an App Store subscription StoreKit verified locally, with no JWS yet
     /// (the "bought before linking Telegram" hole, client contract §5.1.1).
     case storeKit
+    #endif
     /// This BUILD carries no entitlement configuration, so there is nothing to enforce. See
     /// `SGEntitlementEnforcement`.
     case unconfigured
+    #if SG_PAYMENTS
     /// The local grace after first launch (`SGEntitlementLocalGrace`): a configured build, no
     /// token and no StoreKit subscription granting, inside the window — whose length is the
     /// accepted signed policy's `local_grace_days` (seven days where the policy cannot say). The
     /// paywall / status UI shows "free until `SGEntitlement.localGraceEndsAt`" for this source.
     /// Never the source under a 0-day policy: that grace never grants.
     case localGrace
-    /// The signed monetization policy is FREE (`SGEntitlementPolicy`, the initial mode of every
-    /// install): the four shipped capabilities for everyone, with no horizon of its own and no
-    /// countdown. Not a subscription, and never `ai`. A genuine paid grant still exists alongside it
-    /// (`SGEntitlementClaims.accountGrant`) and resumes granting if paid mode is enabled.
+    #endif
+    /// The shipped capabilities for everyone, with no horizon of its own and no countdown — the
+    /// only granting source of a build that sells nothing, and in a build that sells the answer
+    /// while the signed monetization policy is FREE (`SGEntitlementPolicy`, the initial mode of
+    /// every install). Not a subscription, and never `ai`. A linked account's genuine grant still
+    /// exists alongside it (`SGEntitlementClaims.accountGrant`).
     case freeAccess
 }
 
@@ -118,6 +123,9 @@ public enum SGEntitlementGateResult: Equatable {
 /// `Swiftgram/SGStrings` (en + ru + uz) and the UI resolves it with `key.i18n(lang)`. None of these
 /// strings may contain, or lead to, a purchase outside the App Store (guideline 3.1.3(b)).
 public enum SGEntitlementMessage: Equatable, Hashable {
+    // The copy of a degraded decision, of the trial and of a purchase exists only in a build that
+    // sells (`SG_PAYMENTS`): a build that sells nothing never degrades and has none of these cases.
+    #if SG_PAYMENTS
     /// `.noToken` — "Link your Telegram account", next to the purchase options.
     case notLinked
     /// `.lapsed` — "Your subscription ended".
@@ -129,6 +137,7 @@ public enum SGEntitlementMessage: Equatable, Hashable {
     case paidModeNotice
     /// `.stale` / `.unverifiable` — "Reconnect to restore Pro". NOT "your subscription ended".
     case reconnectToRestore
+    #endif
     /// A persistent unknown `kid`: this build is too old to verify the server's current key.
     case updateTheApp
     /// `clock_skew` that survived one re-signed retry.
@@ -152,6 +161,7 @@ public enum SGEntitlementMessage: Equatable, Hashable {
     /// `429` on a user-initiated action.
     case tooManyAttempts
     /// `409 trial_already_used`.
+    #if SG_PAYMENTS
     case trialAlreadyUsed
     /// `409 trial_device_cap`.
     case trialDeviceCap
@@ -165,11 +175,13 @@ public enum SGEntitlementMessage: Equatable, Hashable {
     case trialNotOffered
     /// `409 apple_subscription_conflict` / `401 apple_jws_invalid`: a human has to look at it.
     case purchaseNeedsHelp
+    #endif
     /// `5xx` and anything else generic on a user-initiated action.
     case temporarilyUnavailable
 
     public var localizationKey: String {
         switch self {
+        #if SG_PAYMENTS
         case .notLinked:
             return "Entitlement.Message.NotLinked"
         case .subscriptionEnded:
@@ -178,6 +190,7 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return "Entitlement.Message.PaidModeNotice"
         case .reconnectToRestore:
             return "Entitlement.Message.ReconnectToRestore"
+        #endif
         case .updateTheApp:
             return "Entitlement.Message.UpdateTheApp"
         case .checkDateAndTime:
@@ -200,6 +213,7 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return "Entitlement.Message.NoConnection"
         case .tooManyAttempts:
             return "Entitlement.Message.TooManyAttempts"
+        #if SG_PAYMENTS
         case .trialAlreadyUsed:
             return "Entitlement.Message.TrialAlreadyUsed"
         case .trialDeviceCap:
@@ -212,12 +226,14 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return "Entitlement.Message.TrialNotOffered"
         case .purchaseNeedsHelp:
             return "Entitlement.Message.PurchaseNeedsHelp"
+        #endif
         case .temporarilyUnavailable:
             return "Entitlement.Message.TemporarilyUnavailable"
         }
     }
 
     /// The copy a degraded surface shows next to the purchase options.
+    #if SG_PAYMENTS
     public static func forDegraded(_ reason: SGEntitlementDegradedReason) -> SGEntitlementMessage {
         switch reason {
         case .noToken:
@@ -228,4 +244,5 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return .reconnectToRestore
         }
     }
+    #endif
 }

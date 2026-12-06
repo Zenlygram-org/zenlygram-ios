@@ -14,7 +14,10 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//Swiftgram/SGCustomerSync:SGCustomerSyncCore",
         "//Swiftgram/SGEntitlement:SGEntitlement",

@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the signed monetization policy (`GET /v1/monetization`, contracts
 /// `monetization-policy.v1` / `.v2` / `.v3`): exactly one of the three claim shapes with `ver`
 /// naming it, the pinned ES256 ring, the freshness window applied only to newly fetched tokens, the
@@ -919,6 +921,8 @@ final class SGEntitlementPolicyStateTests: XCTestCase {
     }
 }
 
+#endif // SG_PAYMENTS: everything above is the monetization policy; the gate below also paces the app-update policy.
+
 /// The policy fetch gate: one request in flight, at least 60 s between attempts, monotonic.
 final class SGEntitlementPolicyRefreshGateTests: XCTestCase {
     func test_oneInFlightAndSixtySecondsBetweenAttempts() {
@@ -942,6 +946,7 @@ final class SGEntitlementPolicyRefreshGateTests: XCTestCase {
         XCTAssertFalse(gate.begin(uptime: 30))
     }
 
+    #if SG_PAYMENTS
     func test_aPurchaseAuthorizationSharesTheInFlightSlotButNotTheCooldown() {
         var gate = SGEntitlementPolicyRefreshGate()
         XCTAssertTrue(gate.begin(uptime: 1000))
@@ -953,4 +958,5 @@ final class SGEntitlementPolicyRefreshGateTests: XCTestCase {
         XCTAssertFalse(gate.begin(uptime: 1061))
         XCTAssertTrue(gate.begin(uptime: 1062))
     }
+    #endif
 }

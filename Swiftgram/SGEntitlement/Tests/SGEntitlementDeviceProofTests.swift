@@ -19,6 +19,7 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
     private let receipt = "eyJhbGciOiJFUzI1NiJ9.eyJ0cmFuc2FjdGlvbklkIjoiMjAwMCJ9.c2ln"
     private let pollToken = "pt_0123456789abcdef"
 
+    #if SG_PAYMENTS
     func test_canonicalMessage_vectors() {
         let orphan = SGEntitlementDeviceProof.message(mode: .appleOrphan, deviceId: self.deviceId, spkiDER: self.vectorSPKI, nonce: self.nonce, timestamp: self.timestamp, payload: self.receipt)
         XCTAssertEqual(orphan.map { String(decoding: $0, as: UTF8.self) }, [
@@ -47,6 +48,7 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
             "ac96bd139816706f6379835ae8ecfa2f971381f25f48444eacdc541d8a1e611c", "bind-merge"
         ].joined(separator: "\n"))
     }
+    #endif
 
     /// The BACKEND's shared fixture (`zenlypay tests/Fixtures/device-proof-vectors.json`), embedded
     /// verbatim: the client must produce these canonical messages byte for byte, including the
@@ -119,9 +121,22 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
             let vectors: [Vector]
         }
         let fixture = try JSONDecoder().decode(Fixture.self, from: Data(SGEntitlementDeviceProofTests.sharedVectorsJSON.utf8))
+        #if SG_PAYMENTS
         XCTAssertEqual(Set(fixture.vectors.map { $0.mode }), Set(SGEntitlementDeviceProofMode.allCases.map { $0.rawValue }), "every mode has a shared vector")
+        #else
+        // A build that sells nothing has no App Store receipt proof: it knows the two bind modes only,
+        // and they still match the backend's vectors byte for byte.
+        XCTAssertEqual(Set(SGEntitlementDeviceProofMode.allCases.map { $0.rawValue }), ["bind-merge", "bind-attest"])
+        XCTAssertTrue(Set(SGEntitlementDeviceProofMode.allCases.map { $0.rawValue }).isSubset(of: Set(fixture.vectors.map { $0.mode })), "every mode this build has is in the shared vectors")
+        #endif
         for vector in fixture.vectors {
+            #if SG_PAYMENTS
             let mode = try XCTUnwrap(SGEntitlementDeviceProofMode(rawValue: vector.mode))
+            #else
+            guard let mode = SGEntitlementDeviceProofMode(rawValue: vector.mode) else {
+                continue
+            }
+            #endif
             XCTAssertEqual(mode.canonicalPath, vector.path)
             let der = try XCTUnwrap(Data(base64Encoded: vector.device_pubkey), "device_pubkey is standard base64")
             XCTAssertNotNil(SGEntitlementCrypto.p256X963(fromSPKI: der), "device_pubkey is a P-256 SPKI DER the client itself would send")
@@ -132,6 +147,7 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
         }
     }
 
+    #if SG_PAYMENTS
     func test_canonicalMessage_refusesFieldsThatWouldForgeLines() {
         XCTAssertNil(SGEntitlementDeviceProof.message(mode: .appleOrphan, deviceId: "id\nPOST", spkiDER: self.vectorSPKI, nonce: self.nonce, timestamp: self.timestamp, payload: self.receipt))
         XCTAssertNil(SGEntitlementDeviceProof.message(mode: .appleOrphan, deviceId: self.deviceId, spkiDER: self.vectorSPKI, nonce: "n\r", timestamp: self.timestamp, payload: self.receipt))
@@ -140,7 +156,9 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
         XCTAssertNil(SGEntitlementDeviceProof.message(mode: .appleOrphan, deviceId: self.deviceId, spkiDER: self.vectorSPKI, nonce: self.nonce, timestamp: self.timestamp, payload: ""), "an empty receipt / poll token binds nothing")
         XCTAssertNil(SGEntitlementDeviceProof.message(mode: .appleOrphan, deviceId: self.deviceId, spkiDER: self.vectorSPKI, nonce: self.nonce, timestamp: -1, payload: self.receipt))
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_proofVerifiesOnlyForItsExactPathModeAndPayload() {
         let key = P256.Signing.PrivateKey()
         let spki = SGEntitlementCrypto.p256SPKI(fromX963: key.publicKey.x963Representation)!
@@ -175,7 +193,9 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
         let forgedSignature = try! P256.Signing.ECDSASignature(rawRepresentation: Data(base64Encoded: forged.proof)!)
         XCTAssertFalse(key.publicKey.isValidSignature(forgedSignature, for: exact))
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_headers_anonymousCarryNoDeviceAuth_restoreCarriesBothOverOneNonce() {
         let key = P256.Signing.PrivateKey()
         let spki = SGEntitlementCrypto.p256SPKI(fromX963: key.publicKey.x963Representation)!
@@ -190,7 +210,9 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
         XCTAssertTrue(key.publicKey.isValidSignature(deviceAuth, for: Data("\(self.deviceId)\n\(self.nonce)\n\(self.timestamp)".utf8)))
         XCTAssertNotEqual(restore.headers["X-Device-Sig"], restore.headers["X-Device-Proof"])
     }
+    #endif
 
+    #if SG_PAYMENTS
     /// The absence boundary (2026-10-12): `device_pubkey` and `X-Device-Proof` travel together or not
     /// at all, and a new client never downgrades to the legacy unsigned anonymous path.
     func test_anonymousAttach_sendsKeyAndProofAtomically_neverLegacy() {
@@ -218,6 +240,7 @@ final class SGEntitlementDeviceProofTests: XCTestCase {
         let emptyKey = SGEntitlementDeviceProofMaterial(deviceId: self.deviceId, nonce: self.nonce, timestamp: self.timestamp, publicKeySPKIBase64: "", proof: material.proof, deviceAuthSignature: nil)
         XCTAssertNil(SGEntitlementDeviceProof.anonymousAttachCredentials(emptyKey))
     }
+    #endif
 
     func test_bindPoll_preparation_neverPollsWithAKnownDifferentKey() {
         let registeredKey = P256.Signing.PrivateKey()

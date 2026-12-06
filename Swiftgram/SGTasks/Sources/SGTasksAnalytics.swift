@@ -27,8 +27,10 @@ public enum SGTasksAnalyticsEvent: Equatable {
     case screen(String)
     /// `tasks` | `tasks_cloud` | `tasks_calendar`.
     case featureUsed(String)
-    /// Right before the Tasks board presents the paywall.
+    #if SG_PAYMENTS
+    /// Right before the Tasks board presents the paywall (a build that sells only).
     case paywallEntry
+    #endif
 }
 
 public enum SGTasksAnalytics {

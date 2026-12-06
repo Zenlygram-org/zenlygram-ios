@@ -1,5 +1,9 @@
 import Foundation
 
+// A build that sells only (`SG_PAYMENTS`, //Telegram:paymentsSetting): the App Store transaction attach outbox entry. A build that sells
+// nothing compiles none of this file (App Store Guideline 5.6).
+#if SG_PAYMENTS
+
 /// Zenlygram — one App Store transaction waiting to be attached.
 ///
 /// It exists because of one rule: **never `finish()` an unattached transaction.** StoreKit
@@ -107,3 +111,5 @@ public struct SGEntitlementOutboxEntry: Codable, Equatable {
         self.nextAttemptAt = self.isStuck ? nil : now.addingTimeInterval(SGEntitlementBackoff.delay(attempt: self.attempts - 1, retryAfter: retryAfter))
     }
 }
+
+#endif

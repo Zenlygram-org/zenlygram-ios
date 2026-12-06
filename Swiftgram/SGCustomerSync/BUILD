@@ -18,7 +18,12 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + select({
+        # The purchase part of the analytics taxonomy (`pro.*`, `zg.pro`, `zg.paywall`, `rail`, the
+        # paywall entry) exists only in a build that sells (App Store Guideline 5.6).
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = [],
     visibility = [
         "//visibility:public",
@@ -40,8 +45,9 @@ plist_fragment(
 )
 
 # The vendored consent tree (contract §5.1), paths kept: SGCustomerSyncResources.bundle/consent/manifest.json,
-# .../consent/v1/{uz,ru,en}.md. Copied byte for byte by `B/tools/consent/vendor.sh`, never edited here.
-# Precedent: SGAutoProxy's apple_resource_bundle (Swiftgram/SGAutoProxy/BUILD).
+# .../consent/v{1,2,3}/{uz,ru,en}.md. Copied byte for byte by `B/tools/consent/vendor.sh`, never edited here
+# (v3 was written here first; see docs/customer-data.md). Only a build that sells (//Telegram:paymentsSetting)
+# bundles it whole: see SG_CUSTOMER_SYNC_SHIPPED_RESOURCES.
 apple_resource_bundle(
     name = "SGCustomerSyncResources",
     infoplists = [
@@ -54,6 +60,61 @@ apple_resource_bundle(
         "Resources",
     ],
 )
+
+# Zenlygram — the consent boundary (App Store Guideline 5.6). Versions 1 and 2 of the consent text describe the
+# subscription, purchase and Pro processing of a build that sells, so a build WITHOUT purchase code bundles only the
+# current text: Tools/consent-shipped-tree.py copies v3/{uz,ru,en}.md byte for byte and writes a manifest listing
+# version 3 alone, with current_version and min_valid_version both 3 (the same schema, placeholders and v3 entry,
+# its template_sha256 values included). A v1/v2 grant is then below the bundled minimum: the wall asks for v3 in
+# both modes (design 40 §4.6 row 5) and the grant clears nothing meanwhile (§6.4) — no upload, sync or link with it.
+# The tool refuses a vendored tree whose current_version is not SG_CONSENT_SHIPPED_VERSION: move it on purpose when
+# a newer text is vendored. Tests/SGConsentShippedTreeTests.swift checks the generated tree (also on the host:
+# Tests/run-core-tests.sh).
+SG_CONSENT_SHIPPED_VERSION = "3"
+
+SG_CONSENT_SHIPPED_TEMPLATES = [
+    "v{}/{}.md".format(SG_CONSENT_SHIPPED_VERSION, locale)
+    for locale in [
+        "uz",
+        "ru",
+        "en",
+    ]
+]
+
+genrule(
+    name = "SGConsentShippedTree",
+    srcs = ["Resources/consent/manifest.json"] + ["Resources/consent/" + template for template in SG_CONSENT_SHIPPED_TEMPLATES],
+    outs = ["ShippedConsent/consent/manifest.json"] + ["ShippedConsent/consent/" + template for template in SG_CONSENT_SHIPPED_TEMPLATES],
+    tools = [
+        "Tools/consent-shipped-tree.py",
+    ],
+    cmd = "python3 -I $(location Tools/consent-shipped-tree.py) {} $(location Resources/consent/manifest.json) $(location ShippedConsent/consent/manifest.json)".format(SG_CONSENT_SHIPPED_VERSION),
+)
+
+# The same bundle name and paths as `:SGCustomerSyncResources` (SGCustomerSyncConfig.bundledConsentRootURL), the
+# current text only.
+apple_resource_bundle(
+    name = "SGCustomerSyncResourcesCurrentText",
+    bundle_name = "SGCustomerSyncResources",
+    infoplists = [
+        ":SGCustomerSyncResourcesInfoPlist",
+    ],
+    structured_resources = [
+        ":SGConsentShippedTree",
+    ],
+    strip_structured_resources_prefixes = [
+        "ShippedConsent",
+    ],
+)
+
+# The consent bundle this configuration ships: the `data` of `:SGCustomerSync`, its app tests and the views' preview
+# (a select inside the attribute, as //Swiftgram/SGStrings:SGLocalizableStringsShipped and SGRESOURCES in
+# //Telegram:BUILD do). None of them names `:SGCustomerSyncResources` itself: two bundles of the same name with
+# different files fail the app's packaging.
+SG_CUSTOMER_SYNC_SHIPPED_RESOURCES = select({
+    "//Telegram:paymentsSetting": [":SGCustomerSyncResources"],
+    "//conditions:default": [":SGCustomerSyncResourcesCurrentText"],
+})
 
 # Zenlygram — the app-side half: the coordinator driver (lifecycle, auto-link, profile sync, event
 # flush), the Telegram reads and every screen (consent wall, decline, Data & consent, My data,
@@ -68,10 +129,11 @@ apple_resource_bundle(
     srcs = sources,
     copts = [
         "-warnings-as-errors",
-    ],
-    data = [
-        ":SGCustomerSyncResources",
-    ],
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
+    data = SG_CUSTOMER_SYNC_SHIPPED_RESOURCES,
     deps = [
         ":SGCustomerSyncCore",
         "//Swiftgram/SGEntitlement:SGEntitlement",
@@ -96,12 +158,50 @@ apple_resource_bundle(
     ],
 ) for sources in [glob(["Sources/**/*.swift"], allow_empty = True)] if sources]
 
+# The tree a build without purchase code bundles, under its own name for the core's tests: they check it against
+# the whole vendored tree, which they bundle as SGCustomerSyncResources.bundle in every configuration.
+plist_fragment(
+    name = "SGConsentShippedTestResourcesInfoPlist",
+    testonly = True,
+    extension = "plist",
+    template =
+    """
+    <key>CFBundleIdentifier</key>
+    <string>org.zenlygram.SGConsentShippedResources</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleName</key>
+    <string>SGConsentShippedResources</string>
+    """
+)
+
+apple_resource_bundle(
+    name = "SGConsentShippedTestResources",
+    testonly = True,
+    bundle_name = "SGConsentShippedResources",
+    infoplists = [
+        ":SGConsentShippedTestResourcesInfoPlist",
+    ],
+    structured_resources = [
+        ":SGConsentShippedTree",
+    ],
+    strip_structured_resources_prefixes = [
+        "ShippedConsent",
+    ],
+)
+
 # The core's tests (design 40 §15.2), also run on the macOS host by Tests/run-core-tests.sh. The
-# fixtures and the app's string tables land at the bundle root, the consent tree inside
-# SGCustomerSyncResources.bundle (Tests/SGCustomerSyncTestFixtures.swift resolves both).
+# fixtures and the app's string tables land at the bundle root, the whole vendored consent tree inside
+# SGCustomerSyncResources.bundle and the shipped one (`:SGConsentShippedTree`) inside
+# SGConsentShippedResources.bundle (Tests/SGCustomerSyncTestFixtures.swift resolves them).
 swift_library(
     name = "SGCustomerSyncCoreTestsLib",
     testonly = True,
+    copts = select({
+        # The suite compiles for the module it links: the purchase tests only with payments.
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     srcs = glob(
         [
             "Tests/**/*.swift",
@@ -115,6 +215,7 @@ swift_library(
         "Tests/Fixtures/**",
     ]) + [
         ":SGCustomerSyncResources",
+        ":SGConsentShippedTestResources",
         "//Swiftgram/SGStrings:SGLocalizableStrings",
     ],
     deps = [
@@ -152,17 +253,21 @@ ios_unit_test(
 # cleared receipt drops the snapshot in flight); the call screen above the consent wall
 # (`SGCallScreenPlacement`, `SGConsentWallPresenter.raisesCallScreen`);
 # `SGProfileReader.accountLine` / `maskedPhone`. A logic test (no test host) over the real module,
-# so it links the module's whole graph; the consent tree comes with the module's own `data`.
+# so it links the module's whole graph; the consent tree comes with the module's own `data` — the one this
+# configuration ships, so the suite reads the current text only (never a fixed older version).
 #   Make.py test ... --target //Swiftgram/SGCustomerSync:SGCustomerSyncAppTests
 swift_library(
     name = "SGCustomerSyncAppTestsLib",
     testonly = True,
+    copts = select({
+        # The suite compiles for the module it links: the purchase tests only with payments.
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     srcs = glob([
         "Tests/App/**/*.swift",
     ]),
-    data = [
-        ":SGCustomerSyncResources",
-    ],
+    data = SG_CUSTOMER_SYNC_SHIPPED_RESOURCES,
     deps = [
         ":SGCustomerSync",
         ":SGCustomerSyncCore",
@@ -197,10 +302,12 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
-    data = [
-        ":SGCustomerSyncResources",
-    ],
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
+    # The tree the app of this configuration bundles: the scenarios render its current text.
+    data = SG_CUSTOMER_SYNC_SHIPPED_RESOURCES,
     deps = [
         ":SGCustomerSyncCore",
         "//Swiftgram/SGStrings:SGStrings",
@@ -210,6 +317,11 @@ swift_library(
 swift_library(
     name = "SGCustomerSyncPreviewHostLib",
     testonly = True,
+    copts = select({
+        # The suite compiles for the module it links: the purchase tests only with payments.
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     srcs = glob([
         "PreviewHost/App/**/*.swift",
     ]),
@@ -243,6 +355,11 @@ ios_application(
 swift_library(
     name = "SGCustomerSyncPreviewUITestsLib",
     testonly = True,
+    copts = select({
+        # The suite compiles for the module it links: the purchase tests only with payments.
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     srcs = glob([
         "Tests/UI/**/*.swift",
     ]) + [

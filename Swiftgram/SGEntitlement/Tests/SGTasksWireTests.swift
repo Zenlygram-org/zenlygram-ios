@@ -785,15 +785,21 @@ final class SGTasksWireTests: XCTestCase {
         var expected = #"{"schema_version":1,"batch_id":"99999999-9999-4999-8999-999999999999","mutations":["#
         expected += String(decoding: patch.wireJSON, as: UTF8.self)
         expected += #",{"origin":"migration","# + createWithoutBrace + "]}"
-        XCTAssertEqual(String(decoding: SGTasksWireCodec.batchBody(batch, creationProof: nil), as: UTF8.self), expected)
-        XCTAssertEqual(batch.bodyBytes, SGTasksWireCodec.batchBody(batch, creationProof: nil).count)
-        XCTAssertTrue(String(decoding: SGTasksWireCodec.batchBody(batch, creationProof: nil), as: UTF8.self).hasSuffix(createWithoutBrace + "]}"), "the sealed bytes stay a byte-exact suffix")
+        XCTAssertEqual(String(decoding: SGTasksWireCodec.batchBody(batch), as: UTF8.self), expected)
+        XCTAssertEqual(batch.bodyBytes, SGTasksWireCodec.batchBody(batch).count)
+        XCTAssertTrue(String(decoding: SGTasksWireCodec.batchBody(batch), as: UTF8.self).hasSuffix(createWithoutBrace + "]}"), "the sealed bytes stay a byte-exact suffix")
         XCTAssertTrue(batch.containsCreation)
+        XCTAssertFalse(String(decoding: SGTasksWireCodec.batchBody(batch), as: UTF8.self).contains("creation_proof"), "the plain body never carries a proof, a create in it or not")
+        #if SG_PAYMENTS
+        XCTAssertEqual(SGTasksWireCodec.batchBody(batch, creationProof: nil), SGTasksWireCodec.batchBody(batch), "without a proof: the bytes of a build that sells nothing")
         XCTAssertEqual(String(decoding: SGTasksWireCodec.batchBody(batch, creationProof: "jws"), as: UTF8.self), String(expected.dropLast()) + #","creation_proof":{"jws":"jws"}}"#)
+        #endif
 
         let patchOnly = try SGTasksWire.MutationBatchRequest(batchId: self.uuid(self.batchId), items: [.init(patch)])
         XCTAssertFalse(patchOnly.containsCreation)
+        #if SG_PAYMENTS
         XCTAssertFalse(String(decoding: SGTasksWireCodec.batchBody(patchOnly, creationProof: "jws"), as: UTF8.self).contains("creation_proof"), "a proof only accompanies a create")
+        #endif
 
         func refused(_ items: [SGTasksWire.MutationBatchRequest.Item], _ path: String, line: UInt = #line) {
             XCTAssertThrowsError(try SGTasksWire.MutationBatchRequest(batchId: self.uuid(self.batchId), items: items), line: line) { error in
@@ -828,9 +834,12 @@ final class SGTasksWireTests: XCTestCase {
         XCTAssertThrowsError(try SGTasksWire.MutationBatchRequest(batchId: self.uuid(self.batchId), items: items + [.init(try update(items.count))])) { error in
             XCTAssertEqual((error as? SGTasksWire.ValidationError)?.path, "batch")
         }
+        XCTAssertEqual(SGTasksWireCodec.batchBody(full).count, full.bodyBytes)
+        #if SG_PAYMENTS
         let proof = String(repeating: "p", count: SGTasksWire.maxBatchRequestBytes - full.bodyBytes)
-        XCTAssertEqual(SGTasksWireCodec.batchBody(full, creationProof: proof), SGTasksWireCodec.batchBody(full, creationProof: nil), "a proof that does not fit is left out")
+        XCTAssertEqual(SGTasksWireCodec.batchBody(full, creationProof: proof), SGTasksWireCodec.batchBody(full), "a proof that does not fit is left out")
         XCTAssertLessThanOrEqual(SGTasksWireCodec.batchBody(full, creationProof: "short").count, SGTasksWire.maxBatchRequestBytes)
+        #endif
     }
 
     private func batchResponse(_ results: [String], batchId: String? = nil, retryAfter: String = "null") -> String {

@@ -158,7 +158,9 @@ final class SGCustomerWireTests: XCTestCase {
         XCTAssertEqual(me.activity?.activeDays, 12)
         XCTAssertEqual(me.events?.byName, [SGProfileMe.EventCount(name: "app.session_start", count: 40)])
         XCTAssertEqual(me.events?.recent, [SGProfileMe.RecentEvent(name: "screen.view", ts: "2026-11-01T09:58:00Z")])
+        #if SG_PAYMENTS
         XCTAssertNil(me.subscription, "core failed: the section is null, the rest is there")
+        #endif
         XCTAssertEqual(me.retention?.eventsDays, 180)
         let unconsented = try XCTUnwrap(SGProfileMe.decode(Data("{\"schema_version\":1,\"consent\":{\"state\":\"none\",\"consent_id\":null},\"consent_history\":[],\"devices\":[]}".utf8)))
         XCTAssertEqual(unconsented.consent?.state, "none")
@@ -166,6 +168,34 @@ final class SGCustomerWireTests: XCTestCase {
         XCTAssertEqual(unconsented.devices, [])
         XCTAssertNil(SGProfileMe.decode(Data("{\"schema_version\":3}".utf8)))
     }
+
+    #if SG_PAYMENTS
+    /// My data in a build that cannot sell leaves out a subscription record that names no grant
+    /// (`SGMyDataViewModel.showsSubscriptionWithoutGrant`): only the server's "locked" with no date.
+    func testASubscriptionRecordDescribesAGrantUnlessItOnlySaysLocked() {
+        func record(_ reason: String?, until: String? = nil, trialEndsAt: String? = nil) -> SGProfileMe.Subscription {
+            return SGProfileMe.Subscription(reason: reason, status: "active", source: nil, until: until, trialEndsAt: trialEndsAt)
+        }
+        XCTAssertFalse(record("locked").describesGrant, "nothing granted")
+        XCTAssertFalse(record(nil).describesGrant, "no reason and no date")
+        for reason in ["paid", "trial", "vip"] {
+            XCTAssertTrue(record(reason).describesGrant, reason)
+        }
+        XCTAssertTrue(record("something_new").describesGrant, "an unknown reason is shown rather than left out")
+        XCTAssertTrue(record("locked", until: "2026-10-01T00:00:00Z").describesGrant, "a past paid period is the account's own data")
+        XCTAssertTrue(record(nil, trialEndsAt: "2026-10-01T00:00:00Z").describesGrant)
+    }
+    #else
+    /// A build that sells nothing does not read the subscription record of `GET /v1/profile/me` at
+    /// all: a profile that carries one decodes exactly like one without it.
+    func testABuildThatSellsNothingIgnoresTheSubscriptionRecord() throws {
+        let plain = "{\"schema_version\":1,\"consent\":{\"state\":\"granted\",\"consent_id\":\"c1\"},\"consent_history\":[],\"devices\":[]"
+        let without = try XCTUnwrap(SGProfileMe.decode(Data((plain + "}").utf8)))
+        let with = try XCTUnwrap(SGProfileMe.decode(Data((plain + ",\"subscription\":{\"reason\":\"paid\",\"status\":\"active\",\"source\":\"apple\",\"until\":\"2030-01-01T00:00:00Z\",\"trial_ends_at\":null}}").utf8)))
+        XCTAssertEqual(with, without)
+        XCTAssertFalse(Mirror(reflecting: with).children.contains { $0.label == "subscription" })
+    }
+    #endif
 
     func testTheDeleteRequestAndTheHints() throws {
         SGCustomerSyncTestFixtures.assertJSON(SGAccountDeleteRequest.body, equals: ["schema_version": 1, "confirm": "delete_account"])

@@ -23,12 +23,16 @@ public protocol SGAnalyticsSink: AnyObject {
 /// account without `recordEvents` clearance (the pipeline drops the event; it is never attributed
 /// to another account).
 public enum SGAnalytics {
+    #if SG_PAYMENTS
     /// How long a noted paywall entry stays fresh.
     public static let paywallEntryLifetime: TimeInterval = 10.0
+    #endif
 
     private static let lock = NSLock()
     private static var installedSink: SGAnalyticsSink?
+    #if SG_PAYMENTS
     private static var paywallEntry: (source: SGAnalyticsProSource, at: TimeInterval)?
+    #endif
 
     /// Monotonic seconds (`ProcessInfo.systemUptime`; replaced in tests).
     static var uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
@@ -71,8 +75,9 @@ public enum SGAnalytics {
         SGAnalytics.deliver(.tasksSyncIssue(kind, count: count), accountPeerId: accountPeerId)
     }
 
-    // MARK: - Paywall entry
+    // MARK: - Paywall entry (a build that sells only: `SG_PAYMENTS`)
 
+    #if SG_PAYMENTS
     /// Remembers how the paywall is being reached; the paywall reads it within 10 s.
     public static func notePaywallEntry(_ source: SGAnalyticsProSource) {
         let now = SGAnalytics.uptime()
@@ -103,6 +108,7 @@ public enum SGAnalytics {
         SGAnalytics.paywallEntry = nil
         return source
     }
+    #endif
 
     // MARK: - Installation
 
@@ -120,7 +126,9 @@ public enum SGAnalytics {
     static func resetForTesting() {
         SGAnalytics.lock.lock()
         SGAnalytics.installedSink = nil
+        #if SG_PAYMENTS
         SGAnalytics.paywallEntry = nil
+        #endif
         SGAnalytics.lock.unlock()
     }
 
@@ -132,10 +140,12 @@ public enum SGAnalytics {
         sink?.receive(input, accountPeerId: accountPeerId, at: SGAnalytics.clock())
     }
 
+    #if SG_PAYMENTS
     private static func freshEntryLocked(now: TimeInterval) -> SGAnalyticsProSource? {
         guard let entry = SGAnalytics.paywallEntry, now - entry.at >= 0, now - entry.at <= SGAnalytics.paywallEntryLifetime else {
             return nil
         }
         return entry.source
     }
+    #endif
 }

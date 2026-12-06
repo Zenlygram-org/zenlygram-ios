@@ -165,7 +165,7 @@ def _is_public_policy_url(value):
         return (
             url.scheme == 'https' and bool(url.hostname)
             and url.username is None and url.password is None
-            and url.path == '/v1/monetization'
+            and url.path == PUBLIC_POLICY_URL_PATH
             and '?' not in value and '#' not in value
             and not url.netloc.endswith(':')
             and (port is None or 1 <= port <= 65535)
@@ -188,15 +188,48 @@ def check_lenta_iaps_sg_config(value):
         fail_sg_config('lenta_iaps and iaps share a product id; a Lenta product must never reach the Pro engine.')
 
 
-def sg_config_for_build(sg_config, enable_lenta):
-    """The sg_config the app is built with: `lenta_iaps` only when Lenta is compiled in, so a flag-off binary carries
-    no Lenta product id (scripts/lenta-boundary-check.sh)."""
-    if enable_lenta or sg_config == '':
+def sg_config_sells(value):
+    """The payment pair ON: `apple_backend_enabled: true` and a non-empty `iaps` (what Make.py turns into
+    --//Telegram:enablePayments)."""
+    return isinstance(value, dict) and value.get('apple_backend_enabled') is True and bool(value.get('iaps'))
+
+
+# Zenlygram — the sg_config keys only the purchase code reads (SGConfig decodes them under `#if SG_PAYMENTS`).
+PURCHASE_SG_CONFIG_KEYS = ('iaps', 'apple_backend_enabled')
+# The only path `public_policy_url` may name (`_is_public_policy_url`): the monetization policy's.
+PUBLIC_POLICY_URL_PATH = '/v1/monetization'
+
+
+def sg_config_for_build(sg_config, enable_lenta, without_purchase_code=False):
+    """The sg_config the app is built with.
+
+    `lenta_iaps` only when Lenta is compiled in, so a flag-off binary carries no Lenta product id
+    (scripts/lenta-boundary-check.sh). `without_purchase_code` is what Make.py passes for a build that carries no
+    purchase code at all — the payment pair is off and Lenta is not compiled in, exactly //Telegram:paymentsSetting
+    off: such a binary gets neither `iaps` nor `apple_backend_enabled`, because nothing in it reads them (SGConfig
+    decodes both under `#if SG_PAYMENTS`; App Store Guideline 5.6), and a `public_policy_url` is embedded as its
+    ORIGIN alone (`https://host[:port]`): such a build requests only the app-update policy of that origin and must
+    not carry the monetization policy's address (SGEntitlementPublicPolicyConfiguration reads the origin of whatever
+    it is given). A configuration that sells keeps its pair and its URL whatever is passed, and one that needs no
+    change is returned byte for byte."""
+    if sg_config == '':
         return sg_config
     value = json.loads(sg_config)
-    if 'lenta_iaps' not in value:
+    changed = False
+    if not enable_lenta and 'lenta_iaps' in value:
+        del value['lenta_iaps']
+        changed = True
+    if without_purchase_code and not enable_lenta and not sg_config_sells(value):
+        for key in PURCHASE_SG_CONFIG_KEYS:
+            if key in value:
+                del value[key]
+                changed = True
+        url = value.get('public_policy_url')
+        if _is_public_policy_url(url):
+            value['public_policy_url'] = url[:-len(PUBLIC_POLICY_URL_PATH)]
+            changed = True
+    if not changed:
         return sg_config
-    del value['lenta_iaps']
     return json.dumps(value, separators=(',', ':'), ensure_ascii=False)
 
 
@@ -410,12 +443,16 @@ def check_appstore_sg_config(value, bundle_id=None):
 
     Mandatory in every App Store build: a canonical api_url origin, an https privacy_policy_url, at least
     one P-256 entitlement key, a bot-shaped bot_username, the four consent_operator values and no FILL_ME
-    placeholder anywhere. The backend (api_url + entitlement_keys) therefore always ships, and the
-    entitlement follows the server-signed policy.
+    placeholder anywhere. The backend (api_url + entitlement_keys) therefore always ships. The
+    entitlement follows the server-signed policy only in a build that ships the payment pair ON; with the
+    pair OFF it decides everything under FREE (SGEntitlement.paidModeRequiresAppleBackend).
 
     The payment pair is an explicit two-state rule; which state a release ships is the owner's call for
-    that release (2026-11-10 option A shipped it off; the 2026-11-11 decision ships it on with the two Pro
-    subscriptions, the server-signed monetization policy deciding whether anything is on sale):
+    that release (2026-11-10 option A shipped it off; the 2026-11-11 decision shipped it on with the two Pro
+    subscriptions, the server-signed monetization policy deciding whether anything was on sale; since
+    2026-11-17, build 6722, the App Store release 12.9.2 ships it OFF and sells nothing, and from the build
+    after 6722 it also shows no Pro surface and does not request the monetization policy — all of it
+    decided by build constants, not by the server):
       PAYMENTS ON   apple_backend_enabled true  and iaps the App Store Connect product ids — each one
                     lowercase dot-separated labels (IAP_PRODUCT_ID_PATTERN), each starting with
                     `bundle_id + "."` compared without regard to case when the caller passes the bundle
@@ -578,13 +615,30 @@ class BuildConfiguration:
         self.lenta_applinks_host = normalize_lenta_applinks_host(lenta_applinks_host)
         self.lenta_telegram_login_app_id = normalize_lenta_telegram_login_app_id(lenta_telegram_login_app_id)
 
-    def write_to_variables_file(self, bazel_path, use_xcode_managed_codesigning, aps_environment, path, minimum_os_version='13.0', enable_lenta=False):
+    @property
+    def sells_in_app_purchases(self):
+        """Zenlygram — True only for the payment pair ON (`apple_backend_enabled: true` + a non-empty `iaps`).
+        Make.py then passes --//Telegram:enablePayments; any other configuration builds without SGIAP, the
+        paywall, the Pro screens and their texts (App Store Guideline 5.6: a build that sells nothing does not
+        contain the code that would sell)."""
+        if not self.sg_config:
+            return False
+        return sg_config_sells(json.loads(self.sg_config))
+
+    @property
+    def builds_without_purchase_code(self):
+        """Zenlygram — the configuration sells nothing. Together with Lenta off (`write_to_variables_file` knows the
+        flag) this is //Telegram:paymentsSetting off: the build carries no purchase code and its embedded sg_config
+        no purchase key."""
+        return not self.sells_in_app_purchases
+
+    def write_to_variables_file(self, bazel_path, use_xcode_managed_codesigning, aps_environment, path, minimum_os_version='13.0', enable_lenta=False, without_purchase_code=False):
         if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', minimum_os_version):
             raise Exception('The minimum iOS version must be a dotted version number.')
         string = ''
         string += 'telegram_bazel_path = "{}"\n'.format(bazel_path)
         string += 'telegram_use_xcode_managed_codesigning = {}\n'.format('True' if use_xcode_managed_codesigning else 'False')
-        string += 'sg_config = """{}"""\n'.format(sg_config_for_build(self.sg_config, enable_lenta))
+        string += 'sg_config = """{}"""\n'.format(sg_config_for_build(self.sg_config, enable_lenta, without_purchase_code=without_purchase_code))
         string += 'telegram_bundle_id = "{}"\n'.format(self.bundle_id)
         string += 'telegram_minimum_os_version = "{}"\n'.format(minimum_os_version)
         string += 'telegram_api_id = "{}"\n'.format(self.api_id)

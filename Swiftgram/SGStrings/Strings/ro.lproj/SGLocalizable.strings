@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Setări Conținut";
 
 "Settings.Tabs.Header" = "FERESTRE";
 "Settings.Tabs.HideTabBar" = "Ascunde bara de filă";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium nu poate fi cumpărat în Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars nu pot fi cumpărate în Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Țineți apăsat pentru a afișa sau raporta.";
 
 "Auth.AccountBackupReminder" = "Asigurați-vă că aveți o metodă de acces de rezervă. Păstrați un SIM pentru SMS sau o sesiune adițională conectată pentru a evita blocarea.";
 "Auth.UnofficialAppCodeTitle" = "Poți obține codul doar cu aplicația oficială";

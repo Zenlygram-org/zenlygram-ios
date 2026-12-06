@@ -502,6 +502,10 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         }
         let languageCode = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
         let model = SGConsentWallViewModel(kind: kind, mode: mode, texts: rendered, locale: SGConsentLocale.forWall(languageCode: languageCode), privacyPolicyURL: sync.privacyPolicyURL)
+        // A build that cannot sell through the App Store has no subscription to name (a build constant).
+        #if SG_PAYMENTS
+        model.namesSubscription = SGEntitlement.shared.isAppleBackendEnabled
+        #endif
         self.wire(model, entry: entry)
 
         // The account line appears when the local read finishes (nothing is sent).

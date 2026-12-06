@@ -1,5 +1,5 @@
-# Files of this tree (appstore/12.9.2-6722) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
-# A = added (not in that commit), M = modified, D = deleted. 1299 entries.
+# Files of this tree (appstore/12.9.2-6762) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
+# A = added (not in that commit), M = modified, D = deleted. 1310 entries.
 M	.github/CONTRIBUTING.md
 M	.github/ISSUE_TEMPLATE/bug_report.md
 M	.gitignore
@@ -9,10 +9,6 @@ A	LICENSE
 A	NOTICE.md
 M	README.md
 M	Swiftgram/FixConcurrencyBackport/BUILD
-A	Swiftgram/SGAIAssistant/BUILD
-A	Swiftgram/SGAIAssistant/Sources/SGAIAssistant.swift
-A	Swiftgram/SGAIAssistant/Sources/SGAIAssistantKeychain.swift
-A	Swiftgram/SGAIAssistant/Sources/SGAIAssistantUI.swift
 M	Swiftgram/SGAPI/Sources/SGAPI.swift
 M	Swiftgram/SGAPIToken/Sources/SGAPIToken.swift
 M	Swiftgram/SGAPIWebSettings/BUILD
@@ -46,12 +42,6 @@ A	Swiftgram/SGAppUpdate/Tests/UI/SGAppUpdateBlockPreviewUITests.swift
 A	Swiftgram/SGAppUpdate/debug_override.bzl
 A	Swiftgram/SGAutoAccept/BUILD
 A	Swiftgram/SGAutoAccept/Sources/SGAutoAcceptManager.swift
-A	Swiftgram/SGAutoProxy/BUILD
-A	Swiftgram/SGAutoProxy/Resources/proxies.txt
-A	Swiftgram/SGAutoProxy/Sources/SGAutoProxyManager.swift
-A	Swiftgram/SGAutoProxy/Sources/SGProxyPool.swift
-A	Swiftgram/SGAutoProxy/Sources/SGProxyProbeSession.swift
-A	Swiftgram/SGAutoProxy/Sources/SGSocks5Probe.swift
 A	Swiftgram/SGBindAttest/BUILD
 A	Swiftgram/SGBindAttest/Sources/SGBindAttest.swift
 A	Swiftgram/SGCallRecording/BUILD
@@ -161,6 +151,9 @@ A	Swiftgram/SGCustomerSync/Resources/consent/v1/uz.md
 A	Swiftgram/SGCustomerSync/Resources/consent/v2/en.md
 A	Swiftgram/SGCustomerSync/Resources/consent/v2/ru.md
 A	Swiftgram/SGCustomerSync/Resources/consent/v2/uz.md
+A	Swiftgram/SGCustomerSync/Resources/consent/v3/en.md
+A	Swiftgram/SGCustomerSync/Resources/consent/v3/ru.md
+A	Swiftgram/SGCustomerSync/Resources/consent/v3/uz.md
 A	Swiftgram/SGCustomerSync/Sources/SGAnalyticsLifecycle.swift
 A	Swiftgram/SGCustomerSync/Sources/SGAutoLinkRunner.swift
 A	Swiftgram/SGCustomerSync/Sources/SGCustomerAccountObserver.swift
@@ -205,6 +198,7 @@ A	Swiftgram/SGCustomerSync/Tests/SGConsentDocumentTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGConsentLabelParityTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGConsentManifestParityTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGConsentReconcilerTests.swift
+A	Swiftgram/SGCustomerSync/Tests/SGConsentShippedTreeTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGConsentStoreTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGConsentWallPolicyTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGCustomerBackoffTests.swift
@@ -219,8 +213,10 @@ A	Swiftgram/SGCustomerSync/Tests/SGCustomerUploadPlannerTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGCustomerWireTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGOptionalPromptTimingTests.swift
 A	Swiftgram/SGCustomerSync/Tests/SGProfileSnapshotTests.swift
+A	Swiftgram/SGCustomerSync/Tests/Tools/test_consent_shipped_tree.py
 A	Swiftgram/SGCustomerSync/Tests/UI/SGCustomerSyncPreviewUITests.swift
 A	Swiftgram/SGCustomerSync/Tests/run-core-tests.sh
+A	Swiftgram/SGCustomerSync/Tools/consent-shipped-tree.py
 M	Swiftgram/SGDBReset/Sources/File.swift
 M	Swiftgram/SGDebugUI/BUILD
 M	Swiftgram/SGDebugUI/Sources/SGDebugUI.swift
@@ -302,6 +298,8 @@ A	Swiftgram/SGEntitlement/Tests/SGEntitlementLocalGraceLoadTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementMirrorTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementMonetizationEvaluatorTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementMonetizationTests.swift
+A	Swiftgram/SGEntitlement/Tests/SGEntitlementNoPurchaseCoreTests.swift
+A	Swiftgram/SGEntitlement/Tests/SGEntitlementNoPurchaseTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementOriginIsolationTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementOriginPolicyCacheTests.swift
 A	Swiftgram/SGEntitlement/Tests/SGEntitlementOutboxEntryTests.swift
@@ -374,6 +372,13 @@ A	Swiftgram/SGItemListUI/Tests/SGItemListUIEntryIdentityTests.swift
 A	Swiftgram/SGItemListUI/Tests/SGItemListUIEntryTagTests.swift
 M	Swiftgram/SGKeychainBackupManager/BUILD
 M	Swiftgram/SGKeychainBackupManager/Sources/SGKeychainBackupManager.swift
+A	Swiftgram/SGLinkAccount/BUILD
+A	Swiftgram/SGLinkAccount/Sources/SGAccountComponents.swift
+A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountCopy.swift
+A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountFunnel.swift
+A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountLifecycle.swift
+A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountScreen.swift
+A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountTelegram.swift
 M	Swiftgram/SGLogging/Sources/SGLogger.swift
 M	Swiftgram/SGPayWall/BUILD
 D	Swiftgram/SGPayWall/Images.xcassets/ProDetailsBackup.imageset/Backup.png
@@ -393,13 +398,10 @@ A	Swiftgram/SGPayWall/PreviewHost/App/Info.plist
 A	Swiftgram/SGPayWall/PreviewHost/App/SGPayWallStatusPreviewHostApp.swift
 A	Swiftgram/SGPayWall/PreviewHost/Catalog/SGPayWallStatusPreviewCatalog.swift
 A	Swiftgram/SGPayWall/PreviewHost/Scenarios/SGPayWallStatusPreviewScenarios.swift
-A	Swiftgram/SGPayWall/Sources/SGLinkAccountLifecycle.swift
-A	Swiftgram/SGPayWall/Sources/SGLinkAccountTelegram.swift
 M	Swiftgram/SGPayWall/Sources/SGPayWall.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallComponents.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallDesign.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallFunnel.swift
-A	Swiftgram/SGPayWall/Sources/SGPayWallLinkAccount.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallStatus.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallStatusRules.swift
 A	Swiftgram/SGPayWall/Sources/SGPayWallStatusScreen.swift
@@ -446,7 +448,6 @@ D	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramSettings.imageset/Swiftgram.pd
 A	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramSettings.imageset/ZenlygramSettings.png
 A	Swiftgram/SGSettingsUI/Sources/SGCallRecordingsController.swift
 A	Swiftgram/SGSettingsUI/Sources/SGChatLockController.swift
-A	Swiftgram/SGSettingsUI/Sources/SGHelperBotsController.swift
 M	Swiftgram/SGSettingsUI/Sources/SGSettingsController.swift
 A	Swiftgram/SGSettingsUI/Sources/SGVaultMutedChatsController.swift
 M	Swiftgram/SGShowMessageJson/Sources/SGShowMessageJson.swift
@@ -454,6 +455,7 @@ M	Swiftgram/SGSimpleSettings/BUILD
 A	Swiftgram/SGSimpleSettings/Sources/NewBadgeTracker.swift
 M	Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift
 M	Swiftgram/SGStatus/Sources/SGStatus.swift
+M	Swiftgram/SGStrings/BUILD
 M	Swiftgram/SGStrings/Sources/LocalizationManager.swift
 M	Swiftgram/SGStrings/Strings/af.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/ar.lproj/SGLocalizable.strings
@@ -487,6 +489,7 @@ M	Swiftgram/SGStrings/Strings/uz.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/vi.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hans.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hant.lproj/SGLocalizable.strings
+A	Swiftgram/SGStrings/payments-only-keys.txt
 A	Swiftgram/SGTasks/BUILD
 A	Swiftgram/SGTasks/Sources/SGTaskNameAlertController.swift
 A	Swiftgram/SGTasks/Sources/SGTasksAccountLifecycle.swift
@@ -588,6 +591,7 @@ A	Swiftgram/SGUnreadReminder/BUILD
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderManager.swift
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderSettings.swift
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderStrings.swift
+M	Swiftgram/SGWebSettingsScheme/Sources/File.swift
 M	Telegram/BUILD
 A	Telegram/ExtensionPrivacy/Default/PrivacyInfo.xcprivacy
 A	Telegram/ExtensionPrivacy/MtProtoKit/PrivacyInfo.xcprivacy
@@ -767,6 +771,7 @@ A	build-system/Make/tests/test_appstore_preflight.py
 A	build-system/Make/tests/test_device_build_flags.py
 A	build-system/Make/tests/test_ipa_check.py
 A	build-system/Make/tests/test_lenta_configuration.py
+A	build-system/Make/tests/test_payments_configuration.py
 A	build-system/appstore/ipa_check.py
 M	build-system/example-configuration/variables.bzl
 M	build-system/prepare-build-variables-Telegram.sh
@@ -774,7 +779,9 @@ A	build-system/zenlygram-appstore.json
 M	docs/instantpage-richtext.md
 M	docs/richtext-composer.md
 M	docs/superpowers/plans/2026-07-10-richtext-table-header-phase1.md
+A	scripts/BUILD
 A	scripts/lenta-boundary-check.sh
+A	scripts/payments-strings.py
 M	submodules/AccountContext/BUILD
 M	submodules/AccountContext/Sources/AccountContext.swift
 M	submodules/AccountContext/Sources/ChatController.swift
@@ -921,6 +928,7 @@ M	submodules/LegacyMediaPickerUI/Sources/LegacyAttachmentMenu.swift
 M	submodules/LegacyMediaPickerUI/Sources/LegacyICloudFilePicker.swift
 M	submodules/LegacyMediaPickerUI/Sources/LegacyPaintStickersContext.swift
 M	submodules/LegacyUI/Sources/TelegramInitializeLegacyComponents.swift
+M	submodules/ListMessageItem/Sources/ListMessageFileItemNode.swift
 M	submodules/MediaPickerUI/Sources/LegacyMediaPickerGallery.swift
 M	submodules/MediaPickerUI/Sources/MediaGroupsAlbumGridItem.swift
 M	submodules/MediaPickerUI/Sources/MediaGroupsAlbumItem.swift
@@ -1048,6 +1056,7 @@ M	submodules/TelegramCore/Sources/Network/Network.swift
 M	submodules/TelegramCore/Sources/PendingMessages/EnqueueMessage.swift
 A	submodules/TelegramCore/Sources/PendingMessages/OutgoingLocalFileUploadGate.swift
 M	submodules/TelegramCore/Sources/PendingMessages/PendingMessageUploadedContent.swift
+M	submodules/TelegramCore/Sources/Settings/ContentSettings.swift
 M	submodules/TelegramCore/Sources/State/AccountStateManagementUtils.swift
 M	submodules/TelegramCore/Sources/State/AccountStateManager.swift
 M	submodules/TelegramCore/Sources/State/AccountViewTracker.swift
@@ -1071,6 +1080,7 @@ A	submodules/TelegramCore/Tests/SGRetainedHistoryCaptureTests.swift
 M	submodules/TelegramIntents/BUILD
 M	submodules/TelegramIntents/Sources/TelegramIntents.swift
 M	submodules/TelegramPresentationData/Sources/Resources/PresentationResourcesSettings.swift
+M	submodules/TelegramStringFormatting/Sources/MessageContentKind.swift
 M	submodules/TelegramUI/BUILD
 M	submodules/TelegramUI/Components/AlertComponent/Sources/AlertActionComponent.swift
 M	submodules/TelegramUI/Components/AlertComponent/Sources/AlertComponent.swift
@@ -1137,6 +1147,7 @@ M	submodules/TelegramUI/Components/Chat/ChatMessageUnsupportedBubbleContentNode/
 M	submodules/TelegramUI/Components/Chat/ChatMessageWallpaperBubbleContentNode/Sources/ChatMessageWallpaperBubbleContentNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatMessageWebpageBubbleContentNode/Sources/ChatMessageWebpageBubbleContentNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift
+M	submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatRichTextEditorComposer/Sources/TableStructuralMenuAlignmentItem.swift
 M	submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
 M	submodules/TelegramUI/Components/ChatList/ChatListHeaderNoticeComponent/Sources/ChatListNoticeItem.swift

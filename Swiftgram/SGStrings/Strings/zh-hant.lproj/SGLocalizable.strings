@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "敏感內容設定";
 
 "Settings.Tabs.Header" = "頁籤";
 "Settings.Tabs.HideTabBar" = "隱藏導航列";
@@ -91,7 +90,6 @@
 "Common.StarsUnavailable" = "無法在 Zenlygram 中購買 Telegram Stars。";
 "Common.UpdateOS" = "需要 iOS 更新";
 
-"Message.HoldToShowOrReport" = "按住以顯示訊息或報告";
 
 "Auth.AccountBackupReminder" = "請確保您有備用訪問方法。保留用於接收簡訊的 SIM 卡或其他登入狀態以避免被鎖定。";
 "Auth.UnofficialAppCodeTitle" = "您只能透過官方 App 取得驗證碼";

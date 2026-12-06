@@ -49,7 +49,7 @@ final class SGEntitlementPublicPolicyConfigTests: XCTestCase {
     }
 
     func test_nullWrongTypeMissingOrInvalidValuesAreRequestedButDoNotResolve() {
-        let cases: [(String, String)] = [
+        var cases: [(String, String)] = [
             ("url null", "{\"public_policy_url\":null,\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}"),
             ("keys null", "{\"public_policy_url\":\"\(self.validURL)\",\"public_policy_keys\":null}"),
             ("url wrong type", "{\"public_policy_url\":42,\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}"),
@@ -60,9 +60,16 @@ final class SGEntitlementPublicPolicyConfigTests: XCTestCase {
             ("keys empty", "{\"public_policy_url\":\"\(self.validURL)\",\"public_policy_keys\":{}}"),
             ("key invalid", "{\"public_policy_url\":\"\(self.validURL)\",\"public_policy_keys\":{\"k2026a\":\"bm90LWEta2V5\"}}"),
             ("one of two keys invalid", "{\"public_policy_url\":\"\(self.validURL)\",\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\",\"k2026b\":\"bm90LWEta2V5\"}}"),
-            ("url not https", "{\"public_policy_url\":\"http://zenlygram.org/v1/monetization\",\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}"),
-            ("url another path", "{\"public_policy_url\":\"https://zenlygram.org/v1\",\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}")
+            ("url not https", "{\"public_policy_url\":\"http://zenlygram.org/v1/monetization\",\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}")
         ]
+        let anotherPath = "{\"public_policy_url\":\"https://zenlygram.org/v1\",\"public_policy_keys\":{\"k2026a\":\"\(self.spki)\"}}"
+        #if SG_PAYMENTS
+        // A build that sells requests the monetization policy at the configured URL: only that exact path configures.
+        cases.append(("url another path", anotherPath))
+        #else
+        // A build that sells nothing reads only the ORIGIN of the URL (for the app-update policy): the path is not a rule.
+        XCTAssertEqual(self.decode(anotherPath).flatMap { SGEntitlementPublicPolicyConfiguration.resolve($0) }?.appPolicyEndpoint.url.absoluteString, "https://zenlygram.org/v1/app-policy")
+        #endif
         for (name, json) in cases {
             guard let config = self.decode(json) else {
                 XCTFail("\(name): one bad field must not drop the whole config")

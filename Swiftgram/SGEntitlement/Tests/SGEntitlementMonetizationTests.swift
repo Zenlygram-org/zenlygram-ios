@@ -3,6 +3,8 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 /// Zenlygram — the monetization policy wired into the live decision, on an instance that owns its
 /// store, scheduler and policy store: free by default, the signed policy fetched independently of
 /// any binding, the mode moving the gate and the purchase admission synchronously, network failure
@@ -125,8 +127,6 @@ final class SGEntitlementMonetizationTests: XCTestCase {
         XCTAssertTrue(self.entitlement.can(.createTask))
         XCTAssertTrue(self.entitlement.can(.createRetainedHistoryRecord), "free mode captures new history (subject to the user's own toggles)")
         XCTAssertEqual(self.entitlement.gate(.createVaultEntry), .allowed, "no automatic paywall while free")
-        XCTAssertEqual(self.entitlement.gate(.useAIAssistant), .unavailable, "AI stays hidden, not sold")
-        XCTAssertFalse(self.entitlement.isAIAssistantAvailable)
         XCTAssertFalse(self.entitlement.offersNewSubscriptions, "no purchase may start before paid is enabled")
     }
 
@@ -170,7 +170,10 @@ final class SGEntitlementMonetizationTests: XCTestCase {
     func test_anOldInstallWhosePaidModeGraceIsOverIsDegradedOncePaid() async {
         // First launched two months ago; the owner flipped paid a month ago (the pinned mark): the
         // seven days from the flip are over and nothing paid grants, so creates show the paywall.
-        self.entitlement.overrideLocalGrace(SGEntitlementLocalGrace(firstLaunchAt: Date().addingTimeInterval(-60 * 86400), firstPaidPolicyAt: Date().addingTimeInterval(-30 * 86400)))
+        // On the evaluation clock (`graceNow`), not `Date()`: the shared clock mark can sit weeks away
+        // from the wall clock, and "a month ago" must be a month ago on the clock that judges it.
+        let now = self.graceNow
+        self.entitlement.overrideLocalGrace(SGEntitlementLocalGrace(firstLaunchAt: now.addingTimeInterval(-60 * 86400), firstPaidPolicyAt: now.addingTimeInterval(-30 * 86400)))
         await self.adoptPaid()
         XCTAssertEqual(self.entitlement.state, .degraded(reason: .noToken))
         XCTAssertNil(self.entitlement.localGraceEndsAt)
@@ -1077,3 +1080,5 @@ final class SGEntitlementMonetizationTests: XCTestCase {
         XCTAssertTrue(self.entitlement.can(.createTask))
     }
 }
+
+#endif

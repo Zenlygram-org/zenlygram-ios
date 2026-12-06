@@ -1,5 +1,9 @@
 import Foundation
 
+// A build that sells only (`SG_PAYMENTS`, //Telegram:paymentsSetting): the Apple receipt provenance ledger and the StoreKit eligibility. A build that sells
+// nothing compiles none of this file (App Store Guideline 5.6).
+#if SG_PAYMENTS
+
 // Zenlygram — P7 (contract 2026-10-12): which App Store receipt a server revocation is about, and who
 // owns an Apple original transaction. Without it the StoreKit fallback was one identityless
 // aggregate per install: a refund the server had already applied kept unlocking creation from a
@@ -462,3 +466,5 @@ public struct SGEntitlementStoreKitEligibility: Equatable {
         self.isLedgerReadable = isLedgerReadable
     }
 }
+
+#endif

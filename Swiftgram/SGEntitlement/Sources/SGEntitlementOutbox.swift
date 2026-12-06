@@ -1,5 +1,9 @@
 import Foundation
 
+// A build that sells only (`SG_PAYMENTS`, //Telegram:paymentsSetting): the App Store transaction attach outbox. A build that sells
+// nothing compiles none of this file (App Store Guideline 5.6).
+#if SG_PAYMENTS
+
 /// Zenlygram — the StoreKit attach outbox. Per INSTALL and backend ORIGIN (the store's
 /// `SGEntitlementStoreScope`), not per Telegram account: a purchase belongs to the Apple ID, and it
 /// must survive a logout, a re-bind and a relaunch — but an entry written for one origin is never
@@ -142,3 +146,5 @@ public final class SGEntitlementOutbox {
         self.saveLocked(entries)
     }
 }
+
+#endif

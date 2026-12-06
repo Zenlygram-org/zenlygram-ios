@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Sisällön Asetukset";
 
 "Settings.Tabs.Header" = "VÄLILEHDET";
 "Settings.Tabs.HideTabBar" = "Piilota Välilehtipalkki";
@@ -87,7 +86,6 @@
 "Common.StarsUnavailable" = "Telegram Starsia ei voi ostaa Zenlygramissa.";
 "Common.UpdateOS" = "iOS päivitys vaaditaan";
 
-"Message.HoldToShowOrReport" = "Pidä esillä näyttääksesi tai ilmoittaaksesi.";
 
 "Auth.AccountBackupReminder" = "Varmista, että sinulla on varmuuskopio pääsymenetelmästä. Pidä SIM tekstiviestejä varten tai ylimääräinen istunto kirjautuneena välttääksesi lukkiutumisen.";
 "Auth.UnofficialAppCodeTitle" = "Koodin voi saada vain virallisella sovelluksella";

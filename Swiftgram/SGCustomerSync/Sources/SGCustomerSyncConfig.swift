@@ -142,8 +142,7 @@ public struct SGCustomerSyncConfig {
         return url
     }
 
-    /// `SGCustomerSyncResources.bundle/consent` next to this module's code (the SGAutoProxy
-    /// precedent), else in the main bundle.
+    /// `SGCustomerSyncResources.bundle/consent` next to this module's code, else in the main bundle.
     static func bundledConsentRootURL() -> URL? {
         for bundle in [Bundle(for: SGCustomerSyncResourcesAnchor.self), Bundle.main] {
             if let url = bundle.url(forResource: "SGCustomerSyncResources", withExtension: "bundle") {

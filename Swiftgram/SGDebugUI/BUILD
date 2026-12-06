@@ -35,15 +35,16 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ] + SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS,
+    ] + SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//Swiftgram/SGItemListUI:SGItemListUI",
         "//Swiftgram/SGLogging:SGLogging",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//Swiftgram/SGStrings:SGStrings",
         "//Swiftgram/SGSwiftUI:SGSwiftUI",
-        "//Swiftgram/SGIAP:SGIAP",
-        "//Swiftgram/SGPayWall:SGPayWall",
         # Zenlygram — the app-update override row (update_policy_spec §4h): `SGAppUpdateDebugOverride`'s
         # three values, and `SGAppUpdate.decisionDidChange` so the presenter re-decides at once.
         "//Swiftgram/SGEntitlement:SGEntitlement",
@@ -60,7 +61,14 @@ swift_library(
         "//submodules/OverlayStatusController:OverlayStatusController",
         "//submodules/AccountContext:AccountContext",
         "//submodules/UndoUI:UndoUI"
-    ] + flex_dependency,
+    ] + flex_dependency + select({
+        # Zenlygram — the debug Restore Purchases row exists only in a build that sells.
+        "//Telegram:paymentsSetting": [
+            "//Swiftgram/SGIAP:SGIAP",
+            "//Swiftgram/SGPayWall:SGPayWall",
+        ],
+        "//conditions:default": [],
+    }),
     visibility = [
         "//visibility:public",
     ],

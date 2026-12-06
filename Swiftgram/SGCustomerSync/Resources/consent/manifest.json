@@ -1,6 +1,6 @@
 {
   "schema": "zenlygram-consent-manifest/1",
-  "current_version": 2,
+  "current_version": 3,
   "min_valid_version": 1,
   "placeholders": [
     "OPERATOR_NAME",
@@ -52,6 +52,29 @@
         "en": {
           "file": "v2/en.md",
           "template_sha256": "9d48cfbc7fc545a7ba0d55121be2c7dc58f2db9b131aeed377633bc11d9ec900"
+        }
+      }
+    },
+    "3": {
+      "published_at": "2026-11-26",
+      "scopes": [
+        "link",
+        "profile",
+        "statistics",
+        "tasks_sync"
+      ],
+      "locales": {
+        "uz": {
+          "file": "v3/uz.md",
+          "template_sha256": "85d83ad3da4fb001702c8a39b984d3895f447ea7b35f290a645a7370938e50c8"
+        },
+        "ru": {
+          "file": "v3/ru.md",
+          "template_sha256": "2eec2b67dd06279137e316a29c61b07351ca40fc633e206d2d460df0f3a5fa91"
+        },
+        "en": {
+          "file": "v3/en.md",
+          "template_sha256": "b09e40a80a4de134f04aba86032cfb5f640eb05ef2a5a84f6837650a179df975"
         }
       }
     }

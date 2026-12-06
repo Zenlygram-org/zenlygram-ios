@@ -1,11 +1,5 @@
-"Settings.ContentSettings" = "Content Settings";
 "Settings.UnlimitedPinnedChats" = "Unlimited Pinned Chats";
 "Settings.UnlimitedPinnedChats.Notice" = "Pins beyond Telegram's limit are kept on this device only, below your synced pins.";
-"Settings.HelperBots" = "Helper Bots";
-"Settings.HelperBots.Downloaders" = "DOWNLOADERS";
-"Settings.HelperBots.MediaTools" = "MEDIA TOOLS";
-"Settings.HelperBots.Utilities" = "UTILITIES";
-"Settings.HelperBots.FunInfo" = "FUN & INFO";
 "Settings.Tasks" = "Tasks";
 "Settings.ChatLock" = "Chat Lock";
 "Settings.RoundVideoFromGallery" = "Round Video from Gallery";
@@ -52,7 +46,6 @@
 "Settings.Messages.Header" = "CHATS & MESSAGES";
 "Settings.Media.Header" = "MEDIA & DOWNLOADS";
 "Settings.Tools.Header" = "TOOLS";
-"Settings.Advanced.Header" = "ADVANCED";
 "Settings.CompactChatList" = "Compact Chat List";
 "Settings.CompactChatList.Desc" = "Fit more chats on screen with a tighter layout.";
 "Settings.RestartRequiredHint" = " (restart required)";
@@ -166,7 +159,6 @@
 "Common.UpdateOS" = "iOS update required";
 "Common.KnowWhatYouDo" = "Please, change these settings only if you know what they do.";
 
-"Message.HoldToShowOrReport" = "Hold to Show or Report.";
 
 "Auth.AccountBackupReminder" = "Make sure you have a backup access method. Keep a SIM for SMS or an additional session logged in to avoid being locked out.";
 "Auth.UnofficialAppCodeTitle" = "You can get the code only with official app";
@@ -344,50 +336,13 @@
 "Settings.NY.Style.lightning" = "Lightning";
 "Settings.NY.Notice" = "Available for a limited time only!";
 
-"Settings.AiAssistant" = "AI ASSISTANT";
-"Settings.AiAssistant.Enable" = "Enable AI Assistant";
-"Settings.AiAssistant.ApiKey" = "Anthropic API Key";
-"Settings.AiAssistant.Notice" = "Stored only in this device's Keychain and sent directly to api.anthropic.com. Get a key at console.anthropic.com.";
-"Settings.AiAssistant.Save" = "Save";
-"Settings.AiAssistant.Clear" = "Clear";
-"Settings.AiAssistant.Cancel" = "Cancel";
-"Settings.AiAssistant.ApiKey.Missing" = "Set your Anthropic API key first.";
-"Chat.ContextMenu.AiAssistant" = "AI Assistant";
-"Chat.ContextMenu.AiAssistant.Summarize" = "Summarize Message";
-"Chat.ContextMenu.AiAssistant.Translate" = "Translate";
-"Chat.ContextMenu.AiAssistant.DraftReply" = "Draft Reply";
-"Chat.ContextMenu.AiAssistant.InsertReply" = "Insert into Message";
-"Chat.ContextMenu.AiAssistant.SetApiKey" = "Set API Key…";
-"Settings.AiAssistant.ApiKey.MissingDetail" = "The AI Assistant needs your own Anthropic API key. It is stored only in this device's Keychain and used to send requests directly to api.anthropic.com. Get a key at console.anthropic.com.";
-"Chat.ContextMenu.AiAssistant.SendNotice" = "The text of the selected message will be sent to Anthropic (api.anthropic.com) for processing. Only continue with content you are comfortable sharing.";
-"Chat.ContextMenu.AiAssistant.SendNotice.Continue" = "Send to Anthropic";
-"AiAssistant.Disclosure.Text" = "When you use AI Assistant, the text of the selected message is sent to Anthropic (api.anthropic.com) for processing. Your API key is stored only in this device's Keychain and is used only for these requests.";
-"AiAssistant.Disclosure.Continue" = "Continue";
-"AiAssistant.KeychainError.Title" = "Keychain Error";
-"AiAssistant.KeychainError.Save" = "Could not save the API key to this device's Keychain. Please try again.";
-"AiAssistant.KeychainError.Clear" = "Could not remove the API key from this device's Keychain. Please try again.";
-"AiAssistant.Error.KeychainRead" = "Could not read the API key from this device's Keychain. Unlock the device and try again.";
-"AiAssistant.Error.InvalidKey" = "Your Anthropic API key was rejected as invalid or expired. Check the key and try again.";
-"AiAssistant.Error.RateLimited" = "Too many requests right now. Please try again later.";
-"AiAssistant.Error.RateLimited.Retry" = "Too many requests right now. Try again in %@ seconds.";
-"AiAssistant.Error.Network" = "The request failed. Check your internet connection and try again.";
 
-"Settings.AutoProxy" = "Auto Proxy";
 "Settings.DisableAutoDownload" = "Disable Auto-Download";
 "Settings.DisableAutoDownload.Desc" = "Turns off media auto-download on all networks.";
 "Settings.AutoAcceptRequests" = "Auto-Accept Requests";
 "Settings.AutoAcceptRequests.Desc" = "Automatically accepts join requests for groups and channels you admin.";
-"Settings.AutoProxy.Notice" = "When enabled, on launch the app automatically picks and keeps a working proxy from a built-in list. A proxy you configured yourself is never overridden. Off by default.";
-"AutoProxy.Title" = "Auto Proxy";
-"AutoProxy.Status.On" = "Auto Proxy is on. A working proxy is kept selected automatically.";
-"AutoProxy.Status.Off" = "Auto Proxy is off. Turn it on to auto-select a working proxy if your connection is blocked.";
-"AutoProxy.Enable" = "Enable Auto Proxy";
-"AutoProxy.Disable" = "Disable Auto Proxy";
 
 // MARK: Novagram-style setting descriptions
-"Settings.AutoProxy.Desc" = "Automatically enable a proxy when Telegram is blocked.";
-"Settings.HelperBots.Desc" = "Manage quick-access helper bots.";
-"Settings.HelperBots.Unavailable" = "This helper bot isn't available yet.";
 "Settings.Tasks.Desc" = "Keep a personal to-do list inside the app.";
 "Settings.ChatLock.Desc" = "Protect selected chats with a pincode of their own, separate from your device passcode.";
 "Settings.ChatLock.On" = "On";
@@ -428,8 +383,6 @@
 "Settings.Stories.WarnBeforeView.Desc" = "Warn before opening a story so the author isn't notified accidentally.";
 "Settings.Stories.RepostToStory.Desc" = "Show the repost-to-story button on messages.";
 "Settings.Stories.StealthMode.Desc" = "View stories without leaving a trace in the viewer list.";
-"Settings.AiAssistant.Enable.Desc" = "Enable the built-in AI assistant in chats.";
-"Settings.AiAssistant.ApiKey.Desc" = "Set the API key used by the AI assistant.";
 "ContextMenu.SaveToCloud.Desc" = "Show \"Save to Cloud\" in the message context menu.";
 "Settings.ContextShowHideForwardName.Desc" = "Show the option to hide sender names when forwarding.";
 "ContextMenu.SelectFromUser.Desc" = "Show \"Select messages from this user\" in the menu.";
@@ -493,7 +446,7 @@
 "Entitlement.Message.SubscriptionEnded" = "Your Zenlygram Pro subscription has ended. Your vault, locked chats and tasks stay available, and deleted and edited messages already kept stay readable. New ones aren't kept until you subscribe again.";
 "Entitlement.Message.PaidModeNotice" = "Zenlygram Pro is now a subscription. Your vault, locked chats and tasks stay available, and deleted and edited messages already kept stay readable. Creating new ones needs Zenlygram Pro.";
 "Entitlement.Message.ReconnectToRestore" = "Reconnect to restore Zenlygram Pro. Your vault, locked chats and tasks stay available, and deleted and edited messages already kept stay readable.";
-"Entitlement.Message.UpdateTheApp" = "Update Zenlygram to keep using Pro features.";
+"Entitlement.Message.UpdateTheApp" = "This version of Zenlygram is out of date. Update the app.";
 "Entitlement.Message.CheckDateAndTime" = "Check your device date and time, then try again.";
 "Entitlement.Message.SignInAgain" = "Sign in again to link this device.";
 "Entitlement.Message.SignedOutForSecurity" = "This device was signed out for security. Sign in again to link it.";
@@ -502,6 +455,7 @@
 "Entitlement.Message.LinkingCodeExpired" = "That code expired.";
 "Entitlement.Message.LinkingDidNotGoThrough" = "That didn't go through. Get a new code and try again.";
 "Entitlement.Message.LinkingMergeConflict" = "You're signed in. A separate subscription was already on this device — nothing was lost, and both stay active.";
+"Entitlement.Message.LinkingMergeConflict.Free" = "You're signed in. This device already had its own Zenlygram data — nothing was lost.";
 "Entitlement.Message.NoConnection" = "No connection.";
 "Entitlement.Message.TooManyAttempts" = "Too many attempts. Please try again in a moment.";
 "Entitlement.Message.TrialAlreadyUsed" = "You've already used your free trial.";
@@ -524,9 +478,9 @@
 "Settings.Pro.Restore" = "Restore Purchases";
 "Settings.Pro.Restore.InProgress" = "Restoring…";
 "Settings.Pro.Restore.Done" = "Done. Any purchase found on this Apple Account has been restored.";
-"Settings.Pro.LinkAccount" = "Telegram Account";
-"Settings.Pro.LinkAccount.Linked" = "Linked";
-"Settings.Pro.LinkAccount.NotLinked" = "Not linked";
+"Settings.LinkAccount" = "Telegram Account";
+"Settings.LinkAccount.Linked" = "Linked";
+"Settings.LinkAccount.NotLinked" = "Not linked";
 "Settings.Pro.Notice" = "Pro unlocks Secret Vault, Chat Lock, Tasks and Edit History. Everything you have already hidden, locked or written stays fully available — with or without a subscription. Deleted and edited messages are kept while Show Deleted Messages and Save Edit History are on (both under Deleted & Edited Messages, on by default) and Pro is free or your subscription is active; what was kept always stays readable and removable.";
 "Settings.Pro.Restore.NothingFound" = "No Zenlygram Pro purchase was found on this Apple Account. If you paid with a different one, sign in to it in Settings and try again.";
 /* Zenlygram — the neutral header over the "Telegram Account" link row: linking is an identity step
@@ -549,7 +503,7 @@
 "Settings.Hub.Translation" = "Translation & Voice";
 "Settings.Hub.Media" = "Media";
 "Settings.Hub.Colors" = "Colors & Effects";
-"Settings.Hub.CallsAdvanced" = "Calls & Advanced";
+"Settings.Hub.CallsAdvanced" = "Calls";
 "Settings.DeletedMessages.Header" = "DELETED MESSAGES";
 "Settings.Reminders.Header" = "REMINDERS";
 
@@ -766,6 +720,8 @@
 "Consent.Wall.Title" = "Data & consent";
 "Consent.Wall.Account" = "Account: %@";
 "Consent.Wall.Summary" = "To use Zenlygram with this account, we need your consent to keep its Telegram ID, phone number, name, usage statistics, subscription status and synced tasks on our server in Tashkent.";
+"Consent.Wall.Summary.Free" = "To use Zenlygram with this account, we need your consent to keep its Telegram ID, phone number, name, usage statistics and synced tasks on our server in Tashkent.";
+"Consent.Wall.Summary.Optional" = "If you agree, we keep this account's Telegram ID, phone number, name, usage statistics and synced tasks on our server in Tashkent.";
 "Consent.Wall.Language" = "Text language";
 "Consent.Wall.Agree" = "I agree";
 "Consent.Wall.Decline" = "I don't agree";
@@ -780,6 +736,7 @@
 "Consent.Wall.SaveFailed" = "Couldn't save your choice. Try again.";
 "Consent.Declined.Title" = "Consent needed";
 "Consent.Declined.Text" = "Zenlygram keeps your subscription, synced tasks and account data on its own server, and it needs your consent to do that. Without consent, Zenlygram can't be used with this Telegram account.\n\nYou can go back and read the consent again, delete your Zenlygram account and the data on our server, or log out of this account on this device. Logging out does not delete your Telegram account: it keeps working in other Telegram apps. This account's Zenlygram data that is stored only on this device (for example local tasks) may be removed when you log out.";
+"Consent.Declined.Text.Free" = "Zenlygram keeps your synced tasks and account data on its own server, and it needs your consent to do that. Without consent, Zenlygram can't be used with this Telegram account.\n\nYou can go back and read the consent again, delete your Zenlygram account and the data on our server, or log out of this account on this device. Logging out does not delete your Telegram account: it keeps working in other Telegram apps. This account's Zenlygram data that is stored only on this device (for example local tasks) may be removed when you log out.";
 "Consent.Declined.Back" = "Back";
 "Consent.Declined.Delete" = "Delete my Zenlygram account and data";
 "Consent.Declined.Logout" = "Log out of this account";
@@ -815,6 +772,7 @@
 "DataConsent.ResetDebug" = "Reset consent on this device (debug build)";
 "DataConsent.Withdraw.Confirm.Title" = "Withdraw consent?";
 "DataConsent.Withdraw.Confirm.Text" = "Your profile, statistics and synced tasks will be deleted from our server no later than the next working day after the withdrawal reaches it. Your synced tasks stay on this device as a read-only copy. The link between this account and your Zenlygram account stays for your subscription; to remove the link and all data too, delete your Zenlygram account instead.";
+"DataConsent.Withdraw.Confirm.Text.Free" = "Your profile, statistics and synced tasks will be deleted from our server no later than the next working day after the withdrawal reaches it. Your synced tasks stay on this device as a read-only copy. The link between this account and your Zenlygram account stays; to remove the link and all data too, delete your Zenlygram account instead.";
 "DataConsent.Withdraw.Confirm.Unsent.One" = "%d unsent task change will be lost.";
 "DataConsent.Withdraw.Confirm.Unsent.Few" = "%d unsent task changes will be lost.";
 "DataConsent.Withdraw.Confirm.Unsent.Many" = "%d unsent task changes will be lost.";
@@ -828,6 +786,7 @@
 "AccountDelete.Title" = "Delete Zenlygram account";
 "AccountDelete.Deleted" = "This deletes your Zenlygram account and the data we hold for it: your profile, devices, statistics, synced tasks, invitations and the account link. All devices linked to this account are signed out of Zenlygram.";
 "AccountDelete.Kept" = "Payment records are kept only as long as the law requires, with the details that identify you removed. A record that you gave and withdrew consent (account number, text versions and dates) is kept for 3 years.";
+"AccountDelete.KeptConsent" = "A record that you gave and withdrew consent (account number, text versions and dates) is kept for 3 years.";
 "AccountDelete.Telegram" = "Your Telegram account is not deleted.";
 "AccountDelete.Timing" = "Deletion starts at once and is completed no later than the next working day. Copies in encrypted backups and server logs disappear within 14 days.";
 "AccountDelete.Billing" = "If you have a subscription, it keeps renewing and you keep being charged until you cancel it in %@. Cancel it first if you no longer want it.";
@@ -913,7 +872,6 @@
 "AppUpdate.Required.Title" = "Update required";
 "AppUpdate.Required.Text" = "This version of Zenlygram is no longer supported. Update the app to continue.";
 "AppUpdate.Required.Button" = "Open App Store";
-"AppUpdate.Required.TestFlightButton" = "Open TestFlight";
 "AppUpdate.Required.Help" = "Help";
 "AppUpdate.Required.DeviceNote" = "If the update is not offered for this device, it may need a newer iOS; the App Store can also take a while to show it.";
 "AppUpdate.Available.Title" = "Update available";

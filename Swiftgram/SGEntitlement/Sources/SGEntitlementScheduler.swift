@@ -7,8 +7,10 @@ public enum SGEntitlementRefreshTrigger: Equatable, Hashable {
     case firstIdleAfterLaunch
     /// The app came to the foreground. Refreshes only if the cached token's `iat` is older than 24 h.
     case foreground
-    /// `Transaction.updates` delivered something.
+    #if SG_PAYMENTS
+    /// `Transaction.updates` delivered something (a build that sells only).
     case storeKitUpdate
+    #endif
     /// A silent APNs refresh hint (`SGEntitlement.isRefreshPush`). It names no account, so every
     /// linked account on the install is considered; the payload is never a decision input.
     case silentPush
@@ -157,7 +159,11 @@ public final class SGEntitlementScheduler {
                 return .skip
             }
             account.handledCauses.insert(cause)
-        case .storeKitUpdate, .silentPush, .userInitiated, .accountClaimsMissing:
+        #if SG_PAYMENTS
+        case .storeKitUpdate:
+            break
+        #endif
+        case .silentPush, .userInitiated, .accountClaimsMissing:
             break
         }
 

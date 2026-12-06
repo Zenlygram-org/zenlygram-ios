@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+
 final class SGEntitlementEvaluatorTests: XCTestCase {
     func test_cachedForeignAccountDoesNotGrantAfterRelaunch() {
         let key = P256.Signing.PrivateKey()
@@ -352,3 +354,5 @@ final class SGEntitlementEvaluatorTests: XCTestCase {
         XCTAssertTrue(dayTwo.isActive(at: self.firstLaunch.addingTimeInterval(86400)), "the mark floors the evaluation at day 2, still inside")
     }
 }
+
+#endif

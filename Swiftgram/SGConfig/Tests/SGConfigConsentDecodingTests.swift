@@ -48,7 +48,9 @@ final class SGConfigConsentDecodingTests: XCTestCase {
             let config = self.decode(self.object(["consent_mode": value, "api_url": "https://fixture.example.invalid", "apple_backend_enabled": true]))
             XCTAssertEqual(config?.consentMode, "required", "\(value)")
             XCTAssertEqual(config?.apiUrl, "https://fixture.example.invalid", "\(value)")
+            #if SG_PAYMENTS
             XCTAssertEqual(config?.appleBackendEnabled, true, "\(value)")
+            #endif
         }
     }
 
@@ -96,7 +98,9 @@ final class SGConfigConsentDecodingTests: XCTestCase {
         let markers: [String: Any] = ["name": "FILL_ME", "stir": "FILL_ME", "responsible_person": "FILL_ME", "contact_email": "FILL_ME"]
         let config = self.decode(self.object(["consent_operator": markers, "consent_mode": "required", "apple_backend_enabled": true]))
         XCTAssertEqual(config?.consentOperator, SGConsentOperatorConfig(name: "FILL_ME", stir: "FILL_ME", responsiblePerson: "FILL_ME", contactEmail: "FILL_ME"))
+        #if SG_PAYMENTS
         XCTAssertEqual(config?.appleBackendEnabled, true)
+        #endif
     }
 
     /// The shape `tools/local-stack/stack ios-config` prints for the sim-local profile (the compact
@@ -109,8 +113,10 @@ final class SGConfigConsentDecodingTests: XCTestCase {
         XCTAssertEqual(config?.privacyPolicyUrl, "https://127.0.0.1/privacy-policy.html")
         XCTAssertEqual(config?.botUsername, "FixtureLocalBot")
         XCTAssertEqual(config?.entitlementKeys, ["k2026l": "AAAA"])
+        #if SG_PAYMENTS
         XCTAssertEqual(config?.appleBackendEnabled, false)
         XCTAssertEqual(config?.iaps, [])
+        #endif
         XCTAssertEqual(config?.consentMode, "required")
         XCTAssertEqual(config?.consentOperator?.name, "Fixture%20Operator%20MChJ")
         XCTAssertEqual(config?.consentOperator?.stir, "000000000")

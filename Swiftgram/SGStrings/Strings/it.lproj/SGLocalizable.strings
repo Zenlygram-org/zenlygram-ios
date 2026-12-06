@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "Impostazioni Contenuto";
 
 "Settings.Tabs.Header" = "TAB";
 "Settings.Tabs.HideTabBar" = "Nascondi barra della tab";
@@ -86,7 +85,6 @@
 "Common.UseTelegramForPremium" = "Telegram Premium non è acquistabile in Zenlygram.";
 "Common.StarsUnavailable" = "Le Telegram Stars non sono acquistabili in Zenlygram.";
 
-"Message.HoldToShowOrReport" = "Tieni premuto per mostrare o segnalare.";
 
 "Auth.AccountBackupReminder" = "Assicurati di avere un metodo di accesso di backup. Tieni una SIM per gli SMS o delle sessioni aperte su altri dispositivi per evitare di essere bloccato fuori.";
 "Auth.UnofficialAppCodeTitle" = "Puoi ottenere il codice solo con l'applicazione ufficiale";

@@ -70,10 +70,12 @@ public actor SGEntitlementClient {
         /// MANDATORY `bind-attest` proof by the key `/bind/start` registered signs the exact raw body
         /// bytes. A start without a registered key, or a key change, sends nothing.
         case bindAttest(registeredPublicKey: String?, rawBody: Data)
+        #if SG_PAYMENTS
         /// `/apple/attach` while unbound: NO `Authorization` header. Always the `apple-orphan` proof
         /// over the exact receipt plus `device_pubkey` in the body, atomically — never the legacy
         /// unsigned form. The raw device id alone is no longer merge authority.
         case anonymous(proofPayload: String)
+        #endif
     }
 
     /// What an `X-Device-Proof` signs besides the request's own path/mode.
@@ -376,11 +378,15 @@ public actor SGEntitlementClient {
         }
     }
 
+    // The trial and the App Store purchase requests (`trial/start`, `apple/prepare`, `apple/attach`)
+    // exist only in a build that sells (`SG_PAYMENTS`); a build that sells nothing cannot make them.
+    #if SG_PAYMENTS
     /// `POST /v1/trial/start` — 3/h/device. Requires a bound device (a linked Telegram account); an
     /// IAP does not. Every refusal must be shown NEXT TO the purchase options, never as a dead end.
     public func startTrial(credential: SGEntitlementSessionCredential, idempotencyKey: String) async -> Result<SGEntitlementTrialResult, SGEntitlementRequestError> {
         return await self.request(path: "trial/start", method: "POST", body: [:], auth: .device(credential, proof: nil), idempotencyKey: idempotencyKey)
     }
+    #endif
 
     /// `POST /v1/assertions` `{audience}` — auth: device. A one-time, audience-bound assertion for the
     /// account this session is bound to (`SGEntitlementFeatureAssertion.swift` has the contract).
@@ -389,8 +395,9 @@ public actor SGEntitlementClient {
         return await self.request(path: "assertions", method: "POST", body: ["audience": audience], auth: .device(credential, proof: nil), idempotencyKey: nil)
     }
 
-    // MARK: - Apple
+    // MARK: - Apple (a build that sells only)
 
+    #if SG_PAYMENTS
     /// `POST /v1/apple/prepare`. For a LINKED account's new purchase it is mandatory: every failure,
     /// `401` included, refuses the purchase (`SGIAPPurchaseAdmission`). An unlinked install never
     /// calls it and buys with no `appAccountToken`.
@@ -429,6 +436,7 @@ public actor SGEntitlementClient {
             idempotencyKey: idempotencyKey
         )
     }
+    #endif
 
     /// `GET /v1/health`. Optional; never gate anything on it and never call it on launch.
     public func health() async -> Result<SGEntitlementHealth, SGEntitlementRequestError> {
@@ -541,6 +549,7 @@ public actor SGEntitlementClient {
                 request.setValue(value, forHTTPHeaderField: key)
             }
             signedBody = rawBody
+        #if SG_PAYMENTS
         case let .anonymous(proofPayload):
             // Key and proof together or nothing (`anonymousAttachCredentials`). A signing failure is a
             // transient failure — the transaction stays unfinished in the outbox and retries — never a
@@ -553,6 +562,7 @@ public actor SGEntitlementClient {
                 request.setValue(value, forHTTPHeaderField: key)
             }
             body?["device_pubkey"] = credentials.devicePubkey
+        #endif
         case let .device(credential, proof):
             request.setValue("Bearer \(credential.refreshToken)", forHTTPHeaderField: "Authorization")
             if let proof {
@@ -666,12 +676,14 @@ public actor SGEntitlementClient {
 }
 
 extension SGEntitlementPolicyEndpoint {
+    #if SG_PAYMENTS
     /// The policy endpoint of a build with no explicit public policy configuration: the
     /// authenticated base URL plus `/monetization`, exactly as before. Only the URL, the timeout and
     /// the test origin are taken from the configuration — never the client instance.
     static func legacy(_ configuration: SGEntitlementClient.Configuration) -> SGEntitlementPolicyEndpoint {
         return SGEntitlementPolicyEndpoint.legacy(baseURL: configuration.baseURL, timeout: configuration.timeout, protocolClasses: configuration.protocolClasses)
     }
+    #endif
 
     /// The app-update policy endpoint of the same build: the authenticated base URL plus
     /// `/app-policy`, derived exactly like `legacy(_:)`.

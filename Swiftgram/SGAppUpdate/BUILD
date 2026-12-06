@@ -46,7 +46,7 @@ swift_library(
 # a global overlay over an Unauthorized and an Authorized root, re-presented after a root switch and
 # after a forced removal, above a consent wall and below a call screen, dismiss ignored, the first
 # frame gated, a corrected policy lifting it, the reminder's suppressions and its marker written only
-# after display, the TestFlight button variant, the QA override. A logic test (no test host) over the
+# after display, the store button, the QA override. A logic test (no test host) over the
 # real module and a real `NavigationController` driven the way the Display in-call-bar tests drive one.
 #   Make.py test ... --target //Swiftgram/SGAppUpdate:SGAppUpdateUITests
 swift_library(

@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: the sponsor proof exists only in a build that sells
+
 /// Zenlygram — which stored entitlement token may sponsor a Tasks create (`SGTasksCreationProof`),
 /// against real ES256 tokens and the pinned-key verifier.
 final class SGTasksCreationProofTests: XCTestCase {
@@ -113,3 +115,5 @@ final class SGTasksCreationProofTests: XCTestCase {
         XCTAssertEqual(self.select([live, dead]), live.material.entitlement)
     }
 }
+
+#endif

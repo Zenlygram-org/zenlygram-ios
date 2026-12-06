@@ -7,6 +7,7 @@ import CryptoKit
 /// cookie), the body bound and the redirect refusal of the transport, failures that are never a
 /// policy — and the explicit public configuration: the exact HTTPS endpoint shape, its canonical
 /// cache origin, and a key ring that must be whole.
+#if SG_PAYMENTS // the monetization endpoint exists only in a build that sells
 final class SGEntitlementPolicyEndpointTests: XCTestCase {
     private let key = P256.Signing.PrivateKey()
     private let host = "policy.zenlygram.test"
@@ -216,6 +217,7 @@ final class SGEntitlementPolicyEndpointTests: XCTestCase {
         XCTAssertNil(SGEntitlementPublicPolicyConfiguration(endpoint: endpoint, keysByKid: ["k2026a": Data(repeating: 7, count: 32).base64EncodedString()]))
     }
 }
+#endif
 
 /// The app-update policy's endpoint (`GET /v1/app-policy`): derived from the configured public
 /// policy's canonical origin (never configured on its own), with an `Accept` of its own, the same
@@ -235,8 +237,12 @@ final class SGAppUpdatePolicyEndpointTests: XCTestCase {
     }
 
     private var publicPolicy: SGEntitlementPublicPolicyConfiguration {
+        #if SG_PAYMENTS
         let endpoint = SGEntitlementPolicyEndpoint(url: URL(string: "https://\(self.host)/v1/monetization")!, timeout: 7, protocolClasses: [SGPolicyStubProtocol.self])!
         return SGEntitlementPublicPolicyConfiguration(endpoint: endpoint, keysByKid: SGEntitlementTestToken.pinned(self.key, kid: "k2026a").keysByKid)!
+        #else
+        return SGEntitlementPublicPolicyConfiguration(url: URL(string: "https://\(self.host)/v1/monetization")!, keysByKid: SGEntitlementTestToken.pinned(self.key, kid: "k2026a").keysByKid, timeout: 7, protocolClasses: [SGPolicyStubProtocol.self])!
+        #endif
     }
 
     private func route(_ body: [String: Any], status: Int = 200) -> SGPolicyStubProtocol.Route {
@@ -263,23 +269,50 @@ final class SGAppUpdatePolicyEndpointTests: XCTestCase {
     }
 
     func test_thePublicConfigurationDerivesItsAppPolicyEndpointFromTheConfiguredOne() {
+        #if SG_PAYMENTS
         let configured = SGEntitlementPolicyEndpoint(url: URL(string: "https://ZenlyGram.ORG:8443/v1/monetization")!, timeout: 7)!
         let configuration = SGEntitlementPublicPolicyConfiguration(endpoint: configured, keysByKid: SGEntitlementTestToken.pinned(self.key, kid: "k2026a").keysByKid)
+        #else
+        let configuration = SGEntitlementPublicPolicyConfiguration(url: URL(string: "https://ZenlyGram.ORG:8443/v1/monetization")!, keysByKid: SGEntitlementTestToken.pinned(self.key, kid: "k2026a").keysByKid, timeout: 7)
+        #endif
         XCTAssertEqual(configuration?.appPolicyEndpoint.url.absoluteString, "https://zenlygram.org:8443/v1/app-policy")
         XCTAssertEqual(configuration?.appPolicyEndpoint.timeout, 7, "the configured timeout")
         XCTAssertEqual(configuration?.appPolicyEndpoint.accept, SGEntitlementPolicyEndpoint.appPolicyAccept)
-        XCTAssertEqual(configuration?.endpoint.accept, SGEntitlementPolicyEndpoint.monetizationAccept, "each endpoint declares its own shape")
         XCTAssertEqual(configuration?.appPolicyEndpoint.origin, configuration?.origin)
+        #if SG_PAYMENTS
+        XCTAssertEqual(configuration?.endpoint.accept, SGEntitlementPolicyEndpoint.monetizationAccept, "each endpoint declares its own shape")
         // The configured URL itself keeps its /v1/monetization-only rule: /v1/app-policy is never configured.
         XCTAssertNil(SGEntitlementPolicyEndpoint(url: URL(string: "https://zenlygram.org/v1/app-policy")!))
+        #endif
     }
+
+    #if !SG_PAYMENTS
+    /// A build that sells nothing reads only the ORIGIN of `public_policy_url`: whatever its path, the
+    /// one endpoint it derives is `/v1/app-policy`. A URL that is not a plain HTTPS URL, an empty
+    /// ring or a damaged key is no configuration at all.
+    func test_inABuildThatSellsNothing_theConfiguredURLOnlyNamesTheOrigin() {
+        let ring = SGEntitlementTestToken.pinned(self.key, kid: "k2026a").keysByKid
+        for accepted in ["https://zenlygram.org/v1/monetization", "https://zenlygram.org/", "https://zenlygram.org", "https://zenlygram.org/v1/app-policy"] {
+            let configuration = SGEntitlementPublicPolicyConfiguration(url: URL(string: accepted)!, keysByKid: ring)
+            XCTAssertEqual(configuration?.origin, "https://zenlygram.org", accepted)
+            XCTAssertEqual(configuration?.appPolicyEndpoint.url.absoluteString, "https://zenlygram.org/v1/app-policy", accepted)
+        }
+        for refused in ["http://zenlygram.org/v1/monetization", "https://user@zenlygram.org/v1/monetization", "https://zenlygram.org/v1/monetization?x=1", "https://zenlygram.org/v1/monetization#f", "ftp://zenlygram.org"] {
+            XCTAssertNil(SGEntitlementPublicPolicyConfiguration(url: URL(string: refused)!, keysByKid: ring), refused)
+        }
+        XCTAssertNil(SGEntitlementPublicPolicyConfiguration(url: URL(string: "https://zenlygram.org/v1/monetization")!, keysByKid: [:]), "an empty ring")
+        XCTAssertNil(SGEntitlementPublicPolicyConfiguration(url: URL(string: "https://zenlygram.org/v1/monetization")!, keysByKid: ["k2026a": Data(repeating: 7, count: 32).base64EncodedString()]), "a damaged key")
+    }
+    #endif
 
     func test_theLegacyAppPolicyEndpointIsDerivedExactlyLikeTheMonetizationOne() {
         let base = URL(string: "https://api.zenlygram.test/v1")!
         let legacy = SGEntitlementPolicyEndpoint.legacyAppPolicy(baseURL: base, timeout: 5, protocolClasses: nil)
         XCTAssertEqual(legacy.url.absoluteString, "https://api.zenlygram.test/v1/app-policy")
         XCTAssertEqual(legacy.accept, SGEntitlementPolicyEndpoint.appPolicyAccept)
+        #if SG_PAYMENTS
         XCTAssertEqual(SGEntitlementPolicyEndpoint.legacy(baseURL: base, timeout: 5, protocolClasses: nil).url.absoluteString, "https://api.zenlygram.test/v1/monetization")
+        #endif
     }
 
     func test_theAppPolicyGETDeclaresItsOwnAcceptAndNothingIdentifying() async {
@@ -306,6 +339,7 @@ final class SGAppUpdatePolicyEndpointTests: XCTestCase {
         XCTAssertTrue(names.filter { $0.hasPrefix("x-") }.isEmpty, "no X-Device-Id / nonce / signature / proof: \(names)")
     }
 
+    #if SG_PAYMENTS
     func test_theTwoEndpointsOfOneOriginAreTwoRequestsWithTwoAccepts() async {
         let monetization = SGEntitlementTestPolicy.make(key: self.key, mode: "free", revision: 0)
         let appUpdate = SGEntitlementTestAppUpdatePolicy.make(key: self.key, revision: 0)
@@ -325,6 +359,7 @@ final class SGAppUpdatePolicyEndpointTests: XCTestCase {
         XCTAssertEqual(accepts.last?.0, "/v1/app-policy")
         XCTAssertEqual(accepts.last?.1, SGEntitlementPolicyEndpoint.appPolicyAccept)
     }
+    #endif
 
     func test_unavailableRateLimitedAndOversizedAnswersAreFailuresNotPolicies() async {
         for status in [503, 429] {

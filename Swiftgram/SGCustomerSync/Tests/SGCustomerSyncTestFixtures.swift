@@ -6,11 +6,14 @@ import XCTest
 /// way by the host script and the Bazel bundle:
 /// - the shared fixtures (`Tests/Fixtures`, vendored from `B/tests/Fixtures/customer-data`);
 /// - the vendored consent tree (`Resources/consent`);
+/// - the consent tree a build without purchase code bundles (`:SGConsentShippedTree`, written by
+///   `Tools/consent-shipped-tree.py`: the current text only);
 /// - the app's string tables (`<lang>.lproj/SGLocalizable.strings`).
-/// `run-core-tests.sh` names the source directories in `SG_CUSTOMER_FIXTURES`,
-/// `SG_CUSTOMER_CONSENT_ROOT` and `SG_CUSTOMER_STRINGS_ROOT`; without them the test bundle's own
-/// resources are used (`SGCustomerSyncCoreTests`: the fixtures and the tables at the bundle root,
-/// the tree inside `SGCustomerSyncResources.bundle/consent`).
+/// `run-core-tests.sh` names the directories in `SG_CUSTOMER_FIXTURES`, `SG_CUSTOMER_CONSENT_ROOT`,
+/// `SG_CUSTOMER_SHIPPED_CONSENT_ROOT` (a tree it generates with the tool) and `SG_CUSTOMER_STRINGS_ROOT`;
+/// without them the test bundle's own resources are used (`SGCustomerSyncCoreTests`: the fixtures and the
+/// tables at the bundle root, the vendored tree inside `SGCustomerSyncResources.bundle/consent`, the
+/// shipped one inside `SGConsentShippedResources.bundle/consent`).
 enum SGCustomerSyncTestFixtures {
     static var fixturesRoot: URL {
         return SGCustomerSyncTestFixtures.root(environment: "SG_CUSTOMER_FIXTURES", inBundle: nil)
@@ -18,6 +21,10 @@ enum SGCustomerSyncTestFixtures {
 
     static var consentRoot: URL {
         return SGCustomerSyncTestFixtures.root(environment: "SG_CUSTOMER_CONSENT_ROOT", inBundle: "SGCustomerSyncResources.bundle/consent")
+    }
+
+    static var shippedConsentRoot: URL {
+        return SGCustomerSyncTestFixtures.root(environment: "SG_CUSTOMER_SHIPPED_CONSENT_ROOT", inBundle: "SGConsentShippedResources.bundle/consent")
     }
 
     static var stringsRoot: URL {
@@ -47,6 +54,17 @@ enum SGCustomerSyncTestFixtures {
             return repository
         case let .failure(problem):
             XCTFail("the vendored consent tree does not load: \(problem.rawValue) (root \(SGCustomerSyncTestFixtures.consentRoot.path))")
+            throw problem
+        }
+    }
+
+    /// The tree a build without purchase code bundles, as the app loads it.
+    static func shippedRepository() throws -> SGConsentTextRepository {
+        switch SGConsentTextRepository.load(rootURL: SGCustomerSyncTestFixtures.shippedConsentRoot) {
+        case let .success(repository):
+            return repository
+        case let .failure(problem):
+            XCTFail("the shipped consent tree does not load: \(problem.rawValue) (root \(SGCustomerSyncTestFixtures.shippedConsentRoot.path))")
             throw problem
         }
     }

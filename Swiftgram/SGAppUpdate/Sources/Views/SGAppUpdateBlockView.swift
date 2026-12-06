@@ -4,8 +4,7 @@ import UIKit
 import SGStrings
 
 // MARK: Zenlygram — the "Update required" screen (update_policy_spec §4f): the title, the text, the
-// device note, the primary store button ("Open App Store", or "Open TestFlight" on a sandbox-receipt
-// build, with the App Store as the fallback when TestFlight is not installed) and the Help link to
+// device note, the primary store button ("Open App Store", the same in every build) and the Help link to
 // zenlygram.org. Not a dead end: the store button and Help always work, and the note says why the
 // store may not offer the update yet (a device below the release's iOS floor — 15.0, and it may
 // rise — or the store's own delay).
@@ -18,7 +17,6 @@ import SGStrings
 final class SGAppUpdateBlockViewModel: ObservableObject {
     enum StoreButton: Equatable {
         case appStore
-        case testFlight
     }
 
     struct Actions {
@@ -40,13 +38,11 @@ final class SGAppUpdateBlockViewModel: ObservableObject {
         self.storeButton = storeButton
     }
 
-    /// `AppUpdate.Required.Button`, or `.TestFlightButton` on a TestFlight build.
+    /// `AppUpdate.Required.Button`.
     var storeButtonTitleKey: String {
         switch self.storeButton {
         case .appStore:
             return "AppUpdate.Required.Button"
-        case .testFlight:
-            return "AppUpdate.Required.TestFlightButton"
         }
     }
 }

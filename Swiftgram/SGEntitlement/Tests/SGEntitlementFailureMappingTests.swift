@@ -55,6 +55,7 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         }
     }
 
+    #if SG_PAYMENTS
     func test_theStableCodeDecidesBeforeTheStatus() {
         // `apple_jws_invalid` is a 401 that has nothing to do with the device session: mapping it
         // into the 401 family would drop a refresh token over Apple's chain check.
@@ -64,6 +65,7 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         XCTAssertEqual(SGEntitlementFailureMapping.classify(status: 503, code: "bind_paused", retryAfter: nil), .refused(.bindPaused))
         XCTAssertEqual(SGEntitlementFailureMapping.classify(status: 503, code: nil, retryAfter: nil), .offline(.serverError))
     }
+    #endif
 
     func test_theSessionLossFamilyDropsOnlyTheRefreshToken() {
         for failure in [SGEntitlementSessionFailure.invalidToken, .expiredToken, .sessionRevoked, .deviceRevoked, .refreshReuse] {
@@ -103,6 +105,7 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         XCTAssertEqual(recovery.message, .linkingUnavailable)
     }
 
+    #if SG_PAYMENTS
     func test_appleConflictsStopRetryingAndAskForHelp() {
         for code in [SGEntitlementRefusalCode.appleEnvironmentMismatch, .appleSubscriptionConflict, .appleJwsInvalid, .appleFamilyShared] {
             let recovery = SGEntitlementFailureMapping.recovery(for: .refused(code))
@@ -111,7 +114,9 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
             XCTAssertEqual(recovery.consequence, .keepEverything)
         }
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_aFamilySharingCopyIsAKnownRefusalNotAnUnknownOne() {
         // The server answers 409 `apple_family_shared` for a FAMILY_SHARED transaction while shared
         // subscriptions are switched off. A build that did not know the code classified it as
@@ -120,7 +125,9 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         XCTAssertEqual(failure, .refused(.appleFamilyShared))
         XCTAssertEqual(SGEntitlementRefusalCode.appleFamilyShared.rawValue, "apple_family_shared")
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_onlyTheTwoTransientRefusalsAreRetried_everyOtherRefusalStops() {
         // The attach outbox derives "stuck" from this table: a refusal the server would only repeat
         // is not helped by one more attempt. Only the two genuinely transient answers back off.
@@ -137,7 +144,9 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         }
         XCTAssertEqual(SGEntitlementFailureMapping.recovery(for: .unknownRefusal(code: "invented_tomorrow", status: 409)).retry, .stop)
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_everyTrialRefusalHasItsOwnMessageSoItIsNeverADeadEnd() {
         let expected: [SGEntitlementRefusalCode: SGEntitlementMessage] = [
             .trialAlreadyUsed: .trialAlreadyUsed,
@@ -150,7 +159,9 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
             XCTAssertEqual(SGEntitlementFailureMapping.recovery(for: .refused(code)).message, message)
         }
     }
+    #endif
 
+    #if SG_PAYMENTS
     func test_aDisabledTrialIsAKnownRefusalWithItsOwnCopyAndNothingToRetry() {
         // The server answers 409 `trial_disabled` while the policy is paid but the operator has not
         // enabled the server's trial. Not an outage ("temporarily unavailable"), not a consumed
@@ -164,6 +175,7 @@ final class SGEntitlementFailureMappingTests: XCTestCase {
         XCTAssertNotEqual(recovery.message, .trialUnavailable, "not the outage copy")
         XCTAssertEqual(SGEntitlementMessage.trialNotOffered.localizationKey, "Entitlement.Message.TrialNotOffered")
     }
+    #endif
 
     func test_anUnknownStableCodeIsTreatedLikeAnyOtherRefusal() {
         let recovery = SGEntitlementFailureMapping.recovery(for: .unknownRefusal(code: "invented_tomorrow", status: 422))

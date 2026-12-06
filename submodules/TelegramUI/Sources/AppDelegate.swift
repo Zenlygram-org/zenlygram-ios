@@ -1,6 +1,4 @@
 // MARK: Swiftgram
-import StoreKit
-import SGIAP
 import SGAPI
 import SGDeviceToken
 import SGAPIToken
@@ -11,7 +9,6 @@ import SGAPIWebSettings
 import SGLogging
 import SGStrings
 import SGSimpleSettings
-import SGAutoProxy
 import SGAutoAccept
 import SGAccountCleanup
 import SGCallRecordingDelivery
@@ -683,11 +680,10 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.buildConfig = buildConfig
 
         // MARK: Zenlygram — the app-update presenter (update_policy_spec §4e–h): what it needs from the app,
-        // installed before any root exists, so the first frame already knows the QA override and the TestFlight
-        // variant. No I/O here; the shared context is resolved when a closure runs.
+        // installed before any root exists, so the first frame already knows the QA override. No I/O here; the
+        // shared context is resolved when a closure runs.
         SGAppUpdate.shared.configure(environment: SGAppUpdateEnvironment(
             isAppStoreBuild: buildConfig.isAppStoreBuild,
-            isSandboxReceipt: Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt",
             presentation: { [weak self] in
                 guard let presentationData = self?.sgAppUpdateSharedContext?.currentPresentationData.with({ $0 }) else {
                     return SGAppUpdatePresentation(theme: defaultPresentationTheme, fontSize: .regular, lang: "en")
@@ -700,16 +696,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 } else if let url = URL(string: "itms-apps://itunes.apple.com/app/id\(buildConfig.appStoreId)") {
                     UIApplication.shared.open(url, options: [:], completionHandler: nil)
                 }
-            },
-            openTestFlightPage: { completion in
-                // TestFlight's page of this app; `false` when nothing handles the scheme (TestFlight not installed) —
-                // the presenter then opens the App Store. `open`'s own answer: no `canOpenURL`, so no
-                // LSApplicationQueriesSchemes entry.
-                guard let url = URL(string: "itms-beta://beta.itunes.apple.com/v1/app/\(buildConfig.appStoreId)") else {
-                    completion(false)
-                    return
-                }
-                UIApplication.shared.open(url, options: [:], completionHandler: completion)
             },
             openURL: { [weak self] url in
                 if let sharedContext = self?.sgAppUpdateSharedContext {
@@ -848,9 +834,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         isDebugConfiguration = true
         #endif
         
-        if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" {
-            isDebugConfiguration = true
-        }
+        // MARK: Zenlygram — upstream also turned file logging on for a sandbox receipt (TestFlight and
+        // App Review). Zenlygram behaves the same in review and on the App Store: no receipt check.
         
         if isDebugConfiguration || buildConfig.isInternalBuild {
             LoggingSettings.defaultSettings = LoggingSettings(logToFile: true, logToConsole: false, redactSensitiveData: true)
@@ -858,7 +843,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             LoggingSettings.defaultSettings = LoggingSettings(logToFile: false, logToConsole: false, redactSensitiveData: true)
         }
         
+        // MARK: Zenlygram — the UI-test launch arguments exist only in a DEBUG build (the UI tests run on
+        // debug_sim_arm64); a release binary neither reads nor contains them.
+        #if DEBUG
         let isUITest = CommandLine.arguments.contains("--ui-test")
+        #else
+        // Not a literal `false`: the release paths below must not read as dead code (-warnings-as-errors).
+        let isUITest = sgReleaseIsUITestLaunch()
+        #endif
 
         let rootPath: String
         if isUITest {
@@ -1248,6 +1240,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         telegramUIDeclareEncodables()
         initializeAccountManagement()
 
+        #if DEBUG
         if isUITest,
            let deleteIdx = CommandLine.arguments.firstIndex(of: "--delete-test-account"),
            deleteIdx + 1 < CommandLine.arguments.count
@@ -1283,6 +1276,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
             return true
         }
+        #endif
 
         let pushRegistry = PKPushRegistry(queue: .main)
         if #available(iOS 9.0, *) {
@@ -1441,7 +1435,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
-            SGAutoProxyManager.shared.start(sharedContext: sharedApplicationContext.sharedContext)
             #if SG_LENTA
             // Zenlygram — a logged-out account's Lenta client, runtime and AccountContext stop with it.
             SGFeedAccountLifecycle.start(sharedContext: sharedApplicationContext.sharedContext)
@@ -3783,42 +3776,7 @@ final class UpdateSettings: Codable, Equatable {
     }
 }
 
-// MARK: Swiftgram
-@available(iOS 13.0, *)
-extension AppDelegate {
-
-    func getPrimaryContext(anyContext context: AccountContext, fallbackToCurrent: Bool = false) async -> AccountContext {
-        var primaryUserId: Int64 = Int64(SGSimpleSettings.shared.primaryUserId) ?? 0
-        if primaryUserId == 0 {
-            primaryUserId = context.account.peerId.id._internalGetInt64Value()
-        }
-
-        var primaryContext = try? await getContextForUserId(context: context, userId: primaryUserId).awaitable()
-        if let primaryContext = primaryContext {
-            SGLogger.shared.log("SGIAP", "Got primary context for user id: \(primaryContext.account.peerId.id._internalGetInt64Value())")
-            return primaryContext
-        } else {
-            primaryContext = context
-            let newPrimaryUserId = context.account.peerId.id._internalGetInt64Value()
-            SGLogger.shared.log("SGIAP", "Primary context for user id \(primaryUserId) is nil! Falling back to current context with user id: \(newPrimaryUserId)")
-            return context
-        }
-    }
-    
-    func sendReceiptForVerification(primaryContext: AccountContext) async {
-        // MARK: Zenlygram — the Swiftgram backend is not used: the App Store receipt never
-        // leaves the device.
-        SGLogger.shared.log("SGIAP", "Receipt verification skipped: remote backend disabled")
-    }
-    
-    // MARK: Zenlygram — what used to be the Swiftgram status lookup (an IQTP query to the Swiftgram
-    // bot) is now the entitlement refresh. The name is kept so the SGIAP purchase path keeps calling
-    // the same thing; the body is the only part that changed.
-    //
-    // Fire and forget: `refresh(trigger:)` never blocks, it is rate-limited by the scheduler's own
-    // budget, and a failure is silent — a 5xx, a timeout or a 401 is "offline", never
-    // "unsubscribed", and can never reduce what the user may do (invariant I2).
-    func fetchSGStatus(primaryContext: AccountContext) async {
-        SGEntitlement.shared.storeKitTransactionsDidChange()
-    }
+/// A release build has no UI-test launch mode (the UI tests run on debug_sim_arm64).
+private func sgReleaseIsUITestLaunch() -> Bool {
+    return false
 }

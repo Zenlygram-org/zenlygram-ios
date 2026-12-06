@@ -15,8 +15,10 @@ import TelegramUIPreferences
 // Optional
 import SGSimpleSettings
 import SGLogging
+#if SG_PAYMENTS
 import SGIAP
 import SGPayWall
+#endif
 import SGEntitlement
 import SGAppUpdateUI
 import OverlayStatusController
@@ -33,7 +35,6 @@ private enum SGDebugControllerSection: Int32, SGItemListSection {
 private enum SGDebugDisclosureLink: String {
     case sessionBackupManager
     case messageFilter
-    case debugIAP
 }
 
 private enum SGDebugActions: String {
@@ -41,9 +42,11 @@ private enum SGDebugActions: String {
     case fileManager
     case clearRegDateCache
     case clearOutgoingTranslationLanguageCache
+    #if SG_PAYMENTS
     case restorePurchases
     case setIAP
     case resetIAP
+    #endif
 }
 
 private enum SGDebugToggles: String {
@@ -85,6 +88,7 @@ private func SGDebugControllerEntries(presentationData: PresentationData) -> [SG
     }
     #endif
     
+    #if SG_PAYMENTS
     entries.append(.action(id: id.count, section: .base, actionType: .restorePurchases, text: "PayWall.RestorePurchases".i18n(presentationData.strings.baseLanguageCode), kind: .generic))
     #if DEBUG
     entries.append(.action(id: id.count, section: .base, actionType: .setIAP, text: "Set Pro", kind: .generic))
@@ -94,6 +98,7 @@ private func SGDebugControllerEntries(presentationData: PresentationData) -> [SG
     // subscription cannot be reset from the device anyway — the App Store owns
     // `Transaction.currentEntitlements`. What this row does reset is the LOCAL purchase-flow state.
     entries.append(.action(id: id.count, section: .base, actionType: .resetIAP, text: "Reset purchase state", kind: .destructive))
+    #endif
     #endif
 
     entries.append(.toggle(id: id.count, section: .notifications, settingName: .legacyNotificationsFix, value: SGSimpleSettings.shared.legacyNotificationsFix, text: "[OLD] Fix empty notifications", enabled: true))
@@ -203,6 +208,7 @@ public func sgDebugController(context: AccountContext) -> ViewController {
                 nil)
             }
             #endif
+        #if SG_PAYMENTS
         case .restorePurchases:
             // The locale argument used to be passed as a FORMAT ARGUMENT (`i18n(args:)`), so this
             // toast always rendered in English. It is the locale.
@@ -241,6 +247,7 @@ public func sgDebugController(context: AccountContext) -> ViewController {
             #else
             break
             #endif
+        #endif
         }
     })
     

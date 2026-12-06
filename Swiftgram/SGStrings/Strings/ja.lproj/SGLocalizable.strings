@@ -1,4 +1,3 @@
-"Settings.ContentSettings" = "コンテンツの設定";
 
 "Settings.Tabs.Header" = "タブ";
 "Settings.Tabs.HideTabBar" = "タブバーを非表示にする";
@@ -87,7 +86,6 @@
 "Common.StarsUnavailable" = "ZenlygramではTelegram Starsを購入できません。";
 "Common.UpdateOS" = "iOSの更新が必要です";
 
-"Message.HoldToShowOrReport" = "表示または報告するために押し続ける。";
 
 "Auth.AccountBackupReminder" = "バックアップアクセス方法があることを確認してください。SMS用のSIMを保持するか、追加のセッションにログインしてロックアウトを避けてください。";
 "Auth.UnofficialAppCodeTitle" = "テレグラムの公式アプリでのみログインコードを取得できます";

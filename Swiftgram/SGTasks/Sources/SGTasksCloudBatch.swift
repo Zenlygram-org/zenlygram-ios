@@ -34,7 +34,9 @@ extension SGTasksCloudRepository {
     static let initialBatchByteBudget = 65536
     /// Halving stops here: at or below the reserves every batch is one entry.
     static let minimumBatchByteBudget = 1024
-    /// Room kept for the sponsor `creation_proof` (a JWS of at most 32 KiB) when a create is in it.
+    /// Room kept in a batch that holds a create: a build that sells (`SG_PAYMENTS`) may add the
+    /// sponsor `creation_proof` (a JWS of at most 32 KiB) at send. A build that sells nothing sends
+    /// no proof but keeps the same room, so both builds cut the same entries into the same batches.
     static let creationProofReserve = 34000
     static let batchEnvelopeReserve = 1024
     static let batchSuccessesToGrow = 3

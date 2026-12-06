@@ -20,7 +20,6 @@ final class SGEntitlementCapabilityTests: XCTestCase {
         XCTAssertEqual(SGEntitlementGatedAction.createVaultEntry.capability, .vault)
         XCTAssertEqual(SGEntitlementGatedAction.createChatLockPincode.capability, .chatLock)
         XCTAssertEqual(SGEntitlementGatedAction.createTask.capability, .tasks)
-        XCTAssertEqual(SGEntitlementGatedAction.useAIAssistant.capability, .ai)
         XCTAssertEqual(SGEntitlementGatedAction.createRetainedHistoryRecord.capability, .editHistory)
         XCTAssertEqual(Set(SGEntitlementGatedAction.allCases.map { $0.capability }).count, SGEntitlementGatedAction.allCases.count)
     }
@@ -54,6 +53,7 @@ final class SGEntitlementCapabilityTests: XCTestCase {
         XCTAssertFalse(SGEntitlementState.degraded(reason: .lapsed).has(.vault))
     }
 
+    #if SG_PAYMENTS
     func test_everyDegradedReasonHasAMessageKey() {
         for reason in SGEntitlementDegradedReason.allCases {
             XCTAssertFalse(SGEntitlementMessage.forDegraded(reason).localizationKey.isEmpty)
@@ -62,6 +62,7 @@ final class SGEntitlementCapabilityTests: XCTestCase {
         XCTAssertEqual(SGEntitlementMessage.forDegraded(.stale), .reconnectToRestore, "'reconnect to restore Pro', never 'your subscription ended'")
         XCTAssertEqual(SGEntitlementMessage.forDegraded(.noToken), .notLinked)
     }
+    #endif
 }
 
 extension SGEntitlementCapabilityTests {

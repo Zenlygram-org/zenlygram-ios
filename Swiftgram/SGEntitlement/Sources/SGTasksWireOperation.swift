@@ -288,8 +288,8 @@ extension SGTasksWire {
     }
 
     /// The `mutation` object of `POST /v1/tasks/mutations` — business identity plus operation, and
-    /// nothing transport-related: `creation_proof` and every credential are chosen per attempt by
-    /// the transport and are never part of this value, its bytes or its hash.
+    /// nothing transport-related: every credential and, in a build that sells, the `creation_proof`
+    /// are chosen per attempt by the transport and are never part of this value, its bytes or its hash.
     ///
     /// SEALED: `wireJSON` is computed once, here, and is exactly what every attempt sends. Persist
     /// those bytes and restore with `init(wireJSON:)`; the business identity can never drift.

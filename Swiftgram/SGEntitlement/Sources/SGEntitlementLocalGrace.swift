@@ -1,5 +1,9 @@
 import Foundation
 
+// A build that sells only (`SG_PAYMENTS`, //Telegram:paymentsSetting): the paid-mode local grace and its paid-mode mark. A build that sells
+// nothing compiles none of this file (App Store Guideline 5.6).
+#if SG_PAYMENTS
+
 /// Zenlygram — the local grace: **everything is free for a number of days after first launch,
 /// then Pro** — in PAID mode only. While the signed monetization policy is free
 /// (`SGEntitlementPolicy`) the evaluator never consults it and no "free until" date is shown; it
@@ -192,3 +196,5 @@ public struct SGEntitlementPaidModeMark: Codable, Equatable {
         self.firstPaidPolicyAt = firstPaidPolicyAt
     }
 }
+
+#endif

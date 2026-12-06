@@ -10,6 +10,7 @@ import SGCustomerSyncViewsPreview
 //
 // Launch arguments (NSArgumentDomain): `-scenario <SGCustomerSyncPreviewScenario rawValue>` opens that scenario;
 // `-lang uz|ru|en` picks the language (default en). Without `-scenario` it lists every scenario. Taps are only logged.
+// `-held 1` renders the captions of a build that cannot sell through the App Store (no subscription is named).
 @main
 final class SGCustomerSyncPreviewHostAppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
