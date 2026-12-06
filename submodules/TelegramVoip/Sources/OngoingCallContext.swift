@@ -922,9 +922,20 @@ public final class OngoingCallContext {
     
     private let audioDevice: AudioDevice?
     
+    // Zenlygram — library versions this build must not offer for 1:1 calls. The pinned tgcalls runs 14.0.0
+    // (InstanceV2CompatImpl) with 13.0.0's signaling framing (gzip over SCTP). Since tgcalls d96e244
+    // (2026-11-07) 14.0.0 speaks 8.0.0's framing, and Telegram's server serves 14.0.0 to one end of a call
+    // and 8.0.0 to the other, so a 14.0.0 call from this build exchanges no signaling at all: every peer
+    // packet fails to parse (PARSE_FAILED) and the call stays at "Connecting". Not offering 14.0.0 leaves the
+    // server a version both ends run the same way, as for any client older than 14.0.0. Drop this filter
+    // when the tgcalls pin includes d96e244.
+    static let versionsNotOffered: Set<String> = ["14.0.0"]
+
     public static func versions(includeExperimental: Bool, includeReference: Bool) -> [(version: String, supportsVideo: Bool)] {
         var result: [(version: String, supportsVideo: Bool)] = []
-        result.append(contentsOf: OngoingCallThreadLocalContextWebrtc.versions(withIncludeReference: includeReference).map { version -> (version: String, supportsVideo: Bool) in
+        result.append(contentsOf: OngoingCallThreadLocalContextWebrtc.versions(withIncludeReference: includeReference).filter { version in
+            return !OngoingCallContext.versionsNotOffered.contains(version)
+        }.map { version -> (version: String, supportsVideo: Bool) in
             return (version, true)
         })
         return result
