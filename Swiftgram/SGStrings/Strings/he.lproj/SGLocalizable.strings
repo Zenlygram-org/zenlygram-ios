@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "הצג שמות כרטיסיות";
 
 "Settings.Folders.BottomTab" = "תיקיות בתחתית";
-"Settings.Folders.BottomTabStyle" = "סגנון תיקיות תחתון";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "טלגרם";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "להסתיר \"%@\"";
 "Settings.Folders.RememberLast" = "פתח את התיקיה האחרונה";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "השתמש ב-DNS של המערכת";
 "ProxySettings.UseSystemDNS.Notice" = "השתמש ב-DNS של המערכת כדי לעקוף זמן תגובה אם אין לך גישה ל-Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "אין **צורך** ב%@!";
 "Common.RestartRequired" = "נדרש הפעלה מחדש";
 "Common.RestartNow" = "הפעל מחדש עכשיו";
 "Common.OpenTelegram" = "פתח טלגרם";
-"Common.UseTelegramForPremium" = "לא ניתן לרכוש Telegram Premium ב־Zenlygram.";
 "Common.StarsUnavailable" = "לא ניתן לרכוש Telegram Stars ב־Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "ודא שיש לך שיטת גישה לגיבוי. שמור כרטיס SIM ל-SMS או פתח סשן נוסף כדי למנוע חסימה.";
 "Auth.UnofficialAppCodeTitle" = "תוכל לקבל את הקוד רק דרך האפליקציה הרשמית";
 
-"Settings.SmallReactions" = "תגובות קטנות";
 "Settings.HideReactions" = "הסתר תגובות";
 
 "ContextMenu.SaveToCloud" = "שמור בענן";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "כוח מיקרופון המכשיר";
 "Settings.forceBuiltInMic.Notice" = "אם מופעל, האפליקציה תשתמש רק במיקרופון המכשיר גם כאשר אוזניות מחוברות.";
-
-"Settings.hideChannelBottomButton" = "הסתר פאנל תחתון של ערוץ";
 
 "Settings.CallConfirmation" = "אישור שיחה";
 "Settings.CallConfirmation.Notice" = "Zenlygram יבקש את אישורך לפני ביצוע שיחה.";

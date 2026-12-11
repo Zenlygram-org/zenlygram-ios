@@ -35,7 +35,12 @@ final class SGTasksRotationGateTests: XCTestCase {
         let account = self.account
         await gate.acquire(accountPeerId: account) // a Tasks attempt is presenting tok-1
         let rotation = Task {
-            await client.rotateEntitlement(credential: SGEntitlementSessionCredential(accountPeerId: account, refreshToken: "tok-1"), pushToken: nil)
+            #if SG_PAYMENTS
+            return await client.rotateEntitlement(credential: SGEntitlementSessionCredential(accountPeerId: account, refreshToken: "tok-1"), pushToken: nil)
+            #else
+            // A build that sells nothing rotates without a push token, always.
+            return await client.rotateEntitlement(credential: SGEntitlementSessionCredential(accountPeerId: account, refreshToken: "tok-1"))
+            #endif
         }
         for _ in 0 ..< 2000 where gate.state(accountPeerId: account).waiting == 0 {
             try await Task.sleep(nanoseconds: 1_000_000)

@@ -9,10 +9,15 @@ swift_library(
     # Zenlygram — SG_LENTA only switches the launch sweep of the optional feature's storage from
     # "remove everything" (builds without it) to "remove signed-out accounts". No feature module is
     # linked here: the cleanup works on neutral Keychain / folder names.
+    # SG_PAYMENTS (//Telegram:paymentsSetting, Guideline 5.6) compiles the accessibility sweep of the
+    # Accounts Backup Keychain store: its only screen is in SGProUI, which only a build that sells links.
     copts = [
         "-warnings-as-errors",
     ] + select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
+        "//conditions:default": [],
+    }) + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
     }),
     deps = [
@@ -25,7 +30,6 @@ swift_library(
         "//Swiftgram/SGTasks:SGTasks",
         "//Swiftgram/SGChatLock:SGChatLock",
         "//Swiftgram/SGSecretVault:SGSecretVault",
-        "//Swiftgram/SGKeychainBackupManager:SGKeychainBackupManager",
         # Zenlygram — call recordings outlive every Postbox, so the last logout wipes them here.
         "//Swiftgram/SGCallRecording:SGCallRecording",
         # Zenlygram — and a recording being deleted here may have an upload to Saved Messages in
@@ -36,7 +40,11 @@ swift_library(
         "//Swiftgram/SGEntitlement:SGEntitlement",
         # Zenlygram — the app-group container is one of the roots SGFeatureStorageCleanup sweeps.
         "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
-    ],
+    ] + select({
+        # Zenlygram — the Accounts Backup Keychain store (a build that sells only, see copts).
+        "//Telegram:paymentsSetting": ["//Swiftgram/SGKeychainBackupManager:SGKeychainBackupManager"],
+        "//conditions:default": [],
+    }),
     visibility = [
         "//visibility:public",
     ],

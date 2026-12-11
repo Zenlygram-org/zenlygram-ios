@@ -168,17 +168,23 @@ class IapsCheckTests(unittest.TestCase):
         self.assertEqual(failures, 1, output)
         self.assertIn("payments off: no 'org.zenlygram.ios.pro.' string in the binaries expected; {} in Widget".format(shipped_monthly), output)
 
-    def test_the_tracked_template_ids_are_the_shipped_family(self):
-        # D12: the GPL-published template ships the ON pair; its ids must be the family ipa_check derives
-        # from its own bundle_id, or the pre-upload gate and the preflight would judge different strings.
+    def test_the_tracked_template_sells_nothing(self):
+        # The GPL-published template is the configuration of a build that sells nothing: the off pair, so the
+        # pre-upload gate runs its no-purchase-code checks on what it describes, and a binary built from it must
+        # carry no id of the bundle's Pro family at all.
         template_path = Path(__file__).resolve().parents[2] / "zenlygram-appstore.json"
         template = json.loads(template_path.read_text(encoding="utf-8"))
+        sg_config = ipa_check.configuration_sg_config(template)
+        self.assertTrue(ipa_check.builds_without_payments(sg_config))
+        self.assertEqual(sg_config["iaps"], [])
+        self.assertIs(sg_config["apple_backend_enabled"], False)
+        self.assertEqual(sg_config["consent_mode"], ipa_check.CONSENT_MODE)
         prefix = ipa_check.pro_product_id_prefix(template["bundle_id"])
-        self.assertEqual(prefix, "org.zenlygram.ios.pro.")
-        iaps = ipa_check.configuration_sg_config(template)["iaps"]
-        self.assertEqual(iaps, [prefix + "monthly", prefix + "yearly"])
-        for item in iaps:
-            self.assertTrue(ipa_check.pro_product_id_pattern(template["bundle_id"]).fullmatch(item.encode("ascii")), item)
+        self.assertNotIn(prefix, template["sg_config"])
+        self.app.framework("Core", compiled_sg_config(False, []))
+        failures, output = run_check(self.app, False, [], bundle_id=template["bundle_id"])
+        self.assertEqual(failures, 0, output)
+        self.assertIn("payments off", output)
 
     def test_off_pair_fails_when_the_configuration_still_lists_ids(self):
         self.app.framework("Core", compiled_sg_config(False, []))

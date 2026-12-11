@@ -57,7 +57,6 @@ final class SGConsentStoreTests: XCTestCase {
         XCTAssertEqual(SGCustomerStoreKey.bindRefused(tg: 555000111, authority: a).name, "zg.cs.bind_refused.v1.555000111@zenlygram.org")
         XCTAssertEqual(SGCustomerStoreKey.linkEnded(tg: 555000111, authority: a).name, "zg.cs.link_ended.v1.555000111@zenlygram.org")
         XCTAssertEqual(SGCustomerStoreKey.deletion(tg: 555000111, authority: a).name, "zg.cs.delete.v1.555000111@zenlygram.org")
-        XCTAssertEqual(SGCustomerStoreKey.deletedNotice(tg: 555000111).name, "zg.cs.deleted_notice.v1.555000111")
         XCTAssertEqual(SGCustomerStoreKey.autoLink(tg: 555000111, authority: a).name, "zg.autolink.v1.555000111@zenlygram.org")
         XCTAssertEqual(SGCustomerStoreKey.autoLinkInstall(authority: a).name, "zg.autolink.install.v1@zenlygram.org")
         XCTAssertEqual(SGCustomerStoreKey.budget(route: .sync, authority: a).name, "zg.cs.budget.v1.sync@zenlygram.org")
@@ -86,9 +85,8 @@ final class SGConsentStoreTests: XCTestCase {
         XCTAssertEqual(self.notified, [self.tg])
     }
 
-    func testAGrantWritesRecordAndOutboxBeforeReturningAndClearsNoticesAndSuppression() throws {
+    func testAGrantWritesRecordAndOutboxBeforeReturningAndClearsTheNoticeAndSuppression() throws {
         XCTAssertNoThrow(try self.store.setString("reconsent", for: .notice(tg: self.tg)).get())
-        XCTAssertNoThrow(try self.store.setDeletedNotice(tg: self.tg, at: self.start).get())
         for authority in [self.authority, self.otherAuthority] {
             XCTAssertNoThrow(try self.store.setJSONObject(["v": 1, "failures": 2, "suppressed": "user_unlink"], for: .autoLink(tg: self.tg, authority: authority)).get())
         }
@@ -112,7 +110,6 @@ final class SGConsentStoreTests: XCTestCase {
         XCTAssertEqual(self.defaults.stringArray(forKey: "zg.consent.outbox.v1.555000111"), [String(decoding: event.encoded(), as: UTF8.self)])
 
         XCTAssertNil(self.defaults.object(forKey: "zg.cs.notice.v1.555000111"))
-        XCTAssertNil(self.defaults.object(forKey: "zg.cs.deleted_notice.v1.555000111"))
         for authority in [self.authority, self.otherAuthority] {
             let autoLink = try XCTUnwrap(self.store.jsonObject(.autoLink(tg: self.tg, authority: authority)))
             XCTAssertNil(autoLink["suppressed"], "a new grant lifts the Unlink suppression")
@@ -177,12 +174,11 @@ final class SGConsentStoreTests: XCTestCase {
 
     // MARK: - Decline
 
-    func testAnOptionalDeclineIsRecordedAndARequiredDeclinePersistsNothing() throws {
-        XCTAssertEqual(self.failure(self.store.decline(tg: self.tg, mode: .required)), .notAllowed)
+    func testADeclineIsRecordedAndNeverUploaded() throws {
         XCTAssertEqual(self.consentKeys(), [])
         XCTAssertEqual(self.notified, [])
 
-        XCTAssertNoThrow(try self.store.decline(tg: self.tg, mode: .optional).get())
+        XCTAssertNoThrow(try self.store.decline(tg: self.tg).get())
         let record = try XCTUnwrap(self.store.record(tg: self.tg))
         XCTAssertEqual(record.state, .declined)
         XCTAssertEqual(record.consentMode, .optional)
@@ -193,7 +189,7 @@ final class SGConsentStoreTests: XCTestCase {
 
         // Not from granted: that needs a withdraw, which the server learns about.
         _ = try self.store.grant(tg: self.tg, text: self.uzText, mode: .optional, appVersion: "1", now: self.start).get()
-        XCTAssertEqual(self.failure(self.store.decline(tg: self.tg, mode: .optional)), .notAllowed)
+        XCTAssertEqual(self.failure(self.store.decline(tg: self.tg)), .notAllowed)
         XCTAssertEqual(self.store.record(tg: self.tg)?.state, .granted)
     }
 
@@ -230,7 +226,7 @@ final class SGConsentStoreTests: XCTestCase {
 
     func testAWithdrawNeedsAGrant() throws {
         XCTAssertEqual(self.failure(self.store.withdraw(tg: self.tg, authority: self.authority, mode: .optional, locale: .uz, appVersion: "1", now: self.start)), .notAllowed)
-        XCTAssertNoThrow(try self.store.decline(tg: self.tg, mode: .optional).get())
+        XCTAssertNoThrow(try self.store.decline(tg: self.tg).get())
         XCTAssertEqual(self.failure(self.store.withdraw(tg: self.tg, authority: self.authority, mode: .optional, locale: .uz, appVersion: "1", now: self.start)), .notAllowed)
     }
 
@@ -285,7 +281,7 @@ final class SGConsentStoreTests: XCTestCase {
         self.notified = []
         XCTAssertFalse(self.store.isReadable)
         XCTAssertEqual(self.failure(self.store.grant(tg: self.tg, text: self.uzText, mode: .required, appVersion: "1", now: self.start)), .unreadable)
-        XCTAssertEqual(self.failure(self.store.decline(tg: self.tg, mode: .optional)), .unreadable)
+        XCTAssertEqual(self.failure(self.store.decline(tg: self.tg)), .unreadable)
         XCTAssertEqual(self.failure(self.store.withdraw(tg: self.tg, authority: self.authority, mode: .required, locale: .uz, appVersion: "1", now: self.start)), .unreadable)
         XCTAssertEqual(self.failure(self.store.markWithdrawnRemote(tg: self.tg, effectiveAt: "2026-11-02T00:00:00Z")), .unreadable)
         XCTAssertEqual(self.failure(self.store.markNeedsReconsent(tg: self.tg, notice: .reconsent)), .unreadable)
@@ -295,9 +291,8 @@ final class SGConsentStoreTests: XCTestCase {
         XCTAssertEqual(self.failure(self.store.setString("x", for: .consentsSent(tg: self.tg, authority: self.authority))), .unreadable)
         XCTAssertEqual(self.failure(self.store.setJSONObject(["v": 1], for: .hints(authority: self.authority))), .unreadable)
         XCTAssertEqual(self.failure(self.store.setBindRefused(tg: self.tg, authority: self.authority, consentId: grant.consentId)), .unreadable)
-        XCTAssertEqual(self.failure(self.store.setDeletedNotice(tg: self.tg, at: self.start)), .unreadable)
         XCTAssertEqual(self.failure(self.store.purge(tg: self.tg)), .unreadable)
-        XCTAssertEqual(self.failure(self.store.resetForDebug(tg: self.tg)), .unreadable)
+        XCTAssertEqual(self.failure(self.store.removeRetiredKeys()), .unreadable)
         XCTAssertEqual(self.allKeys(), before, "nothing changed")
         XCTAssertEqual(self.notified, [])
         XCTAssertEqual(self.store.record(tg: self.tg)?.state, .granted)
@@ -451,7 +446,6 @@ final class SGConsentStoreTests: XCTestCase {
                 XCTAssertNoThrow(try self.store.setJSONObject(["v": 1, "failures": 0], for: .autoLink(tg: account, authority: authority)).get())
             }
             XCTAssertNoThrow(try self.store.markNeedsReconsent(tg: account, notice: .linkEnded).get())
-            XCTAssertNoThrow(try self.store.setDeletedNotice(tg: account, at: self.start).get())
         }
         let markedGrant = try XCTUnwrap(self.store.latestGrant(tg: self.tg))
         XCTAssertNoThrow(try self.store.markRejected(tg: self.tg, authority: self.authority, id: markedGrant.consentId, code: "consent_scopes_mismatch").get())
@@ -459,11 +453,11 @@ final class SGConsentStoreTests: XCTestCase {
         XCTAssertNoThrow(try self.store.setJSONObject(["count": 1], for: .budget(route: .events, authority: self.authority)).get())
         XCTAssertNoThrow(try self.store.setJSONObject(["flush_interval_s": 300], for: .hints(authority: self.authority)).get())
         XCTAssertEqual(self.store.knownTelegramUserIds(), [self.tg, other])
-        // Per account: record, outbox, notice, deleted notice + 7 keys at each of the 2 authorities;
-        // the rejected marks of the purged account.
-        XCTAssertEqual(self.keys(of: self.tg).count, 19)
+        // Per account: record, outbox, notice + 7 keys at each of the 2 authorities; the rejected marks of
+        // the purged account.
+        XCTAssertEqual(self.keys(of: self.tg).count, 18)
         let otherKeysBefore = self.keys(of: other)
-        XCTAssertEqual(otherKeysBefore.count, 18)
+        XCTAssertEqual(otherKeysBefore.count, 17)
         self.notified = []
 
         XCTAssertNoThrow(try self.store.purge(tg: self.tg).get())
@@ -482,12 +476,32 @@ final class SGConsentStoreTests: XCTestCase {
         // Purging an account with nothing left changes nothing and posts nothing.
         XCTAssertNoThrow(try self.store.purge(tg: self.tg).get())
         XCTAssertEqual(self.notified, [self.tg])
+    }
 
-        // The deletion flow writes the deleted notice AFTER its purge, so it survives.
-        XCTAssertNoThrow(try self.store.setDeletedNotice(tg: self.tg, at: self.start.addingTimeInterval(5)).get())
-        XCTAssertEqual(self.store.deletedNotice(tg: self.tg), "2026-11-01T09:00:05Z")
-        XCTAssertNoThrow(try self.store.clearDeletedNotice(tg: self.tg).get())
-        XCTAssertNil(self.store.deletedNotice(tg: self.tg))
+    func testTheRetiredKeysGoForEveryAccountAndNothingElse() throws {
+        // `zg.cs.deleted_notice.v1.<tg>`: written after an erasure by builds before 2026-12-11, read by none now.
+        let other: Int64 = 5_550_001_110
+        let retired = ["zg.cs.deleted_notice.v1.555000111", "zg.cs.deleted_notice.v1.5550001110"]
+        for key in retired {
+            self.defaults.set("2026-11-01T09:00:05Z", forKey: key)
+        }
+        _ = try self.store.grant(tg: other, text: self.uzText, mode: .optional, appVersion: "1", now: self.start).get()
+        XCTAssertNoThrow(try self.store.markNeedsReconsent(tg: other, notice: .reconsent).get())
+        XCTAssertNoThrow(try self.store.setJSONObject(["flush_interval_s": 300], for: .hints(authority: self.authority)).get())
+        let kept = self.consentKeys().filter { !retired.contains($0) }
+        XCTAssertEqual(Set(self.consentKeys()).intersection(retired), Set(retired))
+        self.notified = []
+
+        self.readable = false
+        XCTAssertEqual(self.failure(self.store.removeRetiredKeys()), .unreadable)
+        XCTAssertEqual(Set(self.consentKeys()).intersection(retired), Set(retired), "nothing goes while unreadable")
+        self.readable = true
+        XCTAssertNoThrow(try self.store.removeRetiredKeys().get())
+        XCTAssertEqual(self.consentKeys(), kept, "every retired key, of every account, and nothing else")
+        XCTAssertEqual(self.store.storedNotice(tg: other), .reconsent)
+        XCTAssertNoThrow(try self.store.removeRetiredKeys().get())
+        XCTAssertEqual(self.consentKeys(), kept, "again: nothing left to remove")
+        XCTAssertEqual(self.notified, [], "no build reads them, so nothing is posted")
     }
 
     func testTheManagedKeysAreWrittenOnlyByTheirOperations() {

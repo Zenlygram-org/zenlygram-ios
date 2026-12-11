@@ -231,7 +231,7 @@ final class AuthorizedApplicationContext {
             
             strongSelf.notificationController.updateIsTemporaryHidden(hasContext)
             
-            // Zenlygram — a consent wall removed by anything but its presenter is presented again (design 40 §5.1).
+            // Zenlygram — a consent prompt removed by anything but its presenter is cleared, not asked again (design 40 §5.1).
             SGCustomerSync.shared.rootOverlaysChanged(accountPeerId: strongSelf.context.account.peerId.toInt64())
             // Zenlygram — the "Update required" block comes back when removed and stays above the wall
             // (update_policy_spec §4f); a call screen is above both (`SGCallScreenPlacement`).

@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "顯示頁籤名稱";
 
 "Settings.Folders.BottomTab" = "底部頁籤";
-"Settings.Folders.BottomTabStyle" = "底部對話盒樣式";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "隱藏 \"%@\"";
 "Settings.Folders.RememberLast" = "開啟最後瀏覽的對話盒";
@@ -26,10 +21,6 @@
 
 "Settings.ChatList.Header" = "對話列表";
 "Settings.CompactChatList" = "緊湊型對話列表";
-"Settings.ChatList.Lines" = "對話列表行數";
-"Settings.ChatList.Lines.1" = "1 行";
-"Settings.ChatList.Lines.2" = "2 行";
-"Settings.ChatList.Lines.3" = "3 行（預設）";
 
 "Settings.Profiles.Header" = "配置文件";
 
@@ -81,12 +72,9 @@
 "ProxySettings.UseSystemDNS" = "使用系統 DNS";
 "ProxySettings.UseSystemDNS.Notice" = "如果您無法使用 Google DNS，請使用系統 DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "您 **不需要** %@！";
 "Common.RestartRequired" = "需要重新啟動";
 "Common.RestartNow" = "立即重啟";
 "Common.OpenTelegram" = "開啟 Telegram";
-"Common.UseTelegramForPremium" = "無法在 Zenlygram 中購買 Telegram Premium。";
 "Common.StarsUnavailable" = "無法在 Zenlygram 中購買 Telegram Stars。";
 "Common.UpdateOS" = "需要 iOS 更新";
 
@@ -94,7 +82,6 @@
 "Auth.AccountBackupReminder" = "請確保您有備用訪問方法。保留用於接收簡訊的 SIM 卡或其他登入狀態以避免被鎖定。";
 "Auth.UnofficialAppCodeTitle" = "您只能透過官方 App 取得驗證碼";
 
-"Settings.SmallReactions" = "縮小回應圖示";
 "Settings.HideReactions" = "隱藏回應";
 
 "ContextMenu.SaveToCloud" = "轉傳到儲存的訊息";
@@ -176,51 +163,11 @@
 "SessionBackup.RemoveFromApp.Title" = "從應用中移除帳戶？";
 "SessionBackup.RemoveFromApp.Text" = "%@ 會話將從 Zenlygram 中移除！會話將保持活躍，以便您稍後恢復。";
 
-"MessageFilter.Title" = "訊息過濾器";
-"MessageFilter.SubTitle" = "移除干擾並減少包含以下關鍵字的訊息的可見性。\n關鍵字區分大小寫。";
-"MessageFilter.Keywords.Title" = "關鍵字";
-"MessageFilter.InputPlaceholder" = "輸入關鍵字";
-
-"InputToolbar.Title" = "格式化面板";
-
-"Notifications.MentionsAndReplies.Title" = "@提及和回覆";
-"Notifications.MentionsAndReplies.value.default" = "預設";
-"Notifications.MentionsAndReplies.value.silenced" = "靜音";
-"Notifications.MentionsAndReplies.value.disabled" = "已停用";
-"Notifications.PinnedMessages.Title" = "置頂訊息";
-"Notifications.PinnedMessages.value.default" = "預設";
-"Notifications.PinnedMessages.value.silenced" = "靜音";
-"Notifications.PinnedMessages.value.disabled" = "已停用";
-
-
-"PayWall.Text" = "以 Pro 功能強化";
-
-"PayWall.SessionBackup.Title" = "帳號備份";
-"PayWall.SessionBackup.Notice" = "即使在重新安裝後也可以登錄到沒有代碼的帳戶。使用設備上的密鑰鏈來安全存儲。";
-
-"PayWall.MessageFilter.Title" = "訊息過濾器";
-"PayWall.MessageFilter.Notice" = "減少 SPAM、促銷和煩人的訊息的可見性。";
-"PayWall.MessageFilter.Description" = "建立一個不想經常看到的關鍵字列表，Zenlygram 將減少干擾。";
-
-"PayWall.Notifications.Title" = "禁用 @提及和回覆";
-"PayWall.Notifications.Notice" = "隱藏或靜音不重要的通知。";
-"PayWall.Notifications.Description" = "當你需要一些心情時，不再有固定的訊息或 @提及。";
-
-"PayWall.InputToolbar.Title" = "格式化面板";
-"PayWall.InputToolbar.Notice" = "只需輕點即可節省時間格式化訊息。";
-"PayWall.InputToolbar.Description" = "像專業人士一樣應用或清除格式化，或插入新行。";
-
-"PayWall.AppIcons.Title" = "獨特的應用圖標";
-"PayWall.AppIcons.Notice" = "自訂 Zenlygram 在您的主屏幕上的外觀。";
 
 "PayWall.About.Title" = "關於 Zenlygram Pro";
 "PayWall.About.Notice" = "Zenlygram 是一款開源的 Telegram 用戶端，尊重您的隱私，不會自行加入任何廣告或追蹤。讓它跟上 Telegram 每月的更新需要時間與硬體投入，而 Zenlygram Pro 正是為這項工作提供支持。\n\nZenlygram 的其他所有功能仍然免費。";
 
-"PayWall.ProSupport.Title" = "支付問題？";
-"PayWall.ProSupport.Contact" = "不用擔心！";
-
 "PayWall.RestorePurchases" = "恢復購買";
-"PayWall.Terms" = "服務條款";
 "PayWall.Privacy" = "隱私政策";
 
 "PayWall.Button.OpenPro" = "使用 Pro 功能";
@@ -228,10 +175,4 @@
 "PayWall.Button.Restoring" = "恢復購買中……";
 "PayWall.Button.Validating" = "確認中……";
 "PayWall.Button.PaymentsUnavailable" = "付款不可用";
-"PayWall.Button.BuyInAppStore" = "訂閱 App Store 版本";
 "PayWall.Button.ContactingAppStore" = "正在聯繫 App Store……";
-
-"Paywall.Error.Title" = "錯誤";
-"PayWall.ValidationError" = "驗證錯誤";
-"PayWall.ValidationError.TryAgain" = "在購買驗證過程中出錯。別擔心！稍後再試恢復購買。";
-"PayWall.ValidationError.Expired" = "您的訂閱已過期。請重新訂閱以恢復訪問 Pro 功能。";

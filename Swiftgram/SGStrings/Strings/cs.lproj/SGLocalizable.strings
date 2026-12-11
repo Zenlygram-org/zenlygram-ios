@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Zobrazit názvy záložek";
 
 "Settings.Folders.BottomTab" = "Složky dole";
-"Settings.Folders.BottomTabStyle" = "Styl dolní složky";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Skrýt \"%@\"";
 "Settings.Folders.RememberLast" = "Otevřít poslední složku";
@@ -39,7 +34,7 @@
 "Stories.Warning.ViewStory" = "Zobrazit příběh?";
 /* Author will be able to see that you viewed their Story */
 "Stories.Warning.Notice" = "%@ BUDE VIDĚT, že jste si prohlédl jejich příběh.";
-"Stories.Warning.NoticeStealth" = "%@ bude moci vidět, že jste si prohlédl jejich příběh.";
+"Stories.Warning.NoticeStealth" = "%@ neuvidí, že jste si prohlédl jejich příběh.";
 
 "Settings.Photo.Quality.Notice" = "Kvalita odchozích fotografií a foto-příběhů.";
 "Settings.Photo.SendLarge" = "Poslat velké fotografie";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Použít systémové DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Použít systémové DNS k obejití časového limitu, pokud nemáte přístup k Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Nepotřebujete **%@**!";
 "Common.RestartRequired" = "Vyžadován restart";
 "Common.RestartNow" = "Restartovat nyní";
 "Common.OpenTelegram" = "Otevřít Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium nelze v Zenlygramu zakoupit.";
 "Common.StarsUnavailable" = "Telegram Stars nelze v Zenlygramu zakoupit.";
 
 
 "Auth.AccountBackupReminder" = "Ujistěte se, že máte záložní přístupovou metodu. Uchovávejte SIM pro SMS nebo další přihlášenou relaci, abyste předešli zamčení.";
 "Auth.UnofficialAppCodeTitle" = "Kód můžete získat pouze s oficiální aplikací";
 
-"Settings.SmallReactions" = "Malé reakce";
 "Settings.HideReactions" = "Skrýt reakce";
 
 "ContextMenu.SaveToCloud" = "Uložit do cloudu";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Vynutit vestavěný mikrofon zařízení";
 "Settings.forceBuiltInMic.Notice" = "Pokud je povoleno, aplikace použije pouze mikrofon zařízení, i když jsou připojeny sluchátka.";
-
-"Settings.hideChannelBottomButton" = "Skrýt panel dolního kanálu";
 
 "Settings.CallConfirmation" = "Potvrzení hovoru";
 "Settings.CallConfirmation.Notice" = "Zenlygram požádá o vaši potvrzení před uskutečněním hovoru.";

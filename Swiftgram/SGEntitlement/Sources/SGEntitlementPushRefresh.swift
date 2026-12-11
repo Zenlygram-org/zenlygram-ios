@@ -1,6 +1,11 @@
 import CryptoKit
 import Foundation
 
+// The entitlement server's push channel — the APNs token each binding is given, the silent refresh
+// hint and its answer to UIKit — exists only in a build that sells (`SG_PAYMENTS`,
+// //Telegram:paymentsSetting). A build that sells nothing sends our server no push token and handles
+// no push from it (App Store Guideline 5.6).
+#if SG_PAYMENTS
 /// Zenlygram — what a silent refresh push came to, for `application(_:didReceiveRemoteNotification:
 /// fetchCompletionHandler:)` (`SGEntitlement.handleSilentPush(completion:)`).
 public enum SGEntitlementPushRefreshOutcome: Equatable {
@@ -11,51 +16,6 @@ public enum SGEntitlementPushRefreshOutcome: Equatable {
     case noData
     /// Something was sent and nothing was adopted because a request failed or missed the deadline.
     case failed
-}
-
-/// Zenlygram — how one account's refresh ended.
-enum SGEntitlementRefreshAttempt: Equatable {
-    /// The scheduler decided not to send, or the account holds no session.
-    case notAttempted
-    /// A verified token was stored under the captured session.
-    case adopted
-    /// The server answered, but nothing was stored: the captured session was logged out, re-bound or
-    /// rotated past meanwhile, or the token did not verify. The cached decision stands.
-    case notAdopted
-    /// Transport failure, a refusal, a 401, or the push deadline. The cached decision stands (I2).
-    case failed
-}
-
-/// Zenlygram — what became of a `POST /entitlement/refresh` (`SGEntitlementClient.rotateEntitlement`).
-enum SGEntitlementRotationOutcome: Equatable {
-    /// The successor refresh token is persisted for the presented session.
-    case rotated(SGEntitlementRefreshResult)
-    /// The server rotated, but the presented session is no longer the account's (a logout or a
-    /// re-bind landed meanwhile): nothing was stored. Not a transport failure.
-    case sessionChanged
-    /// The Keychain refused the successor, after one retry. The old token stays (60 s overlap).
-    case notPersisted
-    /// The request itself failed.
-    case failed(SGEntitlementRequestError)
-}
-
-/// Zenlygram — the two refresh calls, injectable so the response handling runs in tests against the
-/// real store, verifier and session precondition (a fake `rotate` stubs only the HTTP answer and
-/// persists it with `SGEntitlementClient.persistRotation`, exactly as the client does).
-struct SGEntitlementRefreshTransport {
-    let fetch: (SGEntitlementSessionCredential) async -> Result<String, SGEntitlementRequestError>
-    let rotate: (SGEntitlementSessionCredential, String?) async -> SGEntitlementRotationOutcome
-
-    static func live(_ client: SGEntitlementClient) -> SGEntitlementRefreshTransport {
-        return SGEntitlementRefreshTransport(
-            fetch: { credential in
-                return await client.fetchEntitlement(credential: credential).map { $0.entitlement }
-            },
-            rotate: { credential, pushToken in
-                return await client.rotateEntitlement(credential: credential, pushToken: pushToken)
-            }
-        )
-    }
 }
 
 /// Zenlygram — whether one binding still needs the current APNs token, decided from its own
@@ -225,17 +185,5 @@ extension SGEntitlement {
         }
         return action == "refresh"
     }
-
-    /// Accounts a refresh considers: the active one first, then every other account signed in on
-    /// the install (their tokens feed the device-wide union, and a push names no account).
-    static func refreshTargets(active: Int64?, known: [Int64]) -> [Int64] {
-        var targets: [Int64] = []
-        if let active {
-            targets.append(active)
-        }
-        for account in known where !targets.contains(account) {
-            targets.append(account)
-        }
-        return targets
-    }
 }
+#endif

@@ -150,11 +150,10 @@ func tasksCloudInvitationsController(context: AccountContext, repository: SGTask
             form.footer("status.\(key)", invitation.isResponsePending ? l10n.tasks_cloud_syncConfirmationPending : expiry)
         }
         // What accepting would change: rights begin only after acceptance (a pending invitation is a
-        // preview, never access), and the sender's lists and other tasks are never part of it. The
-        // izoh is named only once the server speaks wire 5 (`_noNote` otherwise).
+        // preview, never access), and the sender's lists and other tasks are never part of it.
         form.newSection()
         form.info("accessBefore", label: l10n.tasks_cloud_invitations_access_beforeLabel, text: l10n.tasks_cloud_invitations_access_before)
-        form.info("accessAfter", label: l10n.tasks_cloud_invitations_access_afterLabel, text: repository.isServerWire5Now ? l10n.tasks_cloud_invitations_access_after : l10n.tasks_cloud_invitations_access_after_noNote)
+        form.info("accessAfter", label: l10n.tasks_cloud_invitations_access_afterLabel, text: l10n.tasks_cloud_invitations_access_after)
         form.footer("explain", l10n.tasks_cloud_invitations_footer)
 
         if !cloud.blocks.isEmpty {

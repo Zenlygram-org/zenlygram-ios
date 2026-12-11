@@ -25,8 +25,6 @@ SGPAYWALL_DEPS = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGSwiftUI:SGSwiftUI",
     "//Swiftgram/SGStrings:SGStrings",
-    # `sg_config.consent_mode` for the Link row's required-mode notice (`SGPayWallFunnel.consentRequired`).
-    "//submodules/BuildConfig:BuildConfig",
     "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
 ]
 

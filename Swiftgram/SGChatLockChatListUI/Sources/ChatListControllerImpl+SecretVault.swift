@@ -3,7 +3,6 @@ import UIKit
 import Display
 import TelegramCore
 import AccountContext
-import SGSimpleSettings
 import SGChatLock
 import SGSecretVault
 
@@ -14,15 +13,18 @@ import SGSecretVault
 // session as the vault's holder; chats opened from it keep it on the stack (`parentGroupId: nil`), so the
 // stack is `[Tabs, Vault, Chat]` on iPhone and master `[Tabs, Vault]` + detail `[Chat]` on iPad. Closing the
 // vault (resign, background, inactivity, turning it off) evicts all of it at once.
+//
+// Two ways in, both through the vault PIN (`requireVault(.reveal)`): the visible "Open Secret Vault" row in
+// Settings ▸ Zenlygram ▸ Secret Vault (`sgOpenSecretVault(from:)` below, on the root chat list) and, as a
+// shortcut, holding the root "Chats" title (`sgSecretVaultRequestOpen`).
 
-/// The title long-press entry flow: the vault PIN, then the vault list. The prompt and recovery sheet
-/// are presented from the visible chat-list host, and the vault list is pushed onto its stack.
-/// An open vault with an already attached list is reused without a prompt (`requireVault(.reveal)`),
-/// popping to that list. Repeated requests join the one prompt on screen. False when nothing was started.
+/// The title-hold shortcut: the vault PIN, then the vault list. The prompt and recovery sheet are presented
+/// from the visible chat-list host, and the vault list is pushed onto its stack. An open vault with an already
+/// attached list is reused without a prompt (`requireVault(.reveal)`), popping to that list. Repeated requests
+/// join the one prompt on screen. False when nothing was started.
 @discardableResult
 func sgSecretVaultRequestOpen(_ controller: ChatListControllerImpl, from host: ViewController) -> Bool {
-    // When the user reveals with the secret code, no other entry opens the vault.
-    guard !SGSimpleSettings.shared.secretVaultUseSecretCode, SecretVaultManager.shared.isActive else {
+    guard SecretVaultManager.shared.isActive else {
         return false
     }
     // SG: Secret Vault — the vault is on, but the credential a prompt would ask for is not on this iPhone
@@ -39,26 +41,55 @@ func sgSecretVaultRequestOpen(_ controller: ChatListControllerImpl, from host: V
     return true
 }
 
-/// The secret code (the vault PIN typed into search) was verified: open the vault and show its list.
-func sgSecretVaultRevealedByCode(_ controller: ChatListControllerImpl) {
-    let accountPeerId = controller.context.account.peerId
-    ChatLockSession.shared.grantVault(accountPeerId: accountPeerId)
-    // grantVault is refused while the session is not configured: then there is no open vault to show.
-    guard ChatLockSession.shared.isVaultOpen(accountPeerId: accountPeerId) else {
-        return
+extension ChatListControllerImpl {
+    /// The visible way in: the "Open Secret Vault" row of Settings ▸ Zenlygram ▸ Secret Vault
+    /// (AccountContext `ChatListController`), called on the ROOT chat list. It ends where the title hold ends
+    /// — the vault PIN, then the vault list above the Chats tab — but the PIN screen (or the recovery alert) is
+    /// shown over `host`, the Settings page that was tapped, so a cancel leaves the user there. Only once the
+    /// vault is open are the Settings pages popped, the Chats tab selected and the vault list pushed.
+    public func sgOpenSecretVault(from host: ViewController) {
+        guard !self.fenixIsVaultList, case .chatList(groupId: .root) = self.location else {
+            return
+        }
+        guard SecretVaultManager.shared.isActive else {
+            return
+        }
+        // Audit #70: no PIN screen for a credential that is not on this iPhone; the recovery alert instead.
+        guard SecretVaultManager.shared.isOperable else {
+            sgProtectionRecoveryPresentVaultLost(self, from: host)
+            return
+        }
+        // While another tab is selected this list is not the tab bar's child and has no navigation controller
+        // of its own: the root stack is the one the Settings page is in.
+        guard let navigationController = host.navigationController as? NavigationController else {
+            return
+        }
+        ChatLockSession.shared.requireVault(accountPeerId: self.context.account.peerId, purpose: .reveal, from: host, completion: { [weak self, weak navigationController] result in
+            guard let self, let navigationController, case .unlocked = result else {
+                return
+            }
+            navigationController.popToRoot(animated: false)
+            if let tabBarController = navigationController.viewControllers.first as? TabBarController, let index = tabBarController.controllers.firstIndex(where: { $0 === self }) {
+                tabBarController.selectedIndex = index
+            }
+            sgSecretVaultPresentList(self, in: navigationController)
+        })
     }
-    sgSecretVaultPresentList(controller, from: controller)
 }
 
 /// Pushes the vault list (`.master`) onto `host`'s stack, or pops to the one already in that stack for this
 /// account. Only while this account's vault is open: a `.reveal` completion may arrive after the vault closed
 /// again (fail closed).
 func sgSecretVaultPresentList(_ controller: ChatListControllerImpl, from host: ViewController) {
-    let accountPeerId = controller.context.account.peerId
-    guard ChatLockSession.shared.isVaultOpen(accountPeerId: accountPeerId) else {
+    guard let navigationController = host.navigationController as? NavigationController else {
         return
     }
-    guard let navigationController = host.navigationController as? NavigationController else {
+    sgSecretVaultPresentList(controller, in: navigationController)
+}
+
+private func sgSecretVaultPresentList(_ controller: ChatListControllerImpl, in navigationController: NavigationController) {
+    let accountPeerId = controller.context.account.peerId
+    guard ChatLockSession.shared.isVaultOpen(accountPeerId: accountPeerId) else {
         return
     }
     if let existing = navigationController.viewControllers.first(where: { candidate in
@@ -102,48 +133,4 @@ func sgSecretVaultListDidAppear(_ controller: ChatListControllerImpl) {
 /// The navigate call's `parentGroupId`: nil from the vault list, so the vault list stays on the stack.
 func sgSecretVaultParentGroupId(_ controller: ChatListControllerImpl, _ defaultValue: EnginePeerGroupId) -> EnginePeerGroupId? {
     return controller.fenixIsVaultList ? nil : defaultValue
-}
-
-// MARK: - Reveal by secret code (audit #27 / #73 / #89)
-
-/// Installs the search session's code gate. One gate per search activation, owned by the search node's
-/// closures: its per-session state (the settle timer, the memo of already-counted candidates) dies with the
-/// search, so nothing about what was typed outlives the session.
-///
-/// The gate — not this file — decides everything: what is held, what may be checked, and what counts against
-/// the search path's own `.vaultSearch` brute-force budget (audit batch 4 round 2: never `.vault`, which the
-/// PIN screens depend on). Here it is only wired to the two hooks and to the reveal.
-func sgSecretVaultInstallCodeGate(_ controller: ChatListControllerImpl, _ node: ChatListSearchContainerNode) {
-    // The vault's own search never reveals anything: it is already inside the vault.
-    guard !controller.fenixIsVaultList else {
-        return
-    }
-    let gate = SecretVaultCodeGate(onReveal: { [weak controller] in
-        guard let controller else {
-            return
-        }
-        controller.deactivateSearch(animated: true)
-        sgSecretVaultRevealedByCode(controller) // SG: Secret Vault — a verified vault proof opens the vault
-    })
-    node.fenixSearchTextChanged = { text in
-        return sgSecretVaultCodeCheck(gate.textChanged(text))
-    }
-    node.fenixSearchTextSubmitted = { text in
-        return sgSecretVaultCodeCheck(gate.textSubmitted(text))
-    }
-}
-
-private func sgSecretVaultCodeCheck(_ outcome: SecretVaultCodeOutcome) -> ChatListFenixSecretCodeCheck {
-    switch outcome {
-    case .search:
-        return .search
-    case .hold:
-        return .holdRemote
-    case .holdExplained:
-        // The user asked for a server search that will not happen: the surface owes them a neutral toast
-        // rather than silence (audit batch 4 round 2, defect B).
-        return .holdRemoteExplained
-    case .revealed:
-        return .revealed
-    }
 }

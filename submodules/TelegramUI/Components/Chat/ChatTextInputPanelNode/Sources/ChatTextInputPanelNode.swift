@@ -1,8 +1,6 @@
 // MARK: Swiftgram
 import TelegramUIPreferences
 import SGSimpleSettings
-import SwiftUI
-import SGInputToolbar
 
 import Foundation
 import UniformTypeIdentifiers
@@ -364,8 +362,6 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     // MARK: Swiftgram
     private var sendWithReturnKey: Bool
     private var sendWithReturnKeyDisposable: Disposable?
-//    private var toolbarHostingController: UIViewController? //Any? //  UIHostingController<ChatToolbarView>?
-    private var toolbarNode: ASDisplayNode?
     
     public var isAIEnabled: Bool = false
     
@@ -882,10 +878,6 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
             self.enableRichTextInput = true
             self.alwaysUseNativeInput = true
         }
-
-                // MARK: Swiftgram
-        self.initToolbarIfNeeded(context: context)
-        //
 
         self.sendAsAvatarContainerNode.activated = { [weak self] gesture, _ in
             guard let strongSelf = self else {
@@ -2481,9 +2473,6 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         if buttonTitleUpdated && !transition.isAnimated {
             transition = .animated(duration: 0.3, curve: .easeInOut)
         }
-        // MARK: Swiftgram
-        let originalLeftInset = leftInset
-        //
         
         let textInputBackgroundWidthOffset: CGFloat = 0.0
         var attachmentButtonX: CGFloat = hideOffset.x + leftInset + leftMenuInset + 8.0
@@ -3925,11 +3914,7 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
         transition.updateFrame(view: self.glassBackgroundContainer, frame: containerFrame)
         self.glassBackgroundContainer.update(size: containerFrame.size, isDark: interfaceState.theme.overallDarkAppearance, transition: ComponentTransition(transition))
         
-        // MARK: Swiftgram
-        var toolbarOffset: CGFloat = 0.0
-        toolbarOffset = layoutToolbar(transition: transition, panelHeight: contentHeight, width: width, leftInset: originalLeftInset, rightInset: rightInset, displayBotStartButton: displayBotStartButton)
-        
-        return contentHeight + toolbarOffset
+        return contentHeight
     }
     
     @objc private func slowModeButtonPressed() {
@@ -5997,123 +5982,5 @@ public class ChatTextInputPanelNode: ChatInputPanelNode, ASEditableTextNodeDeleg
     
     public func makeAttachmentMenuTransition(accessoryPanelNode: ASDisplayNode?) -> AttachmentInputPanelTransition {
         return AttachmentInputPanelTransition(inputNode: self, accessoryPanelNode: accessoryPanelNode, menuButtonNode: self.menuButton, menuButtonBackgroundView: self.menuButtonBackgroundView, menuIconNode: self.menuButtonIconNode, menuTextNode: self.menuButtonTextNode, prepareForDismiss: { self.menuButtonIconNode.enqueueState(.app, animated: false) })
-    }
-}
-
-
-// MARK: Swiftgram
-extension ChatTextInputPanelNode {
-    
-    func initToolbarIfNeeded(context: AccountContext) {
-        guard #available(iOS 13.0, *) else { return }
-        guard SGSimpleSettings.shared.inputToolbar else { return }
-        // MARK: Zenlygram — the input toolbar is FREE (design §8.3 item 24), like the attachment
-        // panel's copy of this guard. `SGStatus` clamps to Pro, so it always passes.
-        guard context.sharedContext.immediateSGStatus.status > 1 else { return }
-        guard self.toolbarNode == nil else { return }
-        let toolbarView = ChatToolbarView(
-            onQuote: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesQuote(strongSelf)
-            },
-            onSpoiler: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesSpoiler(strongSelf)
-            },
-            onBold: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesBold(strongSelf)
-            },
-            onItalic: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesItalic(strongSelf)
-            },
-            onDate: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesDate(strongSelf)
-            },
-            onMonospace: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesMonospace(strongSelf)
-            },
-            onLink: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesLink(strongSelf)
-            },
-            onStrikethrough: { [weak self]
-                in guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesStrikethrough(strongSelf)
-            },
-            onUnderline: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesUnderline(strongSelf)
-            },
-            onCode: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSelectLastWordIfIdle()
-                strongSelf.formatAttributesCodeBlock(strongSelf)
-            },
-            onNewLine: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.sgSetNewLine()
-            },
-            // TODO(swiftgram): Binding
-            showNewLine: .constant(true), //.constant(self.sendWithReturnKey)
-            onClearFormatting: { [weak self] in
-                guard let strongSelf = self else { return }
-                strongSelf.interfaceInteraction?.updateTextInputStateAndMode { current, inputMode in
-                    return (chatTextInputAddFormattingAttribute(forceRemoveAll: true, current, attribute: ChatTextInputAttributes.allAttributes[0], value: nil), inputMode)
-                }
-            }
-        )
-        let toolbarHostingController = UIHostingController(rootView: toolbarView)
-        toolbarHostingController.view.backgroundColor = .clear
-        let toolbarNode = ASDisplayNode { toolbarHostingController.view }
-        self.toolbarNode = toolbarNode
-        // assigning toolbarHostingController bugs responsivness and overrides layout
-        // self.toolbarHostingController = toolbarHostingController
-        
-        // Disable "Swipe to go back" gesture when touching scrollview
-        self.view.interactiveTransitionGestureRecognizerTest = { [weak self] point in
-            if let self, let _ = self.toolbarNode?.view.hitTest(point, with: nil) {
-                return false
-            }
-            return true
-        }
-        self.addSubnode(toolbarNode)
-    }
-    
-    func layoutToolbar(transition: ContainedViewLayoutTransition, panelHeight: CGFloat, width: CGFloat, leftInset: CGFloat, rightInset: CGFloat, displayBotStartButton: Bool) -> CGFloat {
-        var toolbarHeight: CGFloat = 0.0
-        var toolbarSpacing: CGFloat = 0.0
-        if let toolbarNode = self.toolbarNode {
-            if displayBotStartButton {
-                toolbarNode.view.alpha = 0.0
-//                transition.updateAlpha(node: toolbarNode, alpha: 0.0)
-            /*} else if !self.isFocused {
-                transition.updateAlpha(node: toolbarNode, alpha: 0.0, completion: { _ in
-                    toolbarNode.isHidden = true
-                })*/
-            } else {
-                if !self.isFocused {
-                    transition.updateAlpha(node: toolbarNode, alpha: 0.0)
-                } else {
-                    toolbarHeight = 44.0
-                    toolbarSpacing = 6.0
-                    transition.updateFrame(node: toolbarNode, frame: CGRect(origin: CGPoint(x: leftInset, y: panelHeight + toolbarSpacing), size: CGSize(width: width - rightInset - leftInset, height: toolbarHeight)))
-                    transition.updateAlpha(node: toolbarNode, alpha: 1.0)
-                }
-            }
-        }
-        return toolbarHeight + toolbarSpacing
     }
 }

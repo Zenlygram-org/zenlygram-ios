@@ -210,7 +210,7 @@ public enum TasksBoardSourceResolver {
             // S1: a build without a Tasks backend — today's device board, today's local assignee.
             return TasksBoardPresentation(source: .device(writable: true), line: .none, olderEntry: nil, assign: .legacyLocal)
         case .forbidden:
-            // S2: no consent (declined in optional mode, withdrawn, a failed activation, a stale
+            // S2: no consent (declined, withdrawn, a failed activation, a stale
             // grant, the link ended, the pipeline inactive): the device board, writable (cut-over
             // row 1 forces `none`), the one footer line; the account's own cached synced rows stay
             // reachable read-only (F12).

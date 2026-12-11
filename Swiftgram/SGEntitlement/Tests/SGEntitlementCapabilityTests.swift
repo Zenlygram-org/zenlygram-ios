@@ -1,6 +1,8 @@
 import XCTest
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: the capability vocabulary and the gate exist only in a build that sells
+
 final class SGEntitlementCapabilityTests: XCTestCase {
     func test_everyGatedActionIsACreate_andNoneOfThemIsARead() {
         // If a read, an un-hide, an unlock or a delete ever appears in this enum, a lapsed user is
@@ -42,10 +44,10 @@ final class SGEntitlementCapabilityTests: XCTestCase {
     }
 
     func test_stateHas_honoursTheWildcardAndIgnoresUnknownStrings() {
-        // The wildcard restores ACCESS; it does not switch on a new data flow. `.ai` is refused by
-        // this build (SGEntitlementCapability.refusedByThisBuild) because turning the assistant on
-        // would send message text to a third party, which the shipped privacy disclosure says the
-        // app does not do.
+        // `"*"` restores ACCESS to what this binary has; it does not switch on a new data flow. `.ai`
+        // is refused by this build (SGEntitlementCapability.refusedByThisBuild) because turning the
+        // assistant on would send message text to a third party, which the shipped privacy
+        // disclosure says the app does not do.
         XCTAssertFalse(SGEntitlementState.unlocked(capabilities: ["*"]).has(.ai))
         XCTAssertTrue(SGEntitlementState.unlocked(capabilities: ["*"]).has(.tasks))
         XCTAssertTrue(SGEntitlementState.unlocked(capabilities: ["vault", "something_from_2030"]).has(.vault))
@@ -53,7 +55,6 @@ final class SGEntitlementCapabilityTests: XCTestCase {
         XCTAssertFalse(SGEntitlementState.degraded(reason: .lapsed).has(.vault))
     }
 
-    #if SG_PAYMENTS
     func test_everyDegradedReasonHasAMessageKey() {
         for reason in SGEntitlementDegradedReason.allCases {
             XCTAssertFalse(SGEntitlementMessage.forDegraded(reason).localizationKey.isEmpty)
@@ -62,7 +63,6 @@ final class SGEntitlementCapabilityTests: XCTestCase {
         XCTAssertEqual(SGEntitlementMessage.forDegraded(.stale), .reconnectToRestore, "'reconnect to restore Pro', never 'your subscription ended'")
         XCTAssertEqual(SGEntitlementMessage.forDegraded(.noToken), .notLinked)
     }
-    #endif
 }
 
 extension SGEntitlementCapabilityTests {
@@ -74,3 +74,5 @@ extension SGEntitlementCapabilityTests {
         XCTAssertEqual(SGEntitlementGateResult.allowed.isAllowed, true)
     }
 }
+
+#endif

@@ -28,8 +28,9 @@ import SGStrings
 //   - a chat's screen offers the master ladder iff a master exists; the master screen always carries
 //     `isMasterRecovery`, `.resetChatLock` and `.master`, so a lockout has a way out — and its success never
 //     removes anything by itself: the flow decides (keep for change / biometrics, remove for remove);
-//   - exactly two entitlement CREATE gates (a new per-chat code, the first master); change / remove /
-//     unlock / biometrics / disable / recovery are never gated;
+//   - exactly two CREATE checkpoints (`.gate`: a new per-chat code, the first master): the recovery re-check
+//     and, in a build that sells (`SG_PAYMENTS`), the entitlement's CREATE gate — a build that sells nothing
+//     has no gate; change / remove / unlock / biometrics / disable / recovery are never gated;
 //   - `guardWritable()` runs immediately before every write: nothing is written while the recovery bit is
 //     set (the mirror is frozen) or while the master credential is unreadable (`.blockedByRecovery`);
 //   - analytics are recorded here, once per user action (`chat_lock.lock_set` for the master armed and a new
@@ -38,8 +39,8 @@ import SGStrings
 // No flow calls `ChatLockSession.grant` or `requireUnlock`; nothing here reads chat content.
 
 /// Where a flow puts its screens. `present`: a UIKit modal (the full-screen PIN container) from the window's
-/// root view controller; `presentOverlay`: Display's `.window(.root)` (paywall, alerts, toasts); `push`: onto
-/// the host's Display navigation stack (the chat picker).
+/// root view controller; `presentOverlay`: Display's `.window(.root)` (alerts, toasts, and in a build that
+/// sells the paywall); `push`: onto the host's Display navigation stack (the chat picker).
 public struct SGChatLockHost {
     public let present: (UIViewController) -> Void
     public let presentOverlay: (ViewController) -> Void
@@ -660,16 +661,19 @@ public enum SGChatLockFlows {
                     }
                 })
             case .gate:
-                // The re-check after the explainer (F1 / F3), before the paywall can be shown.
+                // The re-check after the explainer (F1 / F3), before any new code is asked for.
                 guard SGChatLockFlows.guardWritable() else {
                     self.finish(.blockedByRecovery)
                     return
                 }
+                // The entitlement's CREATE gate exists only in a build that sells (`SG_PAYMENTS`).
+                #if SG_PAYMENTS
                 guard sgEntitlementGate(.createChatLockPincode, context: self.context, present: self.host.presentOverlay) else {
                     // Paywall shown (or the capability is unavailable): nothing was written.
                     self.finish(.cancelled)
                     return
                 }
+                #endif
                 self.advance()
             case .verify:
                 let handlers = PincodeHandlers(onProof: { proof in

@@ -188,10 +188,10 @@ final class SGCustomerClearanceTests: XCTestCase {
 
         // The primary account's root attaches: the presenter decides and persists the normalisation.
         let primaryRecord = self.store.record(tg: self.tg)
-        let decision = SGConsentWallPolicy.decide(SGConsentWallInputs(mode: .required, readable: true, record: primaryRecord, storedNotice: nil, bundledCurrentVersion: update.currentVersion, bundledMinValidVersion: update.minValidVersion, renderedSha256ForRecord: SGCustomerClearance.renderedSha256(record: primaryRecord, texts: update, operatorValues: values), latestGrantRejection: nil, linkEnded: false, deletedNotice: false))
-        XCTAssertEqual(decision, SGConsentWallDecision(presentation: .wall(.reconsent), normalise: .reconsent))
+        let decision = SGConsentWallPolicy.decide(SGConsentWallInputs(readable: true, record: primaryRecord, storedNotice: nil, bundledCurrentVersion: update.currentVersion, bundledMinValidVersion: update.minValidVersion, renderedSha256ForRecord: SGCustomerClearance.renderedSha256(record: primaryRecord, texts: update, operatorValues: values), latestGrantRejection: nil, linkEnded: false))
+        XCTAssertEqual(decision, SGConsentWallDecision(presentation: .prompt(.reconsent), normalise: .reconsent))
         try self.store.markNeedsReconsent(tg: self.tg, notice: .reconsent).get()
-        // The other account has no root: nothing evaluated its wall.
+        // The other account has no root: nothing evaluated its prompt.
         XCTAssertEqual(self.store.record(tg: other)?.state, .granted)
 
         let primary = SGCustomerClearance.derive(SGCustomerClearance.inputs(store: self.store, tg: self.tg, authority: self.authority, bindingDeviceId: self.binding, linkEnded: false, hasProfileReceipt: true, texts: update, operatorValues: values))
@@ -214,8 +214,8 @@ final class SGCustomerClearanceTests: XCTestCase {
         XCTAssertEqual(step(otherInputs), .none, "no profile sync and no events")
     }
 
-    /// The clearance stops exactly the grants the wall would normalise (rows 5–6), in both modes.
-    func testTheClearanceAndTheWallAgreeOnAStaleGrant() {
+    /// The clearance stops exactly the grants the prompt policy would normalise (rows 5–6).
+    func testTheClearanceAndThePromptPolicyAgreeOnAStaleGrant() {
         let recordHash = String(repeating: "a", count: 64)
         let changedHash = String(repeating: "b", count: 64)
         for version in [nil, 1, 2, 3] as [Int?] {
@@ -224,11 +224,7 @@ final class SGCustomerClearanceTests: XCTestCase {
                     for rendered in [nil, recordHash, changedHash] as [String?] {
                         let label = "version \(version.map(String.init) ?? "nil"), minimum \(minimum), record hash \(textSha256 == nil ? "nil" : "a"), rendered \(rendered.map { String($0.prefix(1)) } ?? "nil")"
                         let record = SGConsentRecord(tgUserId: self.tg, state: .granted, consentId: self.grantId, textVersion: version, textSha256: textSha256, locale: .uz, consentMode: .required, decidedAt: "2026-11-01T09:00:00Z")
-                        func wall(_ mode: SGConsentMode) -> SGConsentStoredNotice? {
-                            return SGConsentWallPolicy.decide(SGConsentWallInputs(mode: mode, readable: true, record: record, storedNotice: nil, bundledCurrentVersion: 3, bundledMinValidVersion: minimum, renderedSha256ForRecord: rendered, latestGrantRejection: nil, linkEnded: false, deletedNotice: false)).normalise
-                        }
-                        let normalise = wall(.required)
-                        XCTAssertEqual(wall(.optional), normalise, label)
+                        let normalise = SGConsentWallPolicy.decide(SGConsentWallInputs(readable: true, record: record, storedNotice: nil, bundledCurrentVersion: 3, bundledMinValidVersion: minimum, renderedSha256ForRecord: rendered, latestGrantRejection: nil, linkEnded: false)).normalise
                         let inputs = SGCustomerClearance.Inputs(readable: true, state: .granted, latestGrantRejected: false, erasing: false, linkEnded: false, bindingDeviceId: self.binding, latestGrantAcked: true, notLinkedDeviceId: nil, hasProfileReceipt: true, textVersion: version, textSha256: textSha256, bundledMinValidVersion: minimum, renderedSha256ForRecord: rendered)
                         XCTAssertEqual(inputs.staleGrantNotice, normalise, label)
                         let expected: SGCustomerDataGate.Clearance = normalise == nil ? [.recordEvents, .uploadProfile, .uploadEvents, .tasksSync] : []

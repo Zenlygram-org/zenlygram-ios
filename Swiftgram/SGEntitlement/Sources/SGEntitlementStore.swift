@@ -8,6 +8,11 @@ import SGProtectedStore
 /// id. The device id, the Enclave key, the clock mark and the StoreKit outbox are per INSTALL and
 /// live next to it, not inside it. Sessions, device identity and the outbox are also per BACKEND
 /// ORIGIN (`SGEntitlementStore.scope`).
+///
+/// A build that sells nothing (no `SG_PAYMENTS`, App Store Guideline 5.6) stores the session's identity
+/// alone: it has no `until` (it keeps no subscription horizon) and no `pushTokenDigest` (it gives our
+/// server no APNs token). An item a build that sells wrote still decodes there — the decoder ignores
+/// those two keys — and the next write leaves them out.
 public struct SGEntitlementSessionMaterial: Codable, Equatable {
     /// Opaque, 64 hex. Rotated on every `POST /entitlement/refresh`.
     public var refreshToken: String?
@@ -18,14 +23,18 @@ public struct SGEntitlementSessionMaterial: Codable, Equatable {
     public var accountId: String?
     /// `devices.id` (the JWS `dev`), stored from `/bind/poll` and checked on every verification.
     public var deviceId: String?
+    #if SG_PAYMENTS
     /// The subscription horizon the server last reported, as the RFC 3339 string it sent.
     public var until: String?
+    #endif
     /// When this record was last written, by the device's own clock. Diagnostics only.
     public var updatedAt: Date?
+    #if SG_PAYMENTS
     /// SHA-256 (hex) of the APNs token THIS binding delivered on a successful
     /// `POST /entitlement/refresh` — a receipt, never the token. Written only while the binding that
     /// rotated is still the stored one; cleared with the binding (logout, re-bind).
     public var pushTokenDigest: String?
+    #endif
     /// The digest of the profile snapshot THIS binding last delivered to `POST /v1/profile/sync`, and
     /// when (`SGEntitlement.recordProfileSync`) — a receipt, never the snapshot. Written only while
     /// the session that sent it is still the stored one; gone with the item (logout), reset by a new
@@ -36,6 +45,7 @@ public struct SGEntitlementSessionMaterial: Codable, Equatable {
     /// the whole item and a new binding clears it (`afterBind`), so neither ever leaves one.
     public var sessionEnd: SGEntitlementSessionEnd?
 
+    #if SG_PAYMENTS
     public init(
         refreshToken: String? = nil,
         entitlement: String? = nil,
@@ -59,6 +69,27 @@ public struct SGEntitlementSessionMaterial: Codable, Equatable {
         self.profileSyncedAt = profileSyncedAt
         self.sessionEnd = sessionEnd
     }
+    #else
+    public init(
+        refreshToken: String? = nil,
+        entitlement: String? = nil,
+        accountId: String? = nil,
+        deviceId: String? = nil,
+        updatedAt: Date? = nil,
+        profileSyncDigest: String? = nil,
+        profileSyncedAt: Date? = nil,
+        sessionEnd: SGEntitlementSessionEnd? = nil
+    ) {
+        self.refreshToken = refreshToken
+        self.entitlement = entitlement
+        self.accountId = accountId
+        self.deviceId = deviceId
+        self.updatedAt = updatedAt
+        self.profileSyncDigest = profileSyncDigest
+        self.profileSyncedAt = profileSyncedAt
+        self.sessionEnd = sessionEnd
+    }
+    #endif
 
     public var isLinked: Bool {
         return self.refreshToken != nil
@@ -71,17 +102,20 @@ public struct SGEntitlementSessionMaterial: Codable, Equatable {
 
 extension SGEntitlementSessionMaterial {
     /// The material once `confirmation` is stored as the account's binding (`SGEntitlement.completeBind`):
-    /// its refresh token, `account.id`, `device.id` and `until`. Everything that described the previous
-    /// binding goes — the APNs receipt (the new binding has not received the token; its next refresh
-    /// carries it), the profile receipt and any `sessionEnd`. The JWS slot is filled only when empty:
-    /// `adopt` is its writer, after verification.
+    /// its refresh token, `account.id` and `device.id` (in a build that sells, also `until`). Everything
+    /// that described the previous binding goes — in a build that sells the APNs receipt (the new
+    /// binding has not received the token; its next refresh carries it) — and in every build the
+    /// profile receipt and any `sessionEnd`. The JWS slot is filled only when empty: `adopt` is its
+    /// writer, after verification.
     func afterBind(_ confirmation: SGEntitlementBindConfirmation) -> SGEntitlementSessionMaterial {
         var material = self
         material.refreshToken = confirmation.refreshToken
         material.accountId = confirmation.account?.id
         material.deviceId = confirmation.device?.id
+        #if SG_PAYMENTS
         material.until = confirmation.account?.until
         material.pushTokenDigest = nil
+        #endif
         material.profileSyncDigest = nil
         material.profileSyncedAt = nil
         material.sessionEnd = nil

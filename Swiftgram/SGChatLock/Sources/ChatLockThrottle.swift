@@ -31,19 +31,17 @@ import Postbox
 /// count early; at worst a reboot restarts a pending lockout.
 ///
 /// - Audit batch 4 (#27 / #90): `.legacy` is now an ALIAS of `.vault` — same storage, same monotonic timing, no
-///   wall-clock branch left. Every Secret Vault credential check (the PIN screens AND the secret-code search
-///   gate, through `ChatPincodeManager.checkVault`) therefore shares one budget, which is what makes guessing a
-///   4-digit vault PIN through the chat-list search infeasible. `migrateLegacyToVaultIfNeeded()` carries the old
-///   `fenix_chatlock_fail_count` / `fenix_chatlock_lockout_until` / `fenix_chatlock_lockout_anchor` state over
-///   once, so a lockout in progress cannot be reset by installing this build.
+///   wall-clock branch left. Every Secret Vault PIN screen therefore shares one budget.
+///   `migrateLegacyToVaultIfNeeded()` carries the old `fenix_chatlock_fail_count` /
+///   `fenix_chatlock_lockout_until` / `fenix_chatlock_lockout_anchor` state over once, so a lockout in progress
+///   cannot be reset by installing this build.
 /// - Every scope and the shared budget live under `fenix_chatlock_throttle_v2.<scope>` as `{count, delay,
 ///   anchor}`. `.vault` never touches the shared budget, and its count decays after 1 h instead of 24 h: an
 ///   accidental lockout heals itself, while 5 wrong codes still cost the escalating 30/60/120/300/900 s windows.
-/// - Audit batch 4 round 2: the chat-list secret-code search has its OWN scope, `.vaultSearch`. It is neither
-///   fed by nor gated by `.vault` (nor by the shared budget), because the owner's ordinary queries can look
-///   exactly like a text-password credential: charging them to `.vault` locked the owner out of their own
-///   vault PIN screen. Its profile is deliberately forgiving — 9 free tries, then a flat, non-escalating 60 s
-///   window — and it decays on the same 1 h monotonic clock as `.vault`.
+/// - `.vaultSearch` is an alias of `.vault` too (5.6 round 4). It was the separate budget of the chat-list
+///   secret-code reveal; that reveal is removed, and its own record and schedule went with it. No screen and no
+///   other check uses it; the case stays only because `ChatPincodeViewController` (security-reviewed, unchanged)
+///   names it in two switches.
 public enum ChatLockThrottle {
     public enum Scope: Hashable {
         /// Deprecated alias of `.vault` (same storage). Kept until every vault screen names `.vault`.
@@ -54,8 +52,8 @@ public enum ChatLockThrottle {
         case master
         /// Reserved for the Secret Vault.
         case vault
-        /// Audit batch 4 (round 2): credential guesses typed into the chat-list search while the secret-code
-        /// reveal is on. Separate storage, separate (forgiving) schedule; never touches `.vault`.
+        /// Alias of `.vault` (same storage, same schedule), like `.legacy`. Unused: it was the budget of the
+        /// removed chat-list secret-code reveal, kept only because `ChatPincodeViewController` names it.
         case vaultSearch
     }
 
@@ -71,15 +69,9 @@ public enum ChatLockThrottle {
     /// The shared budget across `.chat(*)` and `.master` (cannot collide with `chatScopedKeyPrefix`).
     private static let globalKey = "fenix_chatlock_throttle_v2.global"
     private static let decayInterval: TimeInterval = 24.0 * 60.0 * 60.0
-    /// `.vault` / `.vaultSearch` only (audit batch 4): a wrong code must not keep costing the owner for a day,
+    /// `.vault` (and its aliases) only (audit batch 4): a wrong code must not keep costing the owner for a day,
     /// while 5 wrong ones still start the same escalating lockouts.
     private static let vaultDecayInterval: TimeInterval = 60.0 * 60.0
-    /// `.vaultSearch`: failures below this cost nothing. Higher than `.vault`'s 5 on purpose — the owner's own
-    /// one-word searches can be charged here, and they must never add up to a lockout in normal use.
-    private static let vaultSearchFreeAttempts = 10
-    /// `.vaultSearch`: one flat window, never escalating. Long enough to make guessing pointless (10 tries per
-    /// minute against a PIN screen that is itself throttled), short enough to be a blip for the owner.
-    private static let vaultSearchLockout: TimeInterval = 60.0
 
     private static let countField = "count"
     private static let delayField = "delay"
@@ -106,14 +98,11 @@ public enum ChatLockThrottle {
         let now = self.monotonicNow()
         switch scope {
         case .chat, .master:
-            self.recordFailure(self.storageKey(scope), now: now, decay: self.decayInterval, schedule: self.delay(forFailureCount:))
-            self.recordFailure(self.globalKey, now: now, decay: self.decayInterval, schedule: self.delay(forFailureCount:))
-        case .vault, .legacy:
+            self.recordFailure(self.storageKey(scope), now: now, decay: self.decayInterval)
+            self.recordFailure(self.globalKey, now: now, decay: self.decayInterval)
+        case .vault, .legacy, .vaultSearch:
             // One budget for every vault credential screen, never the shared one.
-            self.recordFailure(self.storageKey(scope), now: now, decay: self.vaultDecayInterval, schedule: self.delay(forFailureCount:))
-        case .vaultSearch:
-            // Audit batch 4 (round 2): the search path pays only into its own, forgiving budget.
-            self.recordFailure(self.storageKey(scope), now: now, decay: self.vaultDecayInterval, schedule: self.vaultSearchDelay(forFailureCount:))
+            self.recordFailure(self.storageKey(scope), now: now, decay: self.vaultDecayInterval)
         }
     }
 
@@ -159,9 +148,9 @@ public enum ChatLockThrottle {
         }
     }
 
-    /// Clears `.master`, every `.chat(*)` scope and the shared budget. Never touches `.vault` (`.legacy`) or
-    /// `.vaultSearch`: the device-owner "Reset Chat Lock" must not hand back a fresh budget for guessing the
-    /// vault credential (from the PIN screens or through the chat-list search).
+    /// Clears `.master`, every `.chat(*)` scope and the shared budget. Never touches `.vault` (nor its aliases
+    /// `.legacy` / `.vaultSearch`): the device-owner "Reset Chat Lock" must not hand back a fresh budget for
+    /// guessing the vault credential.
     public static func resetAll() {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: self.storageKey(.master))
@@ -173,8 +162,8 @@ public enum ChatLockThrottle {
 
     /// Audit batch 4 (#90): moves the pre-batch-4 vault counter (`fenix_chatlock_fail_count` plus its wall-clock
     /// or monotonic lockout) into the `.vault` scope, once. Idempotent, and called from `ChatPincodeManager.init`
-    /// — i.e. before any vault screen or the search gate can ask — so installing this build can never hand a
-    /// user in the middle of a lockout a fresh budget. The pre-batch-4 keys are deleted afterwards.
+    /// — i.e. before any vault screen can ask — so installing this build can never hand a user in the middle of
+    /// a lockout a fresh budget. The pre-batch-4 keys are deleted afterwards.
     public static func migrateLegacyToVaultIfNeeded() {
         let defaults = UserDefaults.standard
         guard !defaults.bool(forKey: self.legacyMigratedKey) else {
@@ -227,16 +216,14 @@ public enum ChatLockThrottle {
 
     private static func storageKey(_ scope: Scope) -> String {
         switch scope {
-        case .legacy, .vault:
-            // Audit batch 4: `.legacy` is an alias of `.vault`, so both share one record.
+        case .legacy, .vault, .vaultSearch:
+            // Audit batch 4: `.legacy` is an alias of `.vault`, and so is `.vaultSearch` (5.6 round 4), so all
+            // three share one record.
             return self.scopedKeyPrefix + "vault"
         case let .chat(peerId):
             return self.chatScopedKeyPrefix + "\(peerId.toInt64())"
         case .master:
             return self.scopedKeyPrefix + "master"
-        case .vaultSearch:
-            // Audit batch 4 (round 2): its own record, so search guesses and PIN-screen guesses never mix.
-            return self.scopedKeyPrefix + "vaultSearch"
         }
     }
 
@@ -288,23 +275,17 @@ public enum ChatLockThrottle {
         return record.delay - (now - record.anchor)
     }
 
-    /// `schedule` maps the running failure count to the lockout it earns, so each scope can have its own
-    /// profile (`.vault` escalates, `.vaultSearch` does not) while sharing this monotonic bookkeeping.
-    private static func recordFailure(_ key: String, now: Double, decay: Double, schedule: (Int) -> Double) {
+    /// Every scope earns its lockout from the same escalating schedule (`delay(forFailureCount:)`); only the
+    /// decay differs.
+    private static func recordFailure(_ key: String, now: Double, decay: Double) {
         var count = 0
-        // The count decays only after `decay` (24 h; 1 h for `.vault` / `.vaultSearch`) that certainly passed on
-        // the monotonic clock; a wall-clock jump (or a reboot) can never reset it.
+        // The count decays only after `decay` (24 h; 1 h for the vault) that certainly passed on the monotonic
+        // clock; a wall-clock jump (or a reboot) can never reset it.
         if let record = self.load(key, now: now), now - record.anchor <= decay {
             count = record.count
         }
         count += 1
-        self.store(Record(count: count, delay: schedule(count), anchor: now), key: key)
-    }
-
-    /// `.vaultSearch`: nothing for the first `vaultSearchFreeAttempts - 1` failures, then a flat window that
-    /// never escalates, so an owner who searched their way into it is never locked out for more than a minute.
-    private static func vaultSearchDelay(forFailureCount count: Int) -> Double {
-        return count < self.vaultSearchFreeAttempts ? 0.0 : self.vaultSearchLockout
+        self.store(Record(count: count, delay: self.delay(forFailureCount: count), anchor: now), key: key)
     }
 
     private static func delay(forFailureCount count: Int) -> Double {

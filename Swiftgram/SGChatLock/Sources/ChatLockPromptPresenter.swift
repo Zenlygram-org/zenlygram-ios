@@ -281,7 +281,7 @@ final class ChatLockPromptPresenter {
             return
         }
         if case let .vault(accountPeerId, purpose) = prompt.subject, ChatLockPromptPresenter.vaultOpenAnswers(purpose: purpose, accountPeerId: accountPeerId) {
-            // SG: Secret Vault — opened meanwhile (e.g. by the secret code): nothing to ask.
+            // SG: Secret Vault — opened meanwhile (e.g. by an earlier vault prompt that just succeeded): nothing to ask.
             self.waiting = nil
             self.finish(prompt, .unlocked)
             return
@@ -614,10 +614,11 @@ final class ChatLockPromptPresenter {
     }
 
     /// SG: Secret Vault — the vault PIN screen: generic copy (no chat title), the vault credential, and the one
-    /// `.vault` throttle budget every vault check shares (the PIN screens and the secret-code search gate).
-    /// Success opens the account's vault before the covered content underneath is revealed. "Forgot pincode?"
-    /// (the recovery ladder: Face ID / Touch ID, then the Chat Lock master pincode — never the iPhone passcode)
-    /// only for the title-gesture reveal. Both end `.unlocked` only while the vault is still open (`vaultResult`).
+    /// `.vault` throttle budget every vault PIN screen shares. Success opens the account's vault before the
+    /// covered content underneath is revealed. "Forgot pincode?" (the recovery ladder: Face ID / Touch ID, then
+    /// the Chat Lock master pincode — never the iPhone passcode) only for the `.reveal` purpose (the Settings
+    /// "Open Secret Vault" row and the title hold). Both end `.unlocked` only while the vault is still open
+    /// (`vaultResult`).
     private func makeVaultController(prompt: Prompt, accountPeerId: PeerId, purpose: ChatLockVaultPromptPurpose, presentationData: PresentationData) -> ChatPincodeViewController {
         let manager = ChatPincodeManager.shared
         // Zenlygram — audit #70: the vault credential did not come along with a device migration (or can no

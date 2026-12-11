@@ -1,5 +1,8 @@
 import Foundation
 
+// Paid mode's question about a token's account claims: a build that sells (`SG_PAYMENTS`,
+// //Telegram:paymentsSetting) only. A build that sells nothing reads no account claims at all.
+#if SG_PAYMENTS
 /// One "this verifying token carries no account claims — fetch one that does" request.
 struct SGEntitlementAccountClaimsRequest: Equatable, Hashable {
     let accountPeerId: Int64
@@ -63,3 +66,4 @@ struct SGEntitlementAccountClaimsLedger: Equatable {
         }
     }
 }
+#endif

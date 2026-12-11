@@ -109,10 +109,15 @@ final class SGEntitlementAttestedBindTests: XCTestCase {
     }
 
     private func confirmation(mergeConflict: Bool? = nil) -> SGEntitlementBindConfirmation {
+        #if SG_PAYMENTS
+        let account = SGEntitlementBindAccount(id: "01JB8Q", tgUserId: 9_100_000_001, status: "paid", until: nil)
+        #else
+        let account = SGEntitlementBindAccount(id: "01JB8Q", tgUserId: 9_100_000_001)
+        #endif
         return SGEntitlementBindConfirmation(
             refreshToken: "tok",
             entitlement: "jws",
-            account: SGEntitlementBindAccount(id: "01JB8Q", tgUserId: 9_100_000_001, status: "paid", until: nil),
+            account: account,
             device: SGEntitlementBindDevice(id: "01JB8R"),
             mergeConflict: mergeConflict
         )

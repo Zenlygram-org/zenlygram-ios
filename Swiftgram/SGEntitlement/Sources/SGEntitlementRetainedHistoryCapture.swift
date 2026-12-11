@@ -1,5 +1,10 @@
 import Foundation
 
+// A build that sells (`SG_PAYMENTS`, //Telegram:paymentsSetting) only. A build that sells nothing makes
+// no entitlement decision and has no such flag (`SGSimpleSettings` and `TelegramCore` compile it only with
+// `SG_PAYMENTS`): whether deleted and edited messages are kept is decided by the user's own settings alone
+// (App Store Guideline 5.6).
+#if SG_PAYMENTS
 /// Zenlygram — the one entitlement decision the Postbox replay needs, reduced to the app-group flag
 /// it reads (`SGSimpleSettings.editHistoryCaptureBlocked`).
 ///
@@ -25,3 +30,4 @@ public enum SGEntitlementRetainedHistoryCapture {
         return isDecisionKnown ? true : nil
     }
 }
+#endif

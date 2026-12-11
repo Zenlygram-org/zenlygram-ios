@@ -212,59 +212,42 @@ public final class LegacySwiftUIController: LegacyController {
     }
 }
 
+/// Hosts SwiftUI content that lays out the safe area itself: these screens pad their content from the
+/// Telegram layout (`CustomSafeArea`, the `insets` of their models), so UIKit must not inset it a second
+/// time. The content gets no container safe area; the keyboard area still reaches it.
+///
+/// Public API only: `safeAreaRegions` on iOS 16.4 and later; before that, `additionalSafeAreaInsets`
+/// that cancel the insets the view inherits.
 @available(iOS 13.0, *)
-extension UIHostingController {
-    public convenience init(rootView: Content, ignoreSafeArea: Bool) {
-        self.init(rootView: rootView)
-
-        if ignoreSafeArea {
-            disableSafeArea()
+public final class SGSafeAreaIgnoringHostingController<Content: View>: UIHostingController<Content> {
+    public override init(rootView: Content) {
+        super.init(rootView: rootView)
+        if #available(iOS 16.4, *) {
+            self.safeAreaRegions = .keyboard
         }
     }
 
-    func disableSafeArea() {
-        guard let viewClass = object_getClass(view) else {
+    @available(*, unavailable)
+    public required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        if #available(iOS 16.4, *) {
             return
         }
-
-        func encodeText(string: String, key: Int16) -> String {
-            let nsString = string as NSString
-            let result = NSMutableString()
-            for i in 0 ..< nsString.length {
-                var c: unichar = nsString.character(at: i)
-                c = unichar(Int16(c) + key)
-                result.append(NSString(characters: &c, length: 1) as String)
-            }
-            return result as String
-        }
-
-        let viewSubclassName = String(cString: class_getName(viewClass)).appending(encodeText(string: "`JhopsfTbgfBsfb", key: -1))
-
-        if let viewSubclass = NSClassFromString(viewSubclassName) {
-            object_setClass(view, viewSubclass)
-        } else {
-            guard
-                let viewClassNameUtf8 = (viewSubclassName as NSString).utf8String,
-                let viewSubclass = objc_allocateClassPair(viewClass, viewClassNameUtf8, 0)
-            else {
-                return
-            }
-
-            if let method = class_getInstanceMethod(UIView.self, #selector(getter: UIView.safeAreaInsets)) {
-                let safeAreaInsets: @convention(block) (AnyObject) -> UIEdgeInsets = { _ in
-                    .zero
-                }
-
-                class_addMethod(
-                    viewSubclass,
-                    #selector(getter: UIView.safeAreaInsets),
-                    imp_implementationWithBlock(safeAreaInsets),
-                    method_getTypeEncoding(method)
-                )
-            }
-
-            objc_registerClassPair(viewSubclass)
-            object_setClass(view, viewSubclass)
+        // The view inherits `current - additional`; its negative as the additional insets leaves none.
+        let current = self.view.safeAreaInsets
+        let additional = self.additionalSafeAreaInsets
+        let cancelling = UIEdgeInsets(
+            top: additional.top - current.top,
+            left: additional.left - current.left,
+            bottom: additional.bottom - current.bottom,
+            right: additional.right - current.right
+        )
+        if cancelling != additional {
+            self.additionalSafeAreaInsets = cancelling
         }
     }
 }

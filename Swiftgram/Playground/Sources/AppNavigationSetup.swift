@@ -3,36 +3,6 @@ import SwiftUI
 import AsyncDisplayKit
 import Display
 
-public func isKeyboardWindow(window: NSObject) -> Bool {
-    let typeName = NSStringFromClass(type(of: window))
-    if #available(iOS 9.0, *) {
-        if typeName.hasPrefix("UI") && typeName.hasSuffix("RemoteKeyboardWindow") {
-            return true
-        }
-    } else {
-        if typeName.hasPrefix("UI") && typeName.hasSuffix("TextEffectsWindow") {
-            return true
-        }
-    }
-    return false
-}
-
-public func isKeyboardView(view: NSObject) -> Bool {
-    let typeName = NSStringFromClass(type(of: view))
-    if typeName.hasPrefix("UI") && typeName.hasSuffix("InputSetHostView") {
-        return true
-    }
-    return false
-}
-
-public func isKeyboardViewContainer(view: NSObject) -> Bool {
-    let typeName = NSStringFromClass(type(of: view))
-    if typeName.hasPrefix("UI") && typeName.hasSuffix("InputSetContainerView") {
-        return true
-    }
-    return false
-}
-
 public class ApplicationStatusBarHost: StatusBarHost {
     private let application = UIApplication.shared
     
@@ -68,33 +38,12 @@ public class ApplicationStatusBarHost: StatusBarHost {
         self.application.internalSetStatusBarHidden(value, animation: animated ? .fade : .none)
     }
     
+    // No public API exposes the system keyboard's window or view, so the Playground does not look for them.
     public var keyboardWindow: UIWindow? {
-        if #available(iOS 16.0, *) {
-            return UIApplication.shared.internalGetKeyboard()
-        }
-        
-        for window in UIApplication.shared.windows {
-            if isKeyboardWindow(window: window) {
-                return window
-            }
-        }
         return nil
     }
     
     public var keyboardView: UIView? {
-        guard let keyboardWindow = self.keyboardWindow else {
-            return nil
-        }
-        
-        for view in keyboardWindow.subviews {
-            if isKeyboardViewContainer(view: view) {
-                for subview in view.subviews {
-                    if isKeyboardView(view: subview) {
-                        return subview
-                    }
-                }
-            }
-        }
         return nil
     }
 }

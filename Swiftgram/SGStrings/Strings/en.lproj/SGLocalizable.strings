@@ -18,19 +18,10 @@
 "Settings.Tabs.WideTabBar.Notice" = "Keeps the full width of Tab bar when some tabs are hidden.";
 
 "Settings.Folders.BottomTab" = "Folders at Bottom";
-"Settings.Folders.BottomTabStyle" = "Bottom Folders Style";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Hide \"%@\"";
 "Settings.Folders.RememberLast" = "Open Last Folder";
-"Settings.Folders.DisplayStyle" = "Folder Display Style";
-"Settings.Folders.DisplayStyle.auto" = "Automatic";
-"Settings.Folders.DisplayStyle.icon" = "Icons";
-"Settings.Folders.DisplayStyle.text" = "Text";
 "Settings.Folders.RememberLast.Notice" = "Zenlygram will open the last used folder when you restart the app or switch accounts.";
 
 "Settings.Folders.CompactNames" = "Smaller spacing";
@@ -45,30 +36,22 @@
 "Settings.PrivacySecurity.Header" = "PRIVACY & SECURITY";
 "Settings.Messages.Header" = "CHATS & MESSAGES";
 "Settings.Media.Header" = "MEDIA & DOWNLOADS";
-"Settings.Tools.Header" = "TOOLS";
 "Settings.CompactChatList" = "Compact Chat List";
 "Settings.CompactChatList.Desc" = "Fit more chats on screen with a tighter layout.";
 "Settings.RestartRequiredHint" = " (restart required)";
 "Settings.SecretVault.Title" = "Secret Vault";
 "Settings.SecretVault.Desc" = "Hide chats behind a PIN of their own, separate from your device passcode. A local lock in this app on this device, not encryption.";
-"Settings.SecretVault.Notice" = "Hidden chats disappear from your list in this app and open only after you enter the vault PIN. Long-press a chat and choose \"Add to Vault\" to hide it. Turning this off asks for the PIN and brings all hidden chats back.\n\nThe vault PIN is separate from your device passcode. This is a local lock in this app on this device, not encryption: hidden chats stay in your Telegram account and remain visible in other Telegram clients.\n\nIf you forget the PIN, you can get back in with Face ID or Touch ID (while the enrolled face or fingerprint has not changed) or with the Chat Lock master pincode, if that master was already set when you set the vault PIN (if you create the master later, change the vault PIN once to link them). The device passcode is not accepted.\n\nHidden chats and Chat Lock stay on this device only — they do not transfer to a new device and have to be set up again there.";
+"Settings.SecretVault.Notice" = "Hidden chats disappear from your list in this app and open only with the vault PIN (or Face ID / Touch ID, when it is turned on for the vault). To hide a chat, long-press it and choose \"Add to Vault\". To open the vault, tap \"Open Secret Vault\" on this page (shown while the vault is on) or press and hold the \"Chats\" title. Turning the vault off asks for the PIN and brings all hidden chats back.\n\nAdding a chat mutes, unpins and unarchives it in your Telegram account, so your other devices show this too. While a chat is in the vault, it is kept out of the Archive: if you archive it on another device, this app moves it back out. Removing a chat from the vault undoes all of this. Turning the vault off turns those notifications back on but does not pin the chats again or move them back to the Archive; if you log out or delete the app, nothing is undone.\n\nVault chats are also left out of Spotlight (contacts and bots) and of Siri and share-sheet suggestions, and their notifications are removed from Notification Center. Calls with vault contacts still appear in the Phone app's Recents unless \"Hide Calls from Phone Recents\" below is on.\n\nThe vault PIN is separate from your device passcode. This is a local lock in this app on this device, not encryption: hidden chats stay in your Telegram account and remain visible in other Telegram clients.\n\nIf you forget the PIN, you can get back in with Face ID or Touch ID (while the enrolled face or fingerprint has not changed) or with the Chat Lock master pincode, if that master was already set when you set the vault PIN (if you create the master later, change the vault PIN once to link them). The device passcode is not accepted.\n\nHidden chats and Chat Lock stay on this device only — they do not transfer to a new device and have to be set up again there.";
 "Settings.SecretVault.ChangePin" = "Change Vault PIN";
-"Settings.SecretVault.UseSecretCode" = "Reveal with a secret code";
-"Settings.SecretVault.UseSecretCode.Desc" = "Open the vault by typing your PIN into chat search instead of holding the \"Chats\" title. Changing this setting asks for the vault PIN.";
-"Settings.SecretVault.UseSecretCode.Notice" = "When on, there is no visible gesture: type your full vault PIN into the chat-list search and pause for a moment — the vault opens. If your vault uses a text password, type it and then tap Search.\n\nYour own chats and contacts still appear while you type, but the text stays on this device: nothing is sent to Telegram's search until you tap Search. After several wrong codes, checking pauses for a while.\n\nThe vault PIN is separate from your device passcode and is a local lock in this app on this device, not encryption — hidden chats stay in your Telegram account and remain visible in other Telegram clients. Forgot it? Use Face ID or Touch ID (unchanged enrollment) or the Chat Lock master pincode — the master works only if it was already set when you set the vault PIN; the device passcode is not accepted. Hidden chats and Chat Lock do not transfer to a new device.";
+"Settings.SecretVault.Open" = "Open Secret Vault";
+"Settings.HideCallsFromRecents" = "Hide Calls from Phone Recents";
+"Settings.HideCallsFromRecents.Notice" = "While this is on, new calls in this app are not added to the Phone app's Recents. This applies to every call, not only calls with vault contacts. Calls already in Recents stay there.";
 "Settings.SecretVault.RevealHint.Title" = "Secret Vault Enabled";
-"Settings.SecretVault.RevealHint.SecretCode" = "Your hidden chats are now safe. To reveal them again later, type your full PIN into the chat search and pause for a moment (with a text password, tap Search after typing it). While this is on, what you type stays on this device — to search all of Telegram, tap Search on the keyboard.";
-"Settings.SecretVault.RevealHint.LongTap" = "To open the vault, press and hold the \"Chats\" title at the top of your chat list.";
-"SecretVault.Screenshot.NoticeTitle" = "Screenshot detected";
-"SecretVault.Screenshot.NoticeText" = "The screenshot may reveal your hidden chats.";
+"Settings.SecretVault.RevealHint.LongTap" = "To open the vault, tap \"Open Secret Vault\" on this page or press and hold the \"Chats\" title at the top of your chat list.";
 "Settings.CompactMessagePreview.Desc" = "Show message previews on a single line.";
 "Settings.ChatSwipeOptions.Desc" = "Enable swipe actions on chats in the list.";
 "Settings.DeleteChatSwipeOption.Desc" = "Show the swipe-to-delete action on chats.";
 "Settings.CompactMessagePreview" = "Compact Message Preview";
-"Settings.ChatList.Lines" = "Chat List Lines";
-"Settings.ChatList.Lines.1" = "1 line";
-"Settings.ChatList.Lines.2" = "2 lines";
-"Settings.ChatList.Lines.3" = "3 lines (Default)";
 
 "Settings.Profiles.Header" = "PROFILES";
 
@@ -149,12 +132,9 @@
 "ProxySettings.UseSystemDNS" = "Use system DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Use system DNS to bypass timeout if you don't have access to Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "You **don't need** %@!";
 "Common.RestartRequired" = "Restart required";
 "Common.RestartNow" = "Restart Now";
 "Common.OpenTelegram" = "Open Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium is not available for purchase in Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars aren't available for purchase in Zenlygram.";
 "Common.UpdateOS" = "iOS update required";
 "Common.KnowWhatYouDo" = "Please, change these settings only if you know what they do.";
@@ -166,7 +146,6 @@
 "Auth.UnofficialClientNotice" = "Zenlygram is an unofficial Telegram client.";
 "Auth.Fee.Unavailable" = "Telegram requires a sign-up fee for this phone number, and it can't be paid in this app.";
 
-"Settings.SmallReactions" = "Small Reactions";
 "Settings.HideReactions" = "Hide Reactions";
 
 "ContextMenu.SaveToCloud" = "Save to Cloud";
@@ -258,49 +237,11 @@
 "SessionBackup.PreviousInstall.Notice" = "These sessions were saved by an earlier installation of Zenlygram on this device.";
 "SessionBackup.ReadError" = "The backup could not be read. Unlock this device and try again.";
 
-"MessageFilter.Title" = "Message Filter";
-"MessageFilter.SubTitle" = "Remove distractions and reduce visibility of messages containing keywords below.\nKeywords are case-sensitive.";
-"MessageFilter.Keywords.Title" = "Keywords";
-"MessageFilter.InputPlaceholder" = "Enter keyword";
-
-"InputToolbar.Title" = "Formatting Panel";
-
-"Notifications.MentionsAndReplies.Title" = "@Mentions and Replies";
-"Notifications.MentionsAndReplies.value.default" = "Default";
-"Notifications.MentionsAndReplies.value.silenced" = "Muted";
-"Notifications.MentionsAndReplies.value.disabled" = "Disabled";
-"Notifications.PinnedMessages.Title" = "Pinned Messages";
-"Notifications.PinnedMessages.value.default" = "Default";
-"Notifications.PinnedMessages.value.silenced" = "Muted";
-"Notifications.PinnedMessages.value.disabled" = "Disabled";
-
-
-"PayWall.Text" = "Secret Vault, Chat Lock, Tasks and Edit History — in one subscription.";
-
-"PayWall.SessionBackup.Title" = "Accounts Backup";
-"PayWall.SessionBackup.Notice" = "Log-in to accounts without code, even after reinstall on this device. Secure storage with on-device Keychain.";
-"PayWall.SessionBackup.Description" = "Deleting and reinstalling Zenlygram on this device is no longer an issue. Restore all Sessions that are still Active on Telegram servers. Saved sessions stay on this device and are not moved to a new one.";
-
-"PayWall.MessageFilter.Title" = "Message Filter";
-"PayWall.MessageFilter.Notice" = "Reduce visibility of SPAM, promotions and annoying messages.";
-"PayWall.MessageFilter.Description" = "Create a list of keywords you don't want to see often and Zenlygram will reduce distractions.";
-
-"PayWall.Notifications.Title" = "Disable @mentions and replies";
-"PayWall.Notifications.Notice" = "Hide or mute non-important notifications.";
-"PayWall.Notifications.Description" = "No more Pinned Messages or @mentions when you need some peace of mind.";
-
-"PayWall.InputToolbar.Title" = "Formatting Panel";
-"PayWall.InputToolbar.Notice" = "Bold, Italic, Links? Formatting with just a single tap.";
-"PayWall.InputToolbar.Description" = "Apply and clear Formatting or insert new lines like a Pro.";
-
-"PayWall.AppIcons.Title" = "Unique App Icons and Badges";
-"PayWall.AppIcons.Notice" = "Customize Zenlygram look on your home screen and screenshots.";
 
 "PayWall.About.Title" = "About Zenlygram Pro";
 "PayWall.About.Notice" = "Zenlygram is an open-source Telegram client that respects your privacy and adds no ads or tracking of its own. Keeping it in step with Telegram's monthly updates takes time and hardware, and Zenlygram Pro is what pays for that work.\n\nEverything else in Zenlygram stays free.";
 
 "PayWall.RestorePurchases" = "Restore Purchases";
-"PayWall.Terms" = "Terms of Service";
 "PayWall.Privacy" = "Privacy Policy";
 /* Zenlygram — an auto-renewable subscription must link a EULA and a privacy policy from the
    paywall. NEITHER URL LIVES HERE any more: they are deployment facts, not translations, and as
@@ -321,21 +262,6 @@
 "PayWall.Button.Subscribe" = "Subscribe for %@";
 "PayWall.Button.ContactingAppStore" = "Contacting App Store...";
 
-"Paywall.Error.Title" = "Error";
-"PayWall.ValidationError" = "Validation Error";
-"PayWall.ValidationError.TryAgain" = "Something went wrong during purchase validation. No worries! Try to Restore Purchases a bit later.";
-"PayWall.ValidationError.Expired" = "Your subscription expired. Subscribe again to regain access to Pro features.";
-
-"AppBadge.Title" = "App Badge";
-"AppBadge.Notice" = "Customize App Badge shown on screenshots";
-
-"Settings.NY.Header" = "HOLIDAY EFFECTS";
-"Settings.NY.Style" = "Style";
-"Settings.NY.Style.default" = "Disabled";
-"Settings.NY.Style.snow" = "Snow";
-"Settings.NY.Style.lightning" = "Lightning";
-"Settings.NY.Notice" = "Available for a limited time only!";
-
 
 "Settings.DisableAutoDownload" = "Disable Auto-Download";
 "Settings.DisableAutoDownload.Desc" = "Turns off media auto-download on all networks.";
@@ -343,15 +269,11 @@
 "Settings.AutoAcceptRequests.Desc" = "Automatically accepts join requests for groups and channels you admin.";
 
 // MARK: Novagram-style setting descriptions
-"Settings.Tasks.Desc" = "Keep a personal to-do list inside the app.";
-"Settings.ChatLock.Desc" = "Protect selected chats with a pincode of their own, separate from your device passcode.";
 "Settings.ChatLock.On" = "On";
 "Settings.ChatLock.Off" = "Off";
 "Settings.ChatLock.Disable.Title" = "Disable Chat Lock?";
 "Settings.ChatLock.Disable.Text" = "This removes the master pincode and unlocks all chats. Your messages are not deleted.";
 "Settings.ChatLock.Disable.Action" = "Disable";
-"ChatLock.Notification.RedactedTitle" = "New Message";
-"ChatLock.Notification.RedactedText" = "Message in a locked chat";
 "Settings.UnreadReminder.Desc" = "Remind you about unread messages.";
 "Settings.BlockForeignUsers.Desc" = "Hides your one-on-one chats whose phone country code differs from yours. A local visual filter only — it doesn't block, ban or filter anyone.";
 "Settings.RoundVideoFromGallery.Desc" = "Send round video messages from your gallery.";
@@ -382,7 +304,6 @@
 "Settings.Stories.DisableSwipeToRecord.Desc" = "Prevent swiping in the camera to record a story.";
 "Settings.Stories.WarnBeforeView.Desc" = "Warn before opening a story so the author isn't notified accidentally.";
 "Settings.Stories.RepostToStory.Desc" = "Show the repost-to-story button on messages.";
-"Settings.Stories.StealthMode.Desc" = "View stories without leaving a trace in the viewer list.";
 "ContextMenu.SaveToCloud.Desc" = "Show \"Save to Cloud\" in the message context menu.";
 "Settings.ContextShowHideForwardName.Desc" = "Show the option to hide sender names when forwarding.";
 "ContextMenu.SelectFromUser.Desc" = "Show \"Select messages from this user\" in the menu.";
@@ -393,7 +314,6 @@
 "Settings.ContextShowSaveMedia.Desc" = "Show \"Save to Files\" for media in the context menu.";
 "Settings.ContextShowMessageReplies.Desc" = "Show the view thread option in the context menu.";
 "Settings.ContextShowJson.Desc" = "Show a raw JSON view of the message in the context menu.";
-"ContextMenu.EditedHistory.Desc" = "Show the edit history of a message from the context menu. Only the last 20 edits of a message are kept.";
 "Settings.swipeForVideoPIP.Desc" = "Swipe up on a video to open Picture-in-Picture mode.";
 "Settings.showChannelBottomButton.Desc" = "Show the join or mute button at the bottom of channels.";
 "Settings.wideChannelPosts.Desc" = "Display channel posts across the full width of the screen.";
@@ -415,7 +335,6 @@
 
 
 /* Zenlygram — new IA section headers */
-"Settings.Privacy.HiddenChats.Header" = "HIDDEN & LOCKED CHATS";
 "Settings.Privacy.Invisible.Header" = "EXTRA PRIVACY";
 "Settings.Composing.Header" = "COMPOSING & INPUT";
 "Settings.CameraPicker.Header" = "CAMERA & GALLERY";
@@ -455,7 +374,6 @@
 "Entitlement.Message.LinkingCodeExpired" = "That code expired.";
 "Entitlement.Message.LinkingDidNotGoThrough" = "That didn't go through. Get a new code and try again.";
 "Entitlement.Message.LinkingMergeConflict" = "You're signed in. A separate subscription was already on this device — nothing was lost, and both stay active.";
-"Entitlement.Message.LinkingMergeConflict.Free" = "You're signed in. This device already had its own Zenlygram data — nothing was lost.";
 "Entitlement.Message.NoConnection" = "No connection.";
 "Entitlement.Message.TooManyAttempts" = "Too many attempts. Please try again in a moment.";
 "Entitlement.Message.TrialAlreadyUsed" = "You've already used your free trial.";
@@ -483,13 +401,8 @@
 "Settings.LinkAccount.NotLinked" = "Not linked";
 "Settings.Pro.Notice" = "Pro unlocks Secret Vault, Chat Lock, Tasks and Edit History. Everything you have already hidden, locked or written stays fully available — with or without a subscription. Deleted and edited messages are kept while Show Deleted Messages and Save Edit History are on (both under Deleted & Edited Messages, on by default) and Pro is free or your subscription is active; what was kept always stays readable and removable.";
 "Settings.Pro.Restore.NothingFound" = "No Zenlygram Pro purchase was found on this Apple Account. If you paid with a different one, sign in to it in Settings and try again.";
-/* Zenlygram — the neutral header over the "Telegram Account" link row: linking is an identity step
-   (Cloud Tasks, the customer-data consent), shown whether or not the ZENLYGRAM PRO section is. */
-"Settings.Account.Header" = "ACCOUNT";
 /* Zenlygram — Settings → Zenlygram is a hub and pages (settings IA, 2026-11): the hub's three block
-   headers and the titles of the rows that open a page (also the page titles). Settings.Account.Header,
-   Settings.Tools.Header, Settings.Privacy.HiddenChats.Header and Settings.CallRecording stay in the
-   tables, unused on this screen, until a later strings sweep. */
+   headers and the titles of the rows that open a page (also the page titles). */
 "Settings.Hub.Features.Header" = "MAIN FEATURES";
 "Settings.AccountData.Header" = "ACCOUNT & DATA";
 "Settings.Hub.Groups.Header" = "MORE SETTINGS";
@@ -502,7 +415,7 @@
 "Settings.Hub.Privacy" = "Privacy & Profiles";
 "Settings.Hub.Translation" = "Translation & Voice";
 "Settings.Hub.Media" = "Media";
-"Settings.Hub.Colors" = "Colors & Effects";
+"Settings.Hub.Colors" = "Account Colors";
 "Settings.Hub.CallsAdvanced" = "Calls";
 "Settings.DeletedMessages.Header" = "DELETED MESSAGES";
 "Settings.Reminders.Header" = "REMINDERS";
@@ -557,7 +470,6 @@
 "PayWall.Plan.Other" = "Subscription";
 "PayWall.Plan.PerMonth" = "%@ / month";
 "PayWall.Plan.PerYear" = "%@ / year";
-"PayWall.Plan.Save" = "Save %@";
 "PayWall.Plan.Trial" = "%@ days free";
 "PayWall.Button.StartTrial" = "Start Free Trial";
 "PayWall.Trial.Notice" = "%1$@ days free, then %2$@. Cancel any time.";
@@ -621,7 +533,6 @@
 "Entitlement.Status.FreeAccess.ExistingSubscription" = "Your existing App Store subscription is managed by Apple and keeps renewing until you cancel it in Manage Subscription.";
 "Entitlement.Status.FreeAccess.ManagedByApple" = "An existing App Store subscription is managed by Apple. You can check, change or cancel it in Manage Subscription.";
 "Entitlement.Status.FreeAccess.AccountUntil" = "Your account's own Pro access runs until %@.";
-"PayWall.Text.Free" = "Secret Vault, Chat Lock, Tasks and Edit History — free for everyone right now.";
 "PayWall.FreeAccess.Notice" = "Zenlygram Pro is free for everyone right now. No purchase is required.";
 "Settings.Pro.Status.Free" = "Free";
 "IAP.Message.SubscriptionsNotOffered" = "Zenlygram Pro is free right now, so nothing new can be bought. Nothing was charged.";
@@ -643,7 +554,6 @@
 /* Zenlygram — local call recording. Export is explicit through Share or Saved Messages;
    automatic Saved Messages delivery is opt-in. Consent and a visible recording indicator
    remain required. The user must obtain any consent required where they are. */
-"Settings.CallRecording" = "CALL RECORDING";
 "Settings.CallRecording.Notify" = "Tell the other party";
 "Settings.CallRecording.Notify.Desc" = "When you start recording, send a message in the chat saying so, and play a short tone for you. It cannot put a sound into the call itself — the other person hears nothing new.";
 "Settings.CallRecording.Notice" = "Recordings are created on this device and excluded from backups. They can leave it through Share or Saved Messages. Automatic sending is off by default. Saved Messages is a Telegram cloud chat: recordings sent there are stored on Telegram's servers and are not end-to-end encrypted. Recording another person may require their consent; you are responsible for obtaining it.";
@@ -713,20 +623,19 @@
 "CallRecording.SendToSaved.NotQueued" = "The recording could not be sent to Saved Messages right now. Try again in a moment.";
 "CallRecording.Unavailable.Text" = "Starting new recordings or exports is unavailable in this build. Existing recordings can be managed or deleted. Sent, exported or Telegram-cached copies may remain.";
 
-/* Zenlygram — data consent (design 40 §14): the consent wall and prompt, the decline page, Settings → Zenlygram →
+/* Zenlygram — data consent (design 40 §14): the consent prompt (consent is optional), Settings → Zenlygram →
    Data & consent, My data and the account deletion. The wording is normative (compliance ui-strings rev 3); iOS owns the
    key names. The three coupled labels (Data & Consent, My Data, Delete My Zenlygram Account and Data) must read as in §5
-   of the hashed consent text of the same locale (SGConsentLabelParityTests); changing them needs a new text version. */
+   of the hashed consent text of the same locale (SGConsentLabelParityTests); changing them needs a new text version.
+   Since 2026-12-11 the last sentence of AccountDelete.Done.Text (en, ru, uz) points to Data & consent instead of saying
+   that the app asks again: with one consent mode, optional, it does not (for compliance's next ui-strings revision). */
 "Consent.Wall.Title" = "Data & consent";
 "Consent.Wall.Account" = "Account: %@";
-"Consent.Wall.Summary" = "To use Zenlygram with this account, we need your consent to keep its Telegram ID, phone number, name, usage statistics, subscription status and synced tasks on our server in Tashkent.";
-"Consent.Wall.Summary.Free" = "To use Zenlygram with this account, we need your consent to keep its Telegram ID, phone number, name, usage statistics and synced tasks on our server in Tashkent.";
 "Consent.Wall.Summary.Optional" = "If you agree, we keep this account's Telegram ID, phone number, name, usage statistics and synced tasks on our server in Tashkent.";
 "Consent.Wall.Language" = "Text language";
 "Consent.Wall.Agree" = "I agree";
 "Consent.Wall.Decline" = "I don't agree";
 "Consent.Wall.AgeHint" = "Confirm your age to continue.";
-"Consent.Wall.ModeNote.Required" = "Without this consent, Zenlygram can't be used with this Telegram account. Your other accounts are not affected.";
 "Consent.Wall.ModeNote.Optional" = "Consent is optional. If you don't agree, no profile, statistics or synced tasks are collected for this account and it is not linked automatically; the app keeps working on this device as before. You can agree later in Settings → Zenlygram → Data & consent.";
 "Consent.Wall.Notice.Reconsent" = "The consent text has changed. Please read it and agree again.";
 "Consent.Wall.Notice.Withdrawn" = "You withdrew your consent on %@.";
@@ -734,15 +643,7 @@
 "Consent.Wall.Notice.LinkEnded" = "This account's link to our server has ended (for example, its Zenlygram account was deleted). Zenlygram will not link it again by itself until you agree again.";
 "Consent.Wall.TextUnavailable" = "This version of Zenlygram can't show the consent text. Update the app.";
 "Consent.Wall.SaveFailed" = "Couldn't save your choice. Try again.";
-"Consent.Declined.Title" = "Consent needed";
-"Consent.Declined.Text" = "Zenlygram keeps your subscription, synced tasks and account data on its own server, and it needs your consent to do that. Without consent, Zenlygram can't be used with this Telegram account.\n\nYou can go back and read the consent again, delete your Zenlygram account and the data on our server, or log out of this account on this device. Logging out does not delete your Telegram account: it keeps working in other Telegram apps. This account's Zenlygram data that is stored only on this device (for example local tasks) may be removed when you log out.";
-"Consent.Declined.Text.Free" = "Zenlygram keeps your synced tasks and account data on its own server, and it needs your consent to do that. Without consent, Zenlygram can't be used with this Telegram account.\n\nYou can go back and read the consent again, delete your Zenlygram account and the data on our server, or log out of this account on this device. Logging out does not delete your Telegram account: it keeps working in other Telegram apps. This account's Zenlygram data that is stored only on this device (for example local tasks) may be removed when you log out.";
-"Consent.Declined.Back" = "Back";
-"Consent.Declined.Delete" = "Delete my Zenlygram account and data";
-"Consent.Declined.Logout" = "Log out of this account";
-"Consent.Declined.SwitchAccount" = "Use another account";
-"Consent.Declined.PrivacyPolicy" = "Privacy Policy";
-"Consent.Declined.Logout.LastAccount" = "This is the only account signed in on this device. Logging out also deletes this device's Zenlygram data: local tasks, the synced task copy, call recordings, and the Secret Vault and Chat Lock settings.";
+"Consent.Wall.Back" = "Back";
 "Settings.Data.Header" = "Data & privacy";
 "Settings.Data.Consent" = "Data & Consent";
 "Settings.Data.State.Granted" = "Agreed";
@@ -769,7 +670,6 @@
 "DataConsent.Operator" = "Data operator: %@ · %@";
 "DataConsent.Storage" = "Data is stored on a server in Tashkent, Uzbekistan.";
 "DataConsent.Footer" = "This section applies only to this Telegram account.";
-"DataConsent.ResetDebug" = "Reset consent on this device (debug build)";
 "DataConsent.Withdraw.Confirm.Title" = "Withdraw consent?";
 "DataConsent.Withdraw.Confirm.Text" = "Your profile, statistics and synced tasks will be deleted from our server no later than the next working day after the withdrawal reaches it. Your synced tasks stay on this device as a read-only copy. The link between this account and your Zenlygram account stays for your subscription; to remove the link and all data too, delete your Zenlygram account instead.";
 "DataConsent.Withdraw.Confirm.Text.Free" = "Your profile, statistics and synced tasks will be deleted from our server no later than the next working day after the withdrawal reaches it. Your synced tasks stay on this device as a read-only copy. The link between this account and your Zenlygram account stays; to remove the link and all data too, delete your Zenlygram account instead.";
@@ -777,7 +677,6 @@
 "DataConsent.Withdraw.Confirm.Unsent.Few" = "%d unsent task changes will be lost.";
 "DataConsent.Withdraw.Confirm.Unsent.Many" = "%d unsent task changes will be lost.";
 "DataConsent.Withdraw.Confirm.UnsentUnknown" = "Task changes that haven't reached the server yet will be lost.";
-"DataConsent.Withdraw.Required" = "After this, you can use Zenlygram with this account only after you agree again.";
 "DataConsent.Withdraw.Optional" = "The app keeps working on this device and sends no more profile, statistics or synced tasks for this account.";
 "DataConsent.Withdraw.Confirm.Action" = "Withdraw";
 "DataConsent.Withdraw.DeleteInstead" = "Delete my Zenlygram account and data";
@@ -796,7 +695,7 @@
 "AccountDelete.Confirm2.Text" = "This can't be undone.";
 "AccountDelete.Confirm2.Action" = "Delete";
 "AccountDelete.Done.Title" = "Zenlygram account deleted";
-"AccountDelete.Done.Text" = "Your Zenlygram account has been deleted. Copies in our other services are removed no later than the next working day, and copies in encrypted backups and server logs within 14 days. If you keep using Zenlygram with this account, it will ask for your consent again.";
+"AccountDelete.Done.Text" = "Your Zenlygram account has been deleted. Copies in our other services are removed no later than the next working day, and copies in encrypted backups and server logs within 14 days. You can give consent again at any time in Settings → Zenlygram → Data & consent.";
 "AccountDelete.NotLinked" = "This account isn't linked to the Zenlygram server from this device. To delete a Zenlygram account, open zenlygram.org/account/delete and sign in with Telegram.";
 "AccountDelete.OpenWeb" = "Open page";
 "AccountDelete.Error.Offline" = "No connection. Check your internet and try again, or use zenlygram.org/account/delete.";
@@ -850,7 +749,6 @@
 "MyData.Field.Total" = "Events in total";
 "MyData.Field.Retained" = "Kept for";
 "LinkAccount.AttestDisclosure" = "To link without a code, Zenlygram asks Telegram in the background, as this account, for a confirmation from %@'s Mini App; Telegram then gives the bot your public profile. Without your data consent we keep only your Telegram ID. The app never sends a message to the bot, opens the Mini App or shares your contact.";
-"PayWall.LinkAccount.Notice.Required" = "Your account is linked automatically after your data consent, so your subscription follows you to your other devices.";
 
 /* Zenlygram Pro paywall — cosmic design */
 "PayWall.Hero.Subtitle" = "Zenlygram's premium version — more control, more privacy and more powerful features.";

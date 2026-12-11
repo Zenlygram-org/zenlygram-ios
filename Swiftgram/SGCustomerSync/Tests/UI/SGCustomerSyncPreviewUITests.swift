@@ -10,14 +10,13 @@ import XCTest
 //  - every scenario shows exactly its `zg.*` identifiers (and none of the absent ones), its captions, and no raw
 //    localization key; the notice line, Data & consent's status and the withdraw confirmation read exactly the
 //    strings the tables hold (with the dates in Asia/Tashkent, as the screens show them);
-//  - on the wall: "I agree" is disabled until the age box is ticked; "I don't agree" is there, under it, smaller and
-//    quiet (a text button, not a second filled one); the summary paragraph reads the wall's `Consent.Wall.Summary` or
-//    the prompt's `Consent.Wall.Summary.Optional`, never the wall's (consent is no condition of use there); the account
-//    line and the mode note are visible; with no notice the whole page fits without scrolling ("I agree" and "I don't
-//    agree" are hittable as soon as the wall or the prompt appears); the content column is at most 640 pt wide on
-//    iPad; the wall page carries neither
-//    the language control nor the document — "Consent text" opens the text page, where the language segment changes
-//    the captions and the document, and Back brings the chosen language back to the wall;
+//  - on the prompt (the app's only consent screen: consent is optional): "I agree" is disabled until the age box is
+//    ticked; "I don't agree" is there, under it, smaller and quiet (a text button, not a second filled one); the
+//    summary paragraph reads `Consent.Wall.Summary.Optional` (consent is no condition of use); the account line and
+//    the mode note are visible; with no notice the whole page fits without scrolling ("I agree" and "I don't agree"
+//    are hittable as soon as the prompt appears); the content column is at most 640 pt wide on iPad; the consent page
+//    carries neither the language control nor the document — "Consent text" opens the text page, where the language
+//    segment changes the captions and the document, and Back brings the chosen language back to the consent page;
 //  - the prompt's close glyph reads as "I don't agree".
 // Expected copy comes from the same SGLocalizable.strings tables the app ships (bundled into this test bundle), so a
 // translation change cannot silently diverge. A screenshot of every case is attached to the result bundle.
@@ -26,7 +25,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
     private static let languages = ["uz", "ru", "en"]
     private static let segments = ["uz": "Oʻzbekcha", "ru": "Русский", "en": "English"]
     /// A caption that is shown as its key means the key is missing from the table.
-    private static let rawKeyPrefixes = ["Consent.Wall.", "Consent.Declined.", "DataConsent.", "Settings.Data.", "AccountDelete.", "MyData.", "Common."]
+    private static let rawKeyPrefixes = ["Consent.Wall.", "DataConsent.", "Settings.Data.", "AccountDelete.", "MyData.", "Common."]
 
     private var tables: [String: [String: String]] = [:]
 
@@ -40,7 +39,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
 
     // MARK: - Every scenario
 
-    /// Every scenario once, the languages in turn (the wall and the language control get all three below).
+    /// Every scenario once, the languages in turn (the prompt and the language control get all three below).
     func testEveryScenarioShowsItsIdentifiersAndCaptions() throws {
         for (index, scenario) in SGCustomerSyncPreviewScenario.allCases.enumerated() {
             let lang = Self.languages[index % Self.languages.count]
@@ -98,19 +97,19 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
             let expected = arguments.isEmpty ? format : Self.sentence(String(format: format, arguments: arguments))
             XCTAssertEqual(app.descendants(matching: .any)["zg.data.status"].label, expected, "\(context): the status line")
         }
-        if scenario.screen == .prompt {
+        if scenario.showsDecision {
             XCTAssertEqual(app.buttons["zg.consent.close"].label, table["Consent.Wall.Decline"], "\(context): the close glyph reads as I don't agree")
         }
         if scenario == .deleteSending {
             XCTAssertFalse(app.buttons["zg.delete.action"].isEnabled, "\(context): no second request while one runs")
         }
-        if scenario == .myDataLoaded || scenario == .wallMyData {
+        if scenario == .myDataLoaded || scenario == .promptMyData {
             XCTAssertEqual(app.descendants(matching: .any)["zg.mydata.tgid"].label, "\(SGCustomerSyncPreviewScenario.telegramUserId)", "\(context): the Telegram ID")
         }
         self.attachScreenshot(app, name: context)
     }
 
-    private func checkWithdrawAlert(app: XCUIApplication, withdrawal: (unsent: Int?, optional: Bool, linked: Bool), lang: String, context: String) throws {
+    private func checkWithdrawAlert(app: XCUIApplication, withdrawal: (unsent: Int?, linked: Bool), lang: String, context: String) throws {
         let table = try XCTUnwrap(self.tables[lang])
         func text(_ key: String) throws -> String {
             return try XCTUnwrap(table[key], "\(context): \(key) is missing in \(lang)")
@@ -129,7 +128,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         } else {
             expected.append(try text("DataConsent.Withdraw.Confirm.UnsentUnknown"))
         }
-        expected.append(try text(withdrawal.optional ? "DataConsent.Withdraw.Optional" : "DataConsent.Withdraw.Required"))
+        expected.append(try text("DataConsent.Withdraw.Optional"))
         if !withdrawal.linked {
             expected.append(try text("DataConsent.Withdraw.PendingUpload"))
         }
@@ -139,18 +138,14 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         }
     }
 
-    // MARK: - The wall
+    // MARK: - The prompt
 
-    func testTheWallAgreesOnlyAfterTheAgeBoxInEveryLanguage() throws {
+    func testThePromptAgreesOnlyAfterTheAgeBoxInEveryLanguage() throws {
         for lang in Self.languages {
-            try XCTContext.runActivity(named: "wallNone/\(lang)") { _ in
-                try self.checkDecision(.wallNone, lang: lang)
+            try XCTContext.runActivity(named: "promptNone/\(lang)") { _ in
+                try self.checkDecision(.promptNone, lang: lang)
             }
         }
-    }
-
-    func testThePromptHasTheSameDecision() throws {
-        try self.checkDecision(.promptNone, lang: "en")
     }
 
     private func checkDecision(_ scenario: SGCustomerSyncPreviewScenario, lang: String) throws {
@@ -165,8 +160,8 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         XCTAssertEqual(decline.label, table["Consent.Wall.Decline"], "\(context)")
         XCTAssertFalse(agree.isEnabled, "\(context): I agree must stay disabled until the age box is ticked")
         if scenario.noticeKey == nil {
-            // The point of the minimal wall: with no notice the whole page fits at the default text size, so neither
-            // button needs scrolling — on the wall and on the prompt (its close glyph and longer note still leave room).
+            // The point of the minimal page: with no notice the whole page fits at the default text size, so neither
+            // button needs scrolling (the close glyph and the mode note still leave room).
             XCTAssertTrue(agree.isHittable, "\(context): I agree is below the fold right after the page appears")
             XCTAssertTrue(decline.isHittable, "\(context): I don't agree is below the fold right after the page appears")
         }
@@ -177,15 +172,11 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         XCTAssertEqual(account.label, String(format: accountFormat, SGCustomerSyncPreviewScenario.accountLine), "\(context): the account line")
 
         // The summary paragraph and the "Consent text" row stand in for the document, which is not on this page. The
-        // prompt's summary says what agreeing keeps and never the wall's "To use Zenlygram ... we need your consent"
-        // (App Store Guideline 5.1.1): "I don't agree" keeps the app working there.
+        // summary says what agreeing keeps, never a condition of use (App Store Guideline 5.1.1): "I don't agree" keeps
+        // the app working.
         let summary = app.descendants(matching: .any)["zg.consent.summary"]
         XCTAssertTrue(summary.exists, "\(context): no summary paragraph")
-        let summaryKey = scenario.screen == .prompt ? SGCustomerSyncPreviewScenario.optionalSummaryKey : SGCustomerSyncPreviewScenario.requiredSummaryKey
-        XCTAssertEqual(summary.label, table[summaryKey], "\(context): the summary")
-        if scenario.screen == .prompt {
-            XCTAssertNotEqual(summary.label, table[SGCustomerSyncPreviewScenario.requiredSummaryKey], "\(context): the prompt shows the wall's summary")
-        }
+        XCTAssertEqual(summary.label, table[SGCustomerSyncPreviewScenario.summaryKey], "\(context): the summary")
         XCTAssertEqual(app.buttons["zg.consent.text"].label, table["DataConsent.ReadText"], "\(context): the Consent text row")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "\(context): the language control belongs to the text page")
         XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "\(context): the document belongs to the text page")
@@ -199,8 +190,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         let modeNote = app.descendants(matching: .any)["zg.consent.modenote"]
         self.reveal(decline, in: app, context: context)
         XCTAssertTrue(modeNote.isHittable, "\(context): the mode note is not visible above the buttons")
-        let noteKey = scenario.screen == .prompt ? "Consent.Wall.ModeNote.Optional" : "Consent.Wall.ModeNote.Required"
-        XCTAssertEqual(modeNote.label, table[noteKey], "\(context): the mode note")
+        XCTAssertEqual(modeNote.label, table["Consent.Wall.ModeNote.Optional"], "\(context): the mode note")
         // Prominent "I agree", quiet "I don't agree": a narrower, no taller text button stacked under the filled one.
         XCTAssertLessThan(decline.frame.width, agree.frame.width, "\(context): I don't agree must be narrower than I agree")
         XCTAssertLessThanOrEqual(decline.frame.height, agree.frame.height, "\(context): I don't agree must be no taller than I agree")
@@ -218,12 +208,12 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
     }
 
     /// "Consent text" opens the text page; its language segment changes the captions and the document; Back returns
-    /// to the wall in the language chosen last (the locale "I agree" would record).
+    /// to the consent page in the language chosen last (the locale "I agree" would record).
     func testTheLanguageControlOnTheTextPageChangesTheCaptionsAndCarriesBack() throws {
-        let app = self.launch(.wallNone, lang: "en")
-        XCTAssertTrue(app.buttons["zg.consent.agree"].waitForExistence(timeout: 20), "the wall never appeared")
-        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "the wall page must not carry the language control")
-        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "the wall page must not carry the document")
+        let app = self.launch(.promptNone, lang: "en")
+        XCTAssertTrue(app.buttons["zg.consent.agree"].waitForExistence(timeout: 20), "the prompt never appeared")
+        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "the consent page must not carry the language control")
+        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "the consent page must not carry the document")
 
         let row = app.buttons["zg.consent.text"]
         XCTAssertTrue(row.isHittable, "the Consent text row is not visible")
@@ -242,7 +232,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
             let segment = app.segmentedControls.buttons[segmentTitle]
             XCTAssertTrue(segment.waitForExistence(timeout: 5), "no '\(segmentTitle)' segment")
             segment.tap()
-            let back = try XCTUnwrap(table["Consent.Declined.Back"])
+            let back = try XCTUnwrap(table["Consent.Wall.Back"])
             XCTAssertTrue(self.waitUntil { app.buttons["zg.consent.text.back"].label == back }, "\(lang): Back reads '\(app.buttons["zg.consent.text.back"].label)'")
             let labels = Self.flatten(try app.snapshot()).map { $0.label }
             XCTAssertTrue(labels.contains(try XCTUnwrap(table["DataConsent.ReadText"])), "\(lang): the title")
@@ -255,17 +245,17 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         }
         XCTAssertEqual(Set(bodies.values).count, 3, "the document must differ between the three languages")
 
-        // Back: the wall in the language chosen last (uz), its language control still on the text page.
+        // Back: the consent page in the language chosen last (uz), its language control still on the text page.
         app.buttons["zg.consent.text.back"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["zg.consent.page"].waitForExistence(timeout: 5), "Back did not return to the wall")
+        XCTAssertTrue(app.descendants(matching: .any)["zg.consent.page"].waitForExistence(timeout: 5), "Back did not return to the consent page")
         let uz = try XCTUnwrap(self.tables["uz"])
         XCTAssertEqual(app.buttons["zg.consent.agree"].label, uz["Consent.Wall.Agree"], "I agree after Back")
         XCTAssertEqual(app.buttons["zg.consent.decline"].label, uz["Consent.Wall.Decline"], "I don't agree after Back")
         XCTAssertEqual(app.descendants(matching: .any)["zg.consent.title"].label, uz["Consent.Wall.Title"], "the title after Back")
-        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.summary"].label, uz[SGCustomerSyncPreviewScenario.requiredSummaryKey], "the summary after Back")
-        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.modenote"].label, uz["Consent.Wall.ModeNote.Required"], "the mode note after Back")
-        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "the language control came back to the wall")
-        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "the document came back to the wall")
+        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.summary"].label, uz[SGCustomerSyncPreviewScenario.summaryKey], "the summary after Back")
+        XCTAssertEqual(app.descendants(matching: .any)["zg.consent.modenote"].label, uz["Consent.Wall.ModeNote.Optional"], "the mode note after Back")
+        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.lang"].exists, "the language control came back to the consent page")
+        XCTAssertFalse(app.descendants(matching: .any)["zg.consent.text.body"].exists, "the document came back to the consent page")
         self.attachScreenshot(app, name: "language-back-uz")
     }
 

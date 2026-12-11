@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Pokaż nazwy zakładek";
 
 "Settings.Folders.BottomTab" = "Foldery na dole";
-"Settings.Folders.BottomTabStyle" = "Styl folderów na dole";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Ukryj \"%@\"";
 "Settings.Folders.RememberLast" = "Otwórz ostatni folder";
@@ -77,12 +72,9 @@
 "ProxySettings.UseSystemDNS" = "Użyj systemowego DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Użyj systemowego DNS, aby ominąć limit czasu, jeśli nie masz dostępu do Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Nie **potrzebujesz** %@!";
 "Common.RestartRequired" = "Wymagany restart";
 "Common.RestartNow" = "Uruchom teraz ponownie";
 "Common.OpenTelegram" = "Otwórz Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium nie jest dostępne do kupienia w Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars nie są dostępne do kupienia w Zenlygram.";
 "Common.UpdateOS" = "Wymagana aktualizacja iOS";
 
@@ -90,7 +82,6 @@
 "Auth.AccountBackupReminder" = "Upewnij się, że masz zapasową metodę dostępu. Zachowaj SIM do SMS-ów lub zalogowaną dodatkową sesję, aby uniknąć zablokowania.";
 "Auth.UnofficialAppCodeTitle" = "Kod można uzyskać tylko za pomocą oficjalnej aplikacji";
 
-"Settings.SmallReactions" = "Małe reakcje";
 "Settings.HideReactions" = "Ukryj reakcje";
 
 "ContextMenu.SaveToCloud" = "Zapisz w chmurze";
@@ -172,51 +163,11 @@
 "SessionBackup.RemoveFromApp.Title" = "Usunąć konto z aplikacji?";
 "SessionBackup.RemoveFromApp.Text" = "%@ sesja ZOSTANIE USUNIĘTA ze Zenlygram! Sesja pozostanie aktywna, więc możesz ją później przywrócić.";
 
-"MessageFilter.Title" = "Filtr wiadomości";
-"MessageFilter.SubTitle" = "Usuń elementy rozpraszające uwagę i zmniejsz widoczność wiadomości zawierających poniższe słowa kluczowe.\nW słowach kluczowych rozróżniana jest wielkość liter.";
-"MessageFilter.Keywords.Title" = "Słowa kluczowe";
-"MessageFilter.InputPlaceholder" = "Wpisz słowo kluczowe";
-
-"InputToolbar.Title" = "Panel formatowania";
-
-"Notifications.MentionsAndReplies.Title" = "@Wzmianki i odpowiedzi";
-"Notifications.MentionsAndReplies.value.default" = "Domyślne";
-"Notifications.MentionsAndReplies.value.silenced" = "Wyciszone";
-"Notifications.MentionsAndReplies.value.disabled" = "Wyłączone";
-"Notifications.PinnedMessages.Title" = "Przypięte wiadomości";
-"Notifications.PinnedMessages.value.default" = "Domyślne";
-"Notifications.PinnedMessages.value.silenced" = "Wyciszone";
-"Notifications.PinnedMessages.value.disabled" = "Wyłączone";
-
-
-"PayWall.Text" = "Doładowany funkcjami Pro";
-
-"PayWall.SessionBackup.Title" = "Kopia zapasowa sesji";
-"PayWall.SessionBackup.Notice" = "Przywróć sesje z zaszyfrowanej lokalnej kopii zapasowej pęku kluczy Apple.";
-
-"PayWall.MessageFilter.Title" = "Filtr wiadomości";
-"PayWall.MessageFilter.Notice" = "Zmniejsz widoczność SPAM-u, promocji i irytujących wiadomości.";
-"PayWall.MessageFilter.Description" = "Utwórz listę słów kluczowych, których nie chcesz często widzieć, a Zenlygram zredukuje liczbę elementów rozpraszających uwagę.";
-
-"PayWall.Notifications.Title" = "Wyłącz @wzmianki i odpowiedzi";
-"PayWall.Notifications.Notice" = "Ukryj lub wycisz nieistotne powiadomienia.";
-"PayWall.Notifications.Description" = "Koniec z przypietymi wiadomościami i @wzmiankami, gdy potrzebujesz odrobiny spokoju.";
-
-"PayWall.InputToolbar.Title" = "Panel formatowania";
-"PayWall.InputToolbar.Notice" = "Oszczędź czas na przygotowywaniu wpisów dzięki panelowi tuż nad klawiaturą.";
-"PayWall.InputToolbar.Description" = "Zastosuj i wyczyść formatowanie lub wstaw nowe wiersze jak profesjonalista.";
-
-"PayWall.AppIcons.Title" = "Unikalne ikony aplikacji";
-"PayWall.AppIcons.Notice" = "Dostosuj wygląd Zenlygram na ekranie głównym.";
 
 "PayWall.About.Title" = "O Zenlygram Pro";
 "PayWall.About.Notice" = "Zenlygram to klient Telegrama o otwartym kodzie źródłowym, który szanuje Twoją prywatność i nie dodaje własnych reklam ani śledzenia. Nadążanie za comiesięcznymi aktualizacjami Telegrama wymaga czasu i sprzętu, a Zenlygram Pro pokrywa koszty tej pracy.\n\nWszystko inne w Zenlygram pozostaje bezpłatne.";
 
-"PayWall.ProSupport.Title" = "Problemy z płatnością?";
-"PayWall.ProSupport.Contact" = "Nie martw się!";
-
 "PayWall.RestorePurchases" = "Przywróć zakup";
-"PayWall.Terms" = "Warunki korzystania z usługi";
 "PayWall.Privacy" = "Polityka prywatności";
 
 "PayWall.Button.OpenPro" = "Używaj funkcji Pro";
@@ -224,10 +175,4 @@
 "PayWall.Button.Restoring" = "Przywracanie zakupu…";
 "PayWall.Button.Validating" = "Potwierdzanie…";
 "PayWall.Button.PaymentsUnavailable" = "Płatności niedostępne";
-"PayWall.Button.BuyInAppStore" = "Subskrybuj w wersji z App Store";
 "PayWall.Button.ContactingAppStore" = "Kontakt z App Store…";
-
-"Paywall.Error.Title" = "Błąd";
-"PayWall.ValidationError" = "Błąd weryfikacji";
-"PayWall.ValidationError.TryAgain" = "Coś poszło nie tak podczas weryfikacji zakupu. Nie martw się! Spróbuj przywrócić zakupy trochę później.";
-"PayWall.ValidationError.Expired" = "Twoja subskrypcja wygasła. Subskrybuj ponownie, aby odzyskać dostęp do funkcji Pro.";

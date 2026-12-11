@@ -56,7 +56,7 @@ final class SGConfigTasksWireDecodingTests: XCTestCase {
     /// The compact shape BuildConfiguration.py emits for a simulator build against the local stack with
     /// `"tasks_wire":5` (the WP-V3 variant), with fake operator values in place of the stack's.
     func test_aLocalStackShapedConfigWithWireFiveDecodesEveryField() {
-        let json = "{\"api_url\":\"https://127.0.0.1\",\"bot_username\":\"FixtureLocalBot\",\"entitlement_keys\":{\"k2026l\":\"AAAA\"},\"apple_backend_enabled\":false,\"iaps\":[],\"consent_mode\":\"required\",\"consent_operator\":{\"name\":\"Fixture%20Operator%20MChJ\",\"stir\":\"000000000\",\"responsible_person\":\"Fixture%20Person\",\"contact_email\":\"privacy%40fixture.example.invalid\"},\"tasks_wire\":5}"
+        let json = "{\"api_url\":\"https://127.0.0.1\",\"bot_username\":\"FixtureLocalBot\",\"entitlement_keys\":{\"k2026l\":\"AAAA\"},\"apple_backend_enabled\":false,\"iaps\":[],\"consent_mode\":\"optional\",\"consent_operator\":{\"name\":\"Fixture%20Operator%20MChJ\",\"stir\":\"000000000\",\"responsible_person\":\"Fixture%20Person\",\"contact_email\":\"privacy%40fixture.example.invalid\"},\"tasks_wire\":5}"
         let config = self.decode(json)
         XCTAssertEqual(config?.tasksWire, 5)
         XCTAssertEqual(config?.apiUrl, "https://127.0.0.1")
@@ -66,7 +66,7 @@ final class SGConfigTasksWireDecodingTests: XCTestCase {
         XCTAssertEqual(config?.appleBackendEnabled, false)
         XCTAssertEqual(config?.iaps, [])
         #endif
-        XCTAssertEqual(config?.consentMode, "required")
+        XCTAssertEqual(config?.consentMode, "optional")
         XCTAssertEqual(config?.consentOperator?.stir, "000000000")
     }
 

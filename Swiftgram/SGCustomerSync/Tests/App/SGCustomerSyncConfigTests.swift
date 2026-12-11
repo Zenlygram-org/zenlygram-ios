@@ -7,8 +7,9 @@ import XCTest
 @testable import SGCustomerSync
 @testable import SGCustomerSyncCore
 
-/// Zenlygram — what a build says about customer data (design 40 §1, §4.1): `consent_mode` /
-/// `consent_operator` read from the raw `sg_config` JSON, and the activation order. The operator values
+/// Zenlygram — what a build says about customer data (design 40 §1, §4.1): `consent_mode` (the app has
+/// one consent mode, `optional`) / `consent_operator` read from the raw `sg_config` JSON, and the
+/// activation order. The operator values
 /// here are clearly fake test values; the real ones (O-1) are never in a tracked file.
 final class SGCustomerSyncConfigTests: XCTestCase {
     private static let fakeOperator: [String: String] = [
@@ -30,23 +31,23 @@ final class SGCustomerSyncConfigTests: XCTestCase {
 
     // MARK: - consent_mode
 
-    func test_anAbsentModeIsRequired() {
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["api_url": "https://127.0.0.1"])).mode, .required)
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: "").mode, .required, "an unreadable config reads as absent")
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: "[1]").mode, .required, "not an object")
+    func test_anAbsentModeIsOptional() {
+        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["api_url": "https://127.0.0.1"])).mode, .optional)
+        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: "").mode, .optional, "an unreadable config reads as absent")
+        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: "[1]").mode, .optional, "not an object")
     }
 
-    func test_theTwoModesAreReadAsWritten() {
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": "required"])).mode, .required)
+    func test_optionalIsTheOneModeReadAsWritten() {
         XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": "optional"])).mode, .optional)
     }
 
     func test_anyOtherModeStringIsInvalidAndAMistypedOneAbsent() {
-        for value in ["Optional", "REQUIRED", "maybe", "", " required"] {
+        // `required` is no mode of this app: refused like any unknown value (the pipeline fails closed).
+        for value in ["required", "Optional", "REQUIRED", "maybe", "", " optional"] {
             XCTAssertNil(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": value])).mode, "\"\(value)\"")
         }
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": 1])).mode, .required, "a mistyped value is absent")
-        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": NSNull()])).mode, .required)
+        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": 1])).mode, .optional, "a mistyped value is absent")
+        XCTAssertEqual(SGCustomerSyncConfig.consentKeys(sgConfigJSON: self.json(["consent_mode": NSNull()])).mode, .optional)
     }
 
     // MARK: - consent_operator
@@ -92,7 +93,7 @@ final class SGCustomerSyncConfigTests: XCTestCase {
 
     // MARK: - Activation
 
-    private func activation(backendShipped: Bool = true, hasAuthority: Bool = true, mode: SGConsentMode? = .required, texts: Result<SGConsentTextRepository, SGConsentTextRepository.Problem>, operatorValues: SGConsentOperatorValues, apiHost: String?, hasQueueStore: Bool = true) -> SGCustomerSyncConfig.Activation {
+    private func activation(backendShipped: Bool = true, hasAuthority: Bool = true, mode: SGConsentMode? = .optional, texts: Result<SGConsentTextRepository, SGConsentTextRepository.Problem>, operatorValues: SGConsentOperatorValues, apiHost: String?, hasQueueStore: Bool = true) -> SGCustomerSyncConfig.Activation {
         return SGCustomerSyncConfig.activation(backendShipped: backendShipped, hasAuthority: hasAuthority, mode: mode, texts: texts, operatorValues: operatorValues, apiHost: apiHost, hasQueueStore: hasQueueStore)
     }
 
@@ -106,12 +107,11 @@ final class SGCustomerSyncConfigTests: XCTestCase {
         }
     }
 
-    func test_bothModesActivateWithCompleteValuesOnAnyHost() throws {
+    func test_theOptionalModeActivatesWithCompleteValuesOnAnyHost() throws {
         let texts = try self.texts()
-        for mode in SGConsentMode.allCases {
-            for host in ["zenlygram.org", "127.0.0.1", nil] as [String?] {
-                XCTAssertEqual(self.activation(mode: mode, texts: texts, operatorValues: self.completeValues, apiHost: host), .active, "\(mode) \(host ?? "nil")")
-            }
+        for host in ["zenlygram.org", "127.0.0.1", nil] as [String?] {
+            XCTAssertEqual(self.activation(mode: .optional, texts: texts, operatorValues: self.completeValues, apiHost: host), .active, host ?? "nil")
+            XCTAssertEqual(self.activation(mode: .required, texts: texts, operatorValues: self.completeValues, apiHost: host), .failed(.mode), "required is no mode of this app, \(host ?? "nil")")
         }
     }
 
@@ -134,7 +134,6 @@ final class SGCustomerSyncConfigTests: XCTestCase {
         let local = ["127.0.0.1", "127.8.9.10", "localhost", "LOCALHOST", "::1", "[::1]", "10.0.0.5", "172.16.0.1", "172.31.255.254", "192.168.1.20", "stack.local", "stack.local."]
         for host in local {
             XCTAssertEqual(self.activation(texts: texts, operatorValues: .none, apiHost: host), .active, host)
-            XCTAssertEqual(self.activation(mode: .optional, texts: texts, operatorValues: .none, apiHost: host), .active, "optional \(host)")
         }
         let production = ["zenlygram.org", "api.zenlygram.org", "8.8.8.8", "172.32.0.1", "172.15.0.1", "192.169.0.1", "11.0.0.1", "local", ".local", "127.0.0", "127.0.0.1.example.test", "", nil] as [String?]
         for host in production {

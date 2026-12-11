@@ -3,14 +3,13 @@ import BuildConfig
 
 public struct SGConfig: Codable {
     // MARK: Zenlygram — exposed so a consumer can tell "the config said this" from "the config said
-    // nothing". `SGEntitlementClient.Configuration.shipped` refuses to bind against it: it is
-    // upstream Swiftgram's host, so reaching it means `api_url` was left out of `sg_config`.
-    public static let defaultApiUrl = "https://api.swiftgram.app"
-    public static let defaultConsentMode = "required"
+    // nothing". Empty: a build whose `sg_config` names no `api_url` has no authenticated backend,
+    // because `SGEntitlementBackendOrigin` refuses any value that is not an https root.
+    public static let defaultApiUrl = ""
+    public static let defaultConsentMode = "optional"
     public static let defaultTasksWire = 4
 
     public var apiUrl: String = SGConfig.defaultApiUrl
-    public var webappUrl: String = "https://my.swiftgram.app"
     public var botUsername: String = "SwiftgramBot"
     public var publicKey: String?
     // Zenlygram — the product list and the Apple-backend flag are read only by a build that sells
@@ -46,8 +45,9 @@ public struct SGConfig: Codable {
     public var appleBackendEnabled: Bool = false
     #endif
     // MARK: Zenlygram — customer data (design 40 §3, contract §5.4 / §6.1). `consent_mode` is a build-time
-    // fact the server never toggles: `required` (the default, also when absent) or `optional`; any other
-    // string is kept as written so the consumer can refuse it (BuildConfiguration.py refuses it first).
+    // fact the server never toggles, and the app has one consent mode: `optional` (the default, also when
+    // absent); any other string is kept as written so the consumer can refuse it (`SGCustomerSyncConfig`
+    // fails the pipeline closed; BuildConfiguration.py refuses it first).
     // `consent_operator` holds the four values the consent text names, each still percent-encoded UTF-8
     // as sg_config carries them; `SGConsentOperatorValues.fromConfig` decodes and checks them.
     public var consentMode: String = SGConfig.defaultConsentMode
@@ -76,7 +76,6 @@ public struct SGConfig: Codable {
     // Raw values are the camelCase names: `convertFromSnakeCase` rewrites the JSON keys before matching.
     enum CodingKeys: String, CodingKey {
         case apiUrl
-        case webappUrl
         case botUsername
         case publicKey
         #if SG_PAYMENTS
@@ -134,7 +133,7 @@ public struct SGConsentOperatorConfig: Codable, Equatable {
 }
 
 // MARK: Zenlygram — the synthesized decoder ignores property defaults, so ONE missing or mistyped key
-// (`webapp_url` was missing from the App Store sg_config) threw, and `parseSGConfig` then replaced the
+// (one was missing from the App Store sg_config) threw, and `parseSGConfig` then replaced the
 // whole config with `SGConfig()`: no pinned keys, no product ids, no privacy link, and no error anywhere.
 // Each field now falls back to its own default on its own. An App Store build does not rely on this
 // leniency: `BuildConfiguration.py` refuses one whose sg_config lacks a required key.
@@ -147,9 +146,6 @@ extension SGConfig {
         self.publicPolicyRequested = container.contains(.publicPolicyUrl) || container.contains(.publicPolicyKeys)
         if let value = try? container.decodeIfPresent(String.self, forKey: .apiUrl) {
             self.apiUrl = value
-        }
-        if let value = try? container.decodeIfPresent(String.self, forKey: .webappUrl) {
-            self.webappUrl = value
         }
         if let value = try? container.decodeIfPresent(String.self, forKey: .botUsername) {
             self.botUsername = value
@@ -206,4 +202,3 @@ private func parseSGConfig(_ jsonString: String) -> SGConfig {
 private let baseAppBundleId = Bundle.main.bundleIdentifier!
 private let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
 public let SG_CONFIG: SGConfig = parseSGConfig(buildConfig.sgConfig)
-public let SG_API_WEBAPP_URL_PARSED = URL(string: SG_CONFIG.webappUrl)!

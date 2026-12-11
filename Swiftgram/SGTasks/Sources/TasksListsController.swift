@@ -217,15 +217,20 @@ func tasksErrorAlert(context: AccountContext, text: String) -> ViewController {
     ])
 }
 
-/// The CREATE gate of every Tasks create path (`sgEntitlementGate(.createTask)`). A build that sells
-/// records the paywall entry right before the gate presents the paywall (taxonomy v1, `.paywallEntry`).
+/// The CREATE checkpoint of every Tasks create path. In a build that sells it is the entitlement's CREATE
+/// gate (`sgEntitlementGate(.createTask)`), and the paywall entry is recorded right before the gate
+/// presents the paywall (taxonomy v1, `.paywallEntry`). A build that sells nothing has no gate: every create
+/// goes ahead on the device. On a synced board the Tasks server can still refuse to sync a new list or task
+/// (`tasks_creation_not_permitted`): the draft stays on the device and the board says so.
 func tasksCreateGate(context: AccountContext, present: (ViewController) -> Void) -> Bool {
     #if SG_PAYMENTS
     if case .blocked = SGEntitlement.gate(.createTask) {
         SGTasksAnalytics.emit(.paywallEntry, accountPeerId: context.account.peerId.toInt64())
     }
-    #endif
     return sgEntitlementGate(.createTask, context: context, present: present)
+    #else
+    return true
+    #endif
 }
 
 /// A transient note (R4: a write the storage fence refused) — never an error alert.

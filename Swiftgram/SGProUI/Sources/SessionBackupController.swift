@@ -715,7 +715,7 @@ public func sgSessionBackupManagerController(context: AccountContext, presentati
             SessionBackupManagerView(wrapperController: legacyController, context: context)
         }
     )
-    let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
+    let controller = SGSafeAreaIgnoringHostingController(rootView: swiftUIView)
     legacyController.bind(controller: controller)
 
     return legacyController

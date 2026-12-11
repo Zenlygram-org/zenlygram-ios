@@ -2,9 +2,9 @@ import Foundation
 import XCTest
 @testable import SGCustomerSyncCore
 
-/// Zenlygram — the optional build's prompt timing (wf15 §6.2, D1): the account's first prompt
-/// waits for the first open of Vazifalar and is shown at most once per attach; the other prompts
-/// keep the attach timing; required mode never reaches this rule (its wall is decided by the policy).
+/// Zenlygram — the consent prompt's timing (wf15 §6.2, D1; consent is optional, the prompt is the
+/// only consent screen): the account's first prompt waits for the first open of Vazifalar and is
+/// shown at most once per attach; the other prompts keep the attach timing.
 final class SGOptionalPromptTimingTests: XCTestCase {
     private typealias Timing = SGOptionalPromptTiming
 

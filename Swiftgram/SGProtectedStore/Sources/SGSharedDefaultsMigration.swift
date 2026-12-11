@@ -22,8 +22,7 @@ public enum SGSharedDefaultsMigration {
     ]
     /// Boolean settings that moved to the group suite unchanged (same keys) by M0.
     static let movedValueKeys: [String] = [
-        "secretVaultEnabled",
-        "secretVaultUseSecretCode"
+        "secretVaultEnabled"
     ] + retentionValueKeys
     /// `[String]` legacy registry of kept-deleted messages: merged as a union. Batch 6 replaced it with a
     /// Postbox index; its one-time migration reads it from the group suite and then deletes it.

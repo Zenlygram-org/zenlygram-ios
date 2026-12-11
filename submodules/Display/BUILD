@@ -8,7 +8,6 @@ sgsrc = [
 
 sgdeps = [
     "//submodules/Utils/DeviceModel",
-    "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
 ]
 
 swift_library(

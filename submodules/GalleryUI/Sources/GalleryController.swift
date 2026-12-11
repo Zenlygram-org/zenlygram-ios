@@ -631,15 +631,8 @@ public struct GalleryConfiguration {
     }
     
     static func with(appConfiguration: AppConfiguration) -> GalleryConfiguration {
-        // MARK: Swiftgram
-        if appConfiguration.sgWebSettings.global.ytPip {
-            return GalleryConfiguration(youtubePictureInPictureEnabled: true)
-        }
-        if let data = appConfiguration.data, let value = data["youtube_pip"] as? String {
-            return GalleryConfiguration(youtubePictureInPictureEnabled: value != "disabled")
-        } else {
-            return .defaultValue
-        }
+        // MARK: Swiftgram — YouTube picture-in-picture is always on: the server's `youtube_pip` is not read.
+        return GalleryConfiguration(youtubePictureInPictureEnabled: true)
     }
 }
 

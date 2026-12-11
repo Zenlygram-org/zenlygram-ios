@@ -117,7 +117,6 @@
     bool _downloaded;
     
     bool _sendAsGif;
-    bool _sendAsTelescope;
     bool _autoplayed;
     
     CMTime _chaseTime;
@@ -514,7 +513,6 @@
             
             id<TGMediaEditAdjustments> baseAdjustments = [strongSelf.item.editingContext adjustmentsForItem:strongSelf.item.editableMediaItem];
             strongSelf->_sendAsGif = baseAdjustments.sendAsGif;
-            strongSelf->_sendAsTelescope = baseAdjustments.sendAsTelescope;
             [strongSelf _mutePlayer:baseAdjustments.sendAsGif];
             
             if (baseAdjustments.sendAsGif)
@@ -1562,8 +1560,7 @@
     }
     
     bool sendAsGif = !adjustments.sendAsGif;
-    
-    TGVideoEditAdjustments *updatedAdjustments = [TGVideoEditAdjustments editAdjustmentsWithOriginalSize:_videoDimensions cropRect:cropRect cropOrientation:adjustments.cropOrientation cropRotation:adjustments.cropRotation cropLockedAspectRatio:adjustments.cropLockedAspectRatio cropMirrored:adjustments.cropMirrored trimStartValue:trimStartValue trimEndValue:trimEndValue toolValues:adjustments.toolValues paintingData:adjustments.paintingData sendAsGif:sendAsGif sendAsTelescope:false preset:adjustments.preset];
+    TGVideoEditAdjustments *updatedAdjustments = [TGVideoEditAdjustments editAdjustmentsWithOriginalSize:_videoDimensions cropRect:cropRect cropOrientation:adjustments.cropOrientation cropRotation:adjustments.cropRotation cropLockedAspectRatio:adjustments.cropLockedAspectRatio cropMirrored:adjustments.cropMirrored trimStartValue:trimStartValue trimEndValue:trimEndValue toolValues:adjustments.toolValues paintingData:adjustments.paintingData sendAsGif:sendAsGif preset:adjustments.preset];
     [self.item.editingContext setAdjustments:updatedAdjustments forItem:self.item.editableMediaItem];
     
     [_editableItemVariable set:[SSignal single:[self editableMediaItem]]];
@@ -1597,67 +1594,6 @@
     }
     
     [self _mutePlayer:sendAsGif];
-}
-
-- (void)toggleSendAsTelescope:(bool)canSendAsTelescope dismissParent:(CompletionBlock)dismissParent;
-{
-    // Zenlygram — removed the upstream alert promoting Swiftgram's third-party converter bot:
-    // when telescope sending isn't allowed the toggle is simply a no-op. (The button stays hidden
-    // in Zenlygram since canShowTelescope is always false; gallery round videos use SGRoundVideoFromGallery.)
-    if (!canSendAsTelescope)
-        return;
-    
-    TGVideoEditAdjustments *adjustments = (TGVideoEditAdjustments *)[self.item.editingContext adjustmentsForItem:self.item.editableMediaItem];
-    CGSize videoFrameSize = _videoDimensions;
-    CGRect cropRect = CGRectMake(0, 0, videoFrameSize.width, videoFrameSize.height);
-    NSTimeInterval trimStartValue = 0.0;
-    NSTimeInterval trimEndValue = _videoDuration;
-    if (adjustments != nil)
-    {
-        videoFrameSize = adjustments.cropRect.size;
-        cropRect = adjustments.cropRect;
-        
-        if (fabs(adjustments.trimEndValue - adjustments.trimStartValue) > DBL_EPSILON)
-        {
-            trimStartValue = adjustments.trimStartValue;
-            trimEndValue = adjustments.trimEndValue;
-        }
-    }
-    
-    bool sendAsTelescope = !adjustments.sendAsTelescope;
-    if (canSendAsTelescope) {
-        TGVideoEditAdjustments *updatedAdjustments = [TGVideoEditAdjustments editAdjustmentsWithOriginalSize:_videoDimensions cropRect:cropRect cropOrientation:adjustments.cropOrientation cropRotation:adjustments.cropRotation cropLockedAspectRatio:adjustments.cropLockedAspectRatio cropMirrored:adjustments.cropMirrored trimStartValue:trimStartValue trimEndValue:trimEndValue toolValues:adjustments.toolValues paintingData:adjustments.paintingData sendAsGif:false sendAsTelescope:sendAsTelescope preset:adjustments.preset];
-        [self.item.editingContext setAdjustments:updatedAdjustments forItem:self.item.editableMediaItem];
-
-        [_editableItemVariable set:[SSignal single:[self editableMediaItem]]];
-    }
-    
-    if (sendAsTelescope)
-    {
-        UIView *parentView = [self.delegate itemViewDidRequestInterfaceView:self];
-        if (UIInterfaceOrientationIsPortrait([[LegacyComponentsGlobals provider] applicationStatusBarOrientation]))
-        {
-            _tooltipContainerView = [[TGMenuContainerView alloc] initWithFrame:CGRectMake(0.0f, 0.0f, parentView.frame.size.width, parentView.frame.size.height)];
-            [parentView addSubview:_tooltipContainerView];
-            
-            NSMutableArray *actions = [[NSMutableArray alloc] init];
-            NSString *text = @"Send as Round Video (Telescope),\n60 seconds limit.";
-            [actions addObject:@{@"title":text}];
-            _tooltipContainerView.menuView.forceArrowOnTop = false;
-            _tooltipContainerView.menuView.multiline = true;
-            [_tooltipContainerView.menuView setButtonsAndActions:actions watcherHandle:nil];
-            _tooltipContainerView.menuView.buttonHighlightDisabled = true;
-            [_tooltipContainerView.menuView sizeToFit];
-        
-            CGRect iconViewFrame = CGRectMake(12 * 4 + 5, self.frame.size.height - 192.0 - _safeAreaInset.bottom, 40, 40);
-            [_tooltipContainerView showMenuFromRect:iconViewFrame animated:false];
-        }
-        
-        if (!self.isPlaying)
-            [self play];
-    }
-    
-    [self _mutePlayer:false];
 }
 
 - (void)_mutePlayer:(bool)mute
@@ -1719,7 +1655,7 @@
         UIImageOrientation cropOrientation = (adjustments != nil) ? adjustments.cropOrientation : UIImageOrientationUp;
         CGFloat cropLockedAspectRatio = (adjustments != nil) ? adjustments.cropLockedAspectRatio : 0.0f;
         
-        TGVideoEditAdjustments *updatedAdjustments = [TGVideoEditAdjustments editAdjustmentsWithOriginalSize:_videoDimensions cropRect:cropRect cropOrientation:cropOrientation cropRotation:adjustments.cropRotation cropLockedAspectRatio:cropLockedAspectRatio cropMirrored:adjustments.cropMirrored trimStartValue:_scrubberView.trimStartValue trimEndValue:_scrubberView.trimEndValue toolValues:adjustments.toolValues paintingData:adjustments.paintingData sendAsGif:adjustments.sendAsGif sendAsTelescope:adjustments.sendAsTelescope preset:adjustments.preset];
+        TGVideoEditAdjustments *updatedAdjustments = [TGVideoEditAdjustments editAdjustmentsWithOriginalSize:_videoDimensions cropRect:cropRect cropOrientation:cropOrientation cropRotation:adjustments.cropRotation cropLockedAspectRatio:cropLockedAspectRatio cropMirrored:adjustments.cropMirrored trimStartValue:_scrubberView.trimStartValue trimEndValue:_scrubberView.trimEndValue toolValues:adjustments.toolValues paintingData:adjustments.paintingData sendAsGif:adjustments.sendAsGif preset:adjustments.preset];
         
         [self.item.editingContext setAdjustments:updatedAdjustments forItem:self.item.editableMediaItem];
     }

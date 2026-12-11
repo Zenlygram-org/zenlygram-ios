@@ -1,5 +1,8 @@
 import Foundation
 
+// Enforcement is a question only a build that sells can ask (`SG_PAYMENTS`, //Telegram:paymentsSetting):
+// a build that sells nothing enforces nothing — it has no gate (App Store Guideline 5.6).
+#if SG_PAYMENTS
 /// Zenlygram — whether this BUILD is able to enforce the subscription at all.
 ///
 /// Enforcement needs a grant path, and a build has exactly two: a verified entitlement JWS, which
@@ -23,7 +26,6 @@ import Foundation
 public struct SGEntitlementEnforcement: Equatable {
     /// At least one pinned key, so a server-issued token can verify.
     public let canVerifyTokens: Bool
-    #if SG_PAYMENTS
     /// At least one product id, so a local App Store subscription can be recognised.
     public let knowsProducts: Bool
 
@@ -39,18 +41,5 @@ public struct SGEntitlementEnforcement: Equatable {
 
     /// Enforcement is always on, for tests that are about the evaluation rule itself.
     public static let enforcing = SGEntitlementEnforcement(canVerifyTokens: true, knowsProducts: true)
-    #else
-    // A build that sells nothing has one grant path, the token: it knows no product (SG_PAYMENTS off).
-    public init(canVerifyTokens: Bool) {
-        self.canVerifyTokens = canVerifyTokens
-    }
-
-    /// False only when the build cannot verify a token.
-    public var isEnforcing: Bool {
-        return self.canVerifyTokens
-    }
-
-    /// Enforcement is always on, for tests that are about the evaluation rule itself.
-    public static let enforcing = SGEntitlementEnforcement(canVerifyTokens: true)
-    #endif
 }
+#endif

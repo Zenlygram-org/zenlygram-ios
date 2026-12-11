@@ -39,7 +39,7 @@ public struct SGAppUpdatePresentation {
 /// after the environment is.
 public struct SGAppUpdateEnvironment {
     /// `BuildConfig.isAppStoreBuild`: a store build never reads the QA override (§4h) — the belt under
-    /// the compile-time exclusion (`SG_APP_UPDATE_DEBUG_OVERRIDE`).
+    /// the compile-time exclusion (`SG_APP_UPDATE_DEBUG_OVERRIDE`, debug non-store builds only).
     public var isAppStoreBuild: Bool
     public var presentation: () -> SGAppUpdatePresentation
     /// `applicationBindings.openAppStorePage`: `itms-apps://…/id<appstore_id>`, the build's App Store id.

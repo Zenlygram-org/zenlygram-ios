@@ -185,6 +185,8 @@ final class SGCustomerSyncCoordinator {
         let inputs = self.inputs(now: now)
         if self.needsReconcileInputs, inputs.readable, inputs.queueOwners != nil {
             self.needsReconcileInputs = false
+            // The launch (and logout) reconciliation also drops the keys no build reads any more.
+            self.wrote(self.store.removeRetiredKeys())
         }
         let result = Core.reduce(self.state, event, inputs: inputs, now: now)
         self.state = result.state
@@ -352,8 +354,6 @@ final class SGCustomerSyncCoordinator {
             self.wrote(self.store.setJSONObject(record?.jsonObject, for: .autoLink(tg: tg, authority: self.authority)))
         case let .writeAutoLinkInstall(install):
             self.wrote(self.store.setJSONObject(install.jsonObject, for: .autoLinkInstall(authority: self.authority)))
-        case let .writeDeletedNotice(tg, at):
-            self.wrote(self.store.setDeletedNotice(tg: tg, at: at))
         case let .purgeConsent(tg):
             self.wrote(self.store.purge(tg: tg))
         case let .purgeQueue(tg):

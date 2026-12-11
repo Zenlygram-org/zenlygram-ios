@@ -2,12 +2,12 @@ import XCTest
 import SGEntitlement
 @testable import SGAppUpdateUI
 
-// The override is compiled into non-store builds only (`SG_APP_UPDATE_DEBUG_OVERRIDE`, debug_override.bzl); a test
-// bundle built with a store configuration has nothing to test here.
+// The override is compiled into debug builds of a non-store configuration only (`SG_APP_UPDATE_DEBUG_OVERRIDE`,
+// debug_override.bzl); a test bundle built with a store configuration has nothing to test here.
 #if SG_APP_UPDATE_DEBUG_OVERRIDE
 
 /// Zenlygram — the QA override of the app-update decision (update_policy_spec §4h): the three values, read by
-/// non-store builds only, replacing the decision and nothing else.
+/// debug non-store builds only, replacing the decision and nothing else.
 final class SGAppUpdateDebugOverrideTests: XCTestCase {
     private let real: SGAppUpdateDecision = .block(SGAppUpdateVersions(min: SGAppUpdateVersion("12.9.2")!, latest: SGAppUpdateVersion("12.10.0")!)!)
 

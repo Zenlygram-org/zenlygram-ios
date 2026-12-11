@@ -232,31 +232,6 @@ public enum SGProtectionStrings {
         )
     }
 
-    /// Audit batch 4 (post-migration dead search): the "Reveal with a secret code" row used to DISAPPEAR
-    /// while the vault waits for recovery, so nothing on screen connected a paused chat search to the vault.
-    /// The row stays, inert, and says why.
-    public static var secretCodePausedValue: String {
-        localized(en: "Paused", uz: "To'xtatilgan", ru: "Приостановлено")
-    }
-
-    /// `searchPaused`: the secret-code reveal is still switched on, so the chat-list search field is holding
-    /// what is typed into it instead of searching Telegram (it cannot tell a vault PIN from a query while the
-    /// vault credential is unreadable).
-    public static func secretCodePausedNotice(searchPaused: Bool) -> String {
-        if searchPaused {
-            return localized(
-                en: "\"Reveal with a secret code\" cannot be changed until the Secret Vault is set up again on this device. Until then, searching in the chat list is paused: what you type there is kept on this device and is not sent to Telegram. Tap this row to set the vault up again.",
-                uz: "\"Maxfiy kod bilan ochish\" sozlamasini maxfiy seyf bu qurilmada qaytadan sozlanmaguncha o'zgartirib bo'lmaydi. Shu paytgacha chatlar ro'yxatidagi qidiruv to'xtatilgan: u yerga yozganingiz shu qurilmada qoladi va Telegram'ga yuborilmaydi. Seyfni qaytadan sozlash uchun shu qatorni bosing.",
-                ru: "«Показывать по секретному коду» нельзя изменить, пока Секретное хранилище не настроено заново на этом устройстве. До этого поиск в списке чатов приостановлен: набранное остаётся на этом устройстве и не отправляется в Telegram. Нажмите эту строку, чтобы настроить хранилище заново."
-            )
-        }
-        return localized(
-            en: "\"Reveal with a secret code\" cannot be changed until the Secret Vault is set up again on this device. Tap this row to set it up again.",
-            uz: "\"Maxfiy kod bilan ochish\" sozlamasini maxfiy seyf bu qurilmada qaytadan sozlanmaguncha o'zgartirib bo'lmaydi. Uni qaytadan sozlash uchun shu qatorni bosing.",
-            ru: "«Показывать по секретному коду» нельзя изменить, пока Секретное хранилище не настроено заново на этом устройстве. Нажмите эту строку, чтобы настроить его заново."
-        )
-    }
-
     // MARK: - "Review muted chats" screen (audit #74)
 
     public static var mutedReviewTitle: String {

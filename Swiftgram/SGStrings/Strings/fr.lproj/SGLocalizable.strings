@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Afficher les noms des onglets";
 
 "Settings.Folders.BottomTab" = "Dossiers en bas";
-"Settings.Folders.BottomTabStyle" = "Style des dossiers inférieurs";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Masquer \"%@\"";
 "Settings.Folders.RememberLast" = "Ouvrir le dernier dossier";
@@ -76,19 +71,15 @@
 "ProxySettings.UseSystemDNS" = "Utiliser le DNS du système";
 "ProxySettings.UseSystemDNS.Notice" = "Utiliser le DNS système pour contourner le délai d'attente si vous n'avez pas accès à Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Vous **n'avez pas besoin** %@!";
 "Common.RestartRequired" = "Redémarrage nécessaire";
 "Common.RestartNow" = "Redémarrer maintenant";
 "Common.OpenTelegram" = "Ouvrir Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium n'est pas disponible à l'achat dans Zenlygram.";
 "Common.StarsUnavailable" = "Les Telegram Stars ne sont pas disponibles à l'achat dans Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Assurez-vous d'avoir une méthode d'accès de sauvegarde. Gardez une carte SIM pour les SMS ou une session supplémentaire connectée pour éviter d'être bloquée.";
 "Auth.UnofficialAppCodeTitle" = "Vous ne pouvez obtenir le code qu'avec l'application officielle";
 
-"Settings.SmallReactions" = "Petites réactions";
 "Settings.HideReactions" = "Masquer les réactions";
 
 "ContextMenu.SaveToCloud" = "Sauvegarder dans le cloud";
@@ -132,5 +123,3 @@
 
 "Settings.forceBuiltInMic" = "Forcer le microphone de l'appareil";
 "Settings.forceBuiltInMic.Notice" = "Si activé, l'application utilisera uniquement le microphone de l'appareil même si des écouteurs sont connectés.";
-
-"Settings.hideChannelBottomButton" = "Masquer le panneau inférieur du canal";

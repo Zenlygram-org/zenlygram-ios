@@ -66,7 +66,7 @@ class EmbeddedPurchaseKeysTests(unittest.TestCase):
     """What Make.py embeds: a build without purchase code carries neither `iaps` nor `apple_backend_enabled`."""
 
     pro = ['org.zenlygram.ios.pro.monthly', 'org.zenlygram.ios.pro.yearly']
-    rest = {'api_url': 'https://api.zenlygram.org/v1', 'consent_mode': 'required'}
+    rest = {'api_url': 'https://api.zenlygram.org/v1', 'consent_mode': 'optional'}
 
     def compact(self, value):
         return json.dumps(value, separators=(',', ':'), ensure_ascii=False)

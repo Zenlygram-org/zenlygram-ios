@@ -160,13 +160,6 @@ extension SGTasksCloudRepository {
         return try self.serverWire(store) >= SGTasksWire.wireRevision
     }
 
-    /// The server has spoken wire 5: R5-only operations (`invitation.note`, wf15 §8.1) may be sealed.
-    /// The UI offers them only while this holds; a wire-4 build never sees such an echo because the
-    /// server echoes the request's value.
-    static func isServerWire5(_ store: SGTasksCloudStore) throws -> Bool {
-        return try self.serverWire(store) >= 5
-    }
-
     /// Replaces base_revision (sealing an unsealed entry or re-basing an explicit user reapply).
     static func operation(_ operation: SGTasksWire.Operation, withBase revision: SGTasksWire.Revision) -> SGTasksWire.Operation {
         switch operation {

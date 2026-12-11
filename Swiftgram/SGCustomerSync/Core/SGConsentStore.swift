@@ -25,8 +25,6 @@ public enum SGCustomerStoreKey: Hashable {
     case linkEnded(tg: Int64, authority: String)
     /// `zg.cs.delete.v1.<tg>@<authority>` — `{"key","sent_unknown","since"}`: the `erasing` fence.
     case deletion(tg: Int64, authority: String)
-    /// `zg.cs.deleted_notice.v1.<tg>` — instant of a completed erasure whose done text was not shown.
-    case deletedNotice(tg: Int64)
     /// `zg.autolink.v1.<tg>@<authority>` — the account's automatic-link schedule (and `suppressed`).
     case autoLink(tg: Int64, authority: String)
     /// `zg.autolink.install.v1@<authority>` — the install-wide attest-null ladder.
@@ -59,8 +57,6 @@ public enum SGCustomerStoreKey: Hashable {
             return "zg.cs.link_ended.v1.\(tg)@\(authority)"
         case let .deletion(tg, authority):
             return "zg.cs.delete.v1.\(tg)@\(authority)"
-        case let .deletedNotice(tg):
-            return "zg.cs.deleted_notice.v1.\(tg)"
         case let .autoLink(tg, authority):
             return "zg.autolink.v1.\(tg)@\(authority)"
         case let .autoLinkInstall(authority):
@@ -80,7 +76,6 @@ public enum SGCustomerStoreKey: Hashable {
             SGCustomerStoreKey.record(tg: tg).name,
             SGCustomerStoreKey.outbox(tg: tg).name,
             SGCustomerStoreKey.notice(tg: tg).name,
-            SGCustomerStoreKey.deletedNotice(tg: tg).name,
         ]
         if exact.contains(name) {
             return true
@@ -98,7 +93,7 @@ public enum SGConsentStoreError: Error, Equatable {
     /// Protected data is unavailable or the store failed its canary read (a launch before the first
     /// unlock sees empty defaults): nothing was written.
     case unreadable
-    /// The record's state does not allow the operation (or a required-mode decline): nothing written.
+    /// The record's state does not allow the operation: nothing written.
     case notAllowed
     /// The Telegram id, text, version or value is outside the contract: nothing written.
     case invalidInput
@@ -169,11 +164,6 @@ public final class SGConsentStore {
 
     public func storedNotice(tg: Int64) -> SGConsentStoredNotice? {
         return self.locked { self.defaults.string(forKey: SGCustomerStoreKey.notice(tg: tg).name).flatMap(SGConsentStoredNotice.init(rawValue:)) }
-    }
-
-    /// The instant of a completed erasure whose done text was not shown yet.
-    public func deletedNotice(tg: Int64) -> String? {
-        return self.locked { self.defaults.string(forKey: SGCustomerStoreKey.deletedNotice(tg: tg).name).flatMap { SGCustomerTime.isInstant($0) ? $0 : nil } }
     }
 
     /// A confirmed in-app deletion of the account is not resolved yet (`zg.cs.delete…` present).
@@ -247,7 +237,7 @@ public final class SGConsentStore {
         }
     }
 
-    /// A string marker (`consentsSent`, `bindRefused`, `notLinked`, `notice`, `deletedNotice`, …).
+    /// A string marker (`consentsSent`, `bindRefused`, `notLinked`, `notice`, …).
     public func string(_ key: SGCustomerStoreKey) -> String? {
         return self.locked { self.defaults.string(forKey: key.name) }
     }
@@ -261,8 +251,8 @@ public final class SGConsentStore {
 
     /// The user agreed to `text` (exactly what the wall rendered): mints the `consent_id`, appends
     /// the grant to the outbox and writes the `granted` record, both read back, BEFORE returning;
-    /// then clears the re-consent notice, the deleted notice and the Unlink suppression. `now` is the
-    /// server-offset clock (`SGEntitlement.shared.entitlementClock.effectiveNow()`).
+    /// then clears the re-consent notice and the Unlink suppression. `now` is the server-offset clock
+    /// (`SGEntitlement.shared.entitlementClock.effectiveNow()`).
     public func grant(tg: Int64, text: SGConsentRenderedText, mode: SGConsentMode, appVersion: String, now: Date) -> Result<SGConsentEvent, SGConsentStoreError> {
         let event = SGConsentEvent(consentId: self.makeConsentId(), tgUserId: tg, action: .grant, scopes: text.scopes, textVersion: text.version, textSha256: text.sha256, locale: text.locale, consentMode: mode, ageConfirmed: true, recordedAt: SGCustomerTime.instant(now), appVersion: SGConsentEvent.clippedVersion(appVersion))
         guard event.isValid else {
@@ -277,7 +267,6 @@ public final class SGConsentStore {
                 return .failure(.saveFailed)
             }
             self.defaults.removeObject(forKey: SGCustomerStoreKey.notice(tg: tg).name)
-            self.defaults.removeObject(forKey: SGCustomerStoreKey.deletedNotice(tg: tg).name)
             self.clearUnlinkSuppressionLocked(tg)
             return .success(event)
         }
@@ -285,14 +274,10 @@ public final class SGConsentStore {
         return result
     }
 
-    /// Optional mode only (I don't agree, the close glyph, Back or swipe-down; U rule 1.3), from
-    /// `none`, `declined` or `needs_reconsent`: the record becomes `declined` (nothing is appended —
-    /// a decline is never uploaded). A required-mode decline is a view state: `.notAllowed`, nothing
-    /// written.
-    public func decline(tg: Int64, mode: SGConsentMode) -> Result<Void, SGConsentStoreError> {
-        guard mode == .optional else {
-            return .failure(.notAllowed)
-        }
+    /// "I don't agree" or the prompt's close glyph (U rule 1.3), from `none`, `declined` or
+    /// `needs_reconsent`: the record becomes `declined` (nothing is appended — a decline is never
+    /// uploaded). From any other state: `.notAllowed`, nothing written.
+    public func decline(tg: Int64) -> Result<Void, SGConsentStoreError> {
         let decidedAt = SGCustomerTime.instant(self.clock())
         let result: Result<Void, SGConsentStoreError> = self.locked {
             guard self.readableLocked() else {
@@ -511,21 +496,11 @@ public final class SGConsentStore {
         return self.setString(consentId, for: .bindRefused(tg: tg, authority: authority))
     }
 
-    /// Written AFTER the deletion purge (design 40 §11.4), so it survives it.
-    public func setDeletedNotice(tg: Int64, at: Date) -> Result<Void, SGConsentStoreError> {
-        return self.setString(SGCustomerTime.instant(at), for: .deletedNotice(tg: tg))
-    }
-
-    /// The done text was shown.
-    public func clearDeletedNotice(tg: Int64) -> Result<Void, SGConsentStoreError> {
-        return self.setString(nil, for: .deletedNotice(tg: tg))
-    }
-
     // MARK: - Purge
 
-    /// Removes every key of the account (`SGCustomerStoreKey.belongs`): the record, outbox, notices
+    /// Removes every key of the account (`SGCustomerStoreKey.belongs`): the record, outbox, notice
     /// and every `…<tg>@<authority>` key of every authority. Device-wide keys stay. Refused while
-    /// unreadable.
+    /// unreadable. Data & consent's reset row of a debug build calls it too.
     public func purge(tg: Int64) -> Result<Void, SGConsentStoreError> {
         var removed = false
         let result: Result<Void, SGConsentStoreError> = self.locked {
@@ -544,9 +519,23 @@ public final class SGConsentStore {
         return result
     }
 
-    /// Data & consent's DEBUG row (`DataConsent.ResetDebug`).
-    public func resetForDebug(tg: Int64) -> Result<Void, SGConsentStoreError> {
-        return self.purge(tg: tg)
+    /// Per-account keys that no build reads any more, by name prefix (`<prefix><tg>`):
+    /// `zg.cs.deleted_notice.v1.` held the instant of an erasure until the "account deleted" text of the removed
+    /// "consent required" wall was shown (removed 2026-12-11; the deletion screen shows its own done text).
+    static let retiredKeyPrefixes = ["zg.cs.deleted_notice.v1."]
+
+    /// Removes every key of `retiredKeyPrefixes`, of every account; the launch reconciliation runs it. Refused while
+    /// unreadable. Posts nothing: no build reads these keys.
+    public func removeRetiredKeys() -> Result<Void, SGConsentStoreError> {
+        return self.locked {
+            guard self.readableLocked() else {
+                return .failure(.unreadable)
+            }
+            for key in self.defaults.dictionaryRepresentation().keys where SGConsentStore.retiredKeyPrefixes.contains(where: { key.hasPrefix($0) }) {
+                self.defaults.removeObject(forKey: key)
+            }
+            return .success(())
+        }
     }
 
     // MARK: - Internals
@@ -592,11 +581,8 @@ public final class SGConsentStore {
             }
             return write() ? .success(()) : .failure(.saveFailed)
         }
-        switch key {
-        case let .notice(tg), let .deletedNotice(tg):
+        if case let .notice(tg) = key {
             self.didChange(tg, result)
-        default:
-            break
         }
         return result
     }

@@ -162,7 +162,7 @@ public final class ChatLockSession {
     // SG: Secret Vault (audit batch 4, #27) — when the vault credential was last PROVEN in this session,
     // measured on the throttle's monotonic clock (never `ChatLockSession.now()`, whose `systemUptime` stops
     // while the device sleeps and would stretch the window over a night). It only spares the user a second PIN
-    // screen within a minute (e.g. turning the secret-code mode off right after entering the PIN); it never
+    // screen within a minute (e.g. turning the vault back on right after entering the PIN); it never
     // grants a vault and never opens anything by itself.
     static let vaultCredentialProofTimeout: Double = 60.0
     private let vaultProofLock = NSLock()

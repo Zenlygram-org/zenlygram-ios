@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Показувати назви вкладок";
 
 "Settings.Folders.BottomTab" = "Папки знизу";
-"Settings.Folders.BottomTabStyle" = "Стиль нижніх папок";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Приховати \"%@\"";
 "Settings.Folders.RememberLast" = "Відкривати останню папку";
@@ -77,12 +72,9 @@
 "ProxySettings.UseSystemDNS" = "Використовувати системні налаштування DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Використовувати системний DNS для обходу тайм-ауту, якщо у вас немає доступу до Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Вам **не потрібен** %@!";
 "Common.RestartRequired" = "Потрібен перезапуск";
 "Common.RestartNow" = "Перезавантажити";
 "Common.OpenTelegram" = "Відкрити Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium не можна придбати в Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars не можна придбати в Zenlygram.";
 "Common.UpdateOS" = "Необхідне оновлення iOS";
 
@@ -90,7 +82,6 @@
 "Auth.AccountBackupReminder" = "Переконайтеся, що у вас є резервний метод доступу. Тримайте SIM-карту для SMS або додаткову сесію, щоб не втратити доступ до акаунту.";
 "Auth.UnofficialAppCodeTitle" = "Ви можете отримати код тільки з офіційним додатком";
 
-"Settings.SmallReactions" = "Малі реакції";
 "Settings.HideReactions" = "Приховувати реакції";
 
 "ContextMenu.SaveToCloud" = "Переслати в Збережене";
@@ -172,51 +163,11 @@
 "SessionBackup.RemoveFromApp.Title" = "Видалити обліковий запис з додатку?";
 "SessionBackup.RemoveFromApp.Text" = "%@ сесія БУДЕ ВИДАЛЕНА з Zenlygram! Сесія залишиться активною, щоб ви могли відновити її пізніше.";
 
-"MessageFilter.Title" = "Фільтр повідомлень";
-"MessageFilter.SubTitle" = "Приховати відволікання та зменшити видимість повідомлень, що містять нижчевказані ключові слова.\nКлючові слова чутливі до регістру.";
-"MessageFilter.Keywords.Title" = "Ключові слова";
-"MessageFilter.InputPlaceholder" = "Введіть ключове слово";
-
-"InputToolbar.Title" = "Панель форматування";
-
-"Notifications.MentionsAndReplies.Title" = "@Згадай та відповіді";
-"Notifications.MentionsAndReplies.value.default" = "Типовий";
-"Notifications.MentionsAndReplies.value.silenced" = "Приглушено";
-"Notifications.MentionsAndReplies.value.disabled" = "Відключено";
-"Notifications.PinnedMessages.Title" = "Закріплені повідомлення";
-"Notifications.PinnedMessages.value.default" = "Типовий";
-"Notifications.PinnedMessages.value.silenced" = "Приглушено";
-"Notifications.PinnedMessages.value.disabled" = "Відключено";
-
-
-"PayWall.Text" = "Посилений функціями Pro";
-
-"PayWall.SessionBackup.Title" = "Резервне копіювання сесії";
-"PayWall.SessionBackup.Notice" = "Вхід до облікових записів без коду, навіть після перевстановлення. Безпечне сховище з Ключарем пристрою.";
-
-"PayWall.MessageFilter.Title" = "Фільтр повідомлень";
-"PayWall.MessageFilter.Notice" = "Зменшити видимість СПАМу, реклам та набридливих повідомлень.";
-"PayWall.MessageFilter.Description" = "Створити список ключових слів, які ви не хочете бачити часто, а Zenlygram зменшить відволікання.";
-
-"PayWall.Notifications.Title" = "Вимкнути @згадки та відповіді";
-"PayWall.Notifications.Notice" = "Сховати або приглушити непотрібні сповіщення.";
-"PayWall.Notifications.Description" = "Більше не потрібно використовувати прикріплені повідомлення або @згадки, коли ви потребуєте розуму.";
-
-"PayWall.InputToolbar.Title" = "Панель форматування";
-"PayWall.InputToolbar.Notice" = "Зберігати час форматування повідомлень одним дотиком.";
-"PayWall.InputToolbar.Description" = "Застосувати і очистити форматування або вставити нові лінії, як Pro.";
-
-"PayWall.AppIcons.Title" = "Унікальні значки додатків";
-"PayWall.AppIcons.Notice" = "Налаштуйте вигляд Zenlygram на вашому домашньому екрані.";
 
 "PayWall.About.Title" = "Про Zenlygram Pro";
 "PayWall.About.Notice" = "Zenlygram — клієнт Telegram з відкритим кодом, який поважає вашу конфіденційність і не додає власної реклами чи стеження. Підтримувати його в актуальному стані з щомісячними оновленнями Telegram — це час і обладнання, і саме цю роботу оплачує Zenlygram Pro.\n\nУсе інше в Zenlygram залишається безкоштовним.";
 
-"PayWall.ProSupport.Title" = "Проблеми з оплатою?";
-"PayWall.ProSupport.Contact" = "Не хвилюйтеся!";
-
 "PayWall.RestorePurchases" = "Відновити покупки";
-"PayWall.Terms" = "Умови обслуговування";
 "PayWall.Privacy" = "Політика конфіденційності";
 
 "PayWall.Button.OpenPro" = "Використовувати функції Pro";
@@ -224,10 +175,4 @@
 "PayWall.Button.Restoring" = "Відновлення покупок...";
 "PayWall.Button.Validating" = "Підтвердження…";
 "PayWall.Button.PaymentsUnavailable" = "Платежі недоступні";
-"PayWall.Button.BuyInAppStore" = "Підписатися на версію в App Store";
 "PayWall.Button.ContactingAppStore" = "Зв'язок з App Store...";
-
-"Paywall.Error.Title" = "Помилка";
-"PayWall.ValidationError" = "Помилка валідації";
-"PayWall.ValidationError.TryAgain" = "Щось пішло не так під час перевірки покупки. Не хвилюйтеся! Спробуйте відновити покупки трохи пізніше.";
-"PayWall.ValidationError.Expired" = "Ваша підписка застаріла. Підпишіться, щоб відновити доступ до Pro-можливостей.";

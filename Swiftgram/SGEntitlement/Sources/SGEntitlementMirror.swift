@@ -1,6 +1,10 @@
 import Foundation
 import SGProtectedStore
 
+// The mirror carries the evaluated entitlement to the extensions, so it exists only in a build that
+// sells (`SG_PAYMENTS`, //Telegram:paymentsSetting). A build that sells nothing evaluates nothing:
+// it writes no mirror, and no extension of it reads one (App Store Guideline 5.6).
+#if SG_PAYMENTS
 /// Zenlygram — the evaluated entitlement, mirrored into the App Group so the Notification Service
 /// Extension can evaluate with NO network call and NO Keychain read (client contract §8).
 ///
@@ -40,7 +44,6 @@ public struct SGEntitlementMirror: Codable, Equatable {
     public var degradedReason: String?
     /// When the main app wrote this, by its own clock. Diagnostics only.
     public var updatedAt: Int64
-    #if SG_PAYMENTS
     /// The same composition of the decisions made with the StoreKit fallback WITHHELD (signed
     /// tokens, the local grace and the unconfigured rule only), written in the same write. Used
     /// instead of the fields above while the shared Apple provenance ledger is unreadable
@@ -69,30 +72,7 @@ public struct SGEntitlementMirror: Codable, Equatable {
         self.updatedAt = updatedAt
         self.storeKitWithheld = storeKitWithheld
     }
-    #else
-    // A build that sells nothing mirrors one decision: it has no StoreKit fallback to withhold.
-    public init(
-        v: Int = SGEntitlementMirror.currentVersion,
-        capabilities: [String],
-        until: Int64?,
-        exp: Int64?,
-        graceDays: Int,
-        source: String,
-        degradedReason: String?,
-        updatedAt: Int64
-    ) {
-        self.v = v
-        self.capabilities = capabilities
-        self.until = until
-        self.exp = exp
-        self.graceDays = graceDays
-        self.source = source
-        self.degradedReason = degradedReason
-        self.updatedAt = updatedAt
-    }
-    #endif
 
-    #if SG_PAYMENTS
     /// `state(now:)`, unless the shared Apple provenance ledger is unreadable: then the decision with
     /// the StoreKit fallback withheld, and — from a writer that did not mirror one — "unknown"
     /// (`.degraded(.noToken)`), which extensions already treat as unknown, never as a lapse. Nothing
@@ -148,20 +128,8 @@ public struct SGEntitlementMirror: Codable, Equatable {
         }
         return reason
     }
-    #else
-    /// The mirrored state in a build that sells nothing. Such a build has no paid mode, so nothing it
-    /// mirrors lapses, goes stale or is withheld: the app itself always grants the shipped set
-    /// (`SGEntitlementEvaluator.evaluate(cached:pinnedKeys:now:enforcement:)`), and the extensions
-    /// must decide exactly what the app does (invariant I2). A mirror another kind of build left
-    /// behind reads the same way — its capabilities, and the shipped set at least — until the app
-    /// rewrites it on its next decision.
-    public func state(now: Date) -> SGEntitlementState {
-        return .unlocked(capabilities: Set(self.capabilities).union(SGEntitlementCapability.base.map { $0.rawValue }))
-    }
-    #endif
 }
 
-#if SG_PAYMENTS
 /// The decision fields of a mirror, without the mirror's own nesting (`SGEntitlementMirror
 /// .storeKitWithheld`). Re-decided by building an `SGEntitlementMirror` from them, so the rule is
 /// the mirror's own, not a copy.
@@ -186,7 +154,6 @@ public struct SGEntitlementMirrorDecision: Codable, Equatable {
         return SGEntitlementMirror(capabilities: self.capabilities, until: self.until, exp: self.exp, graceDays: self.graceDays, source: self.source, degradedReason: self.degradedReason, updatedAt: updatedAt)
     }
 }
-#endif
 
 /// Reads and writes the App Group mirror. The main app writes; extensions only read.
 public enum SGEntitlementMirrorStore {
@@ -206,7 +173,6 @@ public enum SGEntitlementMirrorStore {
         return try? JSONDecoder().decode(SGEntitlementMirror.self, from: data)
     }
 
-    #if SG_PAYMENTS
     /// The extension-side entry point: the mirrored decision re-evaluated against the shared clock
     /// mark. Never blocks, never touches the network, and answers `.degraded(.noToken)` when the
     /// mirror is missing — which callers must treat as "unknown", not as "the user un-subscribed".
@@ -232,22 +198,6 @@ public enum SGEntitlementMirrorStore {
         let isLedgerReadable = !SGEntitlementAppleProvenanceStoredLoad(stored: storedLedger).preservesStoredBytes
         return mirror.state(now: now, isLedgerReadable: isLedgerReadable)
     }
-    #else
-    /// The extension-side entry point: the mirrored decision. Never blocks, never touches the
-    /// network, and answers `.degraded(.noToken)` when the mirror is missing — which callers must
-    /// treat as "unknown", never as a refusal.
-    public static func evaluate(now: Date? = nil) -> SGEntitlementState {
-        return self.evaluate(mirror: self.read(), now: now ?? SGEntitlementClock.shared.effectiveNow())
-    }
-
-    /// `evaluate(now:)` over a given mirror.
-    static func evaluate(mirror: SGEntitlementMirror?, now: Date) -> SGEntitlementState {
-        guard let mirror else {
-            return .degraded(reason: .noToken)
-        }
-        return mirror.state(now: now)
-    }
-    #endif
 
     static func write(_ mirror: SGEntitlementMirror) {
         let encoder = JSONEncoder()
@@ -266,23 +216,14 @@ extension SGEntitlementMirrorStore {
     /// the app is not running stops new capture in the extension's replay too. nil (no mirror yet:
     /// unknown) leaves the stored value alone. Nothing here gates reading retained history.
     public static func retainedHistoryCaptureBlockedFlag(now: Date? = nil) -> Bool? {
-        #if SG_PAYMENTS
         return self.retainedHistoryCaptureBlockedFlag(
             mirror: self.read(),
             storedLedger: self.defaults?.data(forKey: SGEntitlement.appleProvenanceKey),
             now: now ?? SGEntitlementClock.shared.effectiveNow(),
             enforcement: .shipped
         )
-        #else
-        return self.retainedHistoryCaptureBlockedFlag(
-            mirror: self.read(),
-            now: now ?? SGEntitlementClock.shared.effectiveNow(),
-            enforcement: .shipped
-        )
-        #endif
     }
 
-    #if SG_PAYMENTS
     static func retainedHistoryCaptureBlockedFlag(mirror: SGEntitlementMirror?, storedLedger: Data?, now: Date, enforcement: SGEntitlementEnforcement) -> Bool? {
         // A build that carries no entitlement configuration cannot be enforcing (invariant I2).
         guard enforcement.isEnforcing else {
@@ -294,17 +235,5 @@ extension SGEntitlementMirrorStore {
             isDecisionKnown: mirror != nil
         )
     }
-    #else
-    static func retainedHistoryCaptureBlockedFlag(mirror: SGEntitlementMirror?, now: Date, enforcement: SGEntitlementEnforcement) -> Bool? {
-        // A build that carries no entitlement configuration cannot be enforcing (invariant I2).
-        guard enforcement.isEnforcing else {
-            return false
-        }
-        let state = self.evaluate(mirror: mirror, now: now)
-        return SGEntitlementRetainedHistoryCapture.blockedFlag(
-            captureAllowed: state.allows(.createRetainedHistoryRecord),
-            isDecisionKnown: mirror != nil
-        )
-    }
-    #endif
 }
+#endif

@@ -264,9 +264,11 @@ func sgRetainDeletedMessages(transaction: Transaction, mediaBox: MediaBox, accou
         return ids
     }
     context.prepare(transaction: transaction)
-    // Paid mode without a grant stops NEW capture only (`sgRetentionMayCapture`); already-kept copies
-    // below are still kept, never deleted by the gate.
+    #if SG_PAYMENTS
+    // A build that sells: paid mode without a grant stops NEW capture only (`sgRetentionMayCapture`);
+    // already-kept copies below are still kept, never deleted by the gate.
     let mayCapture = sgRetentionMayCapture()
+    #endif
     let now = sgRetentionNow()
     var result: [MessageId] = []
     var stamped = false
@@ -284,7 +286,13 @@ func sgRetainDeletedMessages(transaction: Transaction, mediaBox: MediaBox, accou
         if message.sgIsKeptDeleted {
             continue
         }
-        if mayCapture && sgShouldRetain(message: message, transaction: transaction, accountPeerId: accountPeerId, context: context) {
+        #if SG_PAYMENTS
+        if !mayCapture {
+            result.append(id)
+            continue
+        }
+        #endif
+        if sgShouldRetain(message: message, transaction: transaction, accountPeerId: accountPeerId, context: context) {
             sgStampKept(transaction: transaction, id: id, now: now)
             stamped = true
         } else {
@@ -304,7 +312,9 @@ func sgRetainDeletedMessagesWithGlobalIds(transaction: Transaction, mediaBox: Me
         return globalIds
     }
     context.prepare(transaction: transaction)
+    #if SG_PAYMENTS
     let mayCapture = sgRetentionMayCapture()
+    #endif
     let now = sgRetentionNow()
     var result: [Int32] = []
     var stamped = false
@@ -321,7 +331,14 @@ func sgRetainDeletedMessagesWithGlobalIds(transaction: Transaction, mediaBox: Me
             }
             if message.sgIsKeptDeleted {
                 retain = true
-            } else if mayCapture && sgShouldRetain(message: message, transaction: transaction, accountPeerId: accountPeerId, context: context) {
+                continue
+            }
+            #if SG_PAYMENTS
+            if !mayCapture {
+                continue
+            }
+            #endif
+            if sgShouldRetain(message: message, transaction: transaction, accountPeerId: accountPeerId, context: context) {
                 sgStampKept(transaction: transaction, id: id, now: now)
                 stamped = true
                 retain = true
@@ -347,9 +364,14 @@ func sgRetainMessageRemovedByValidation(transaction: Transaction, mediaBox: Medi
     if message.sgIsKeptDeleted {
         return true
     }
-    if !SGSimpleSettings.shared.showDeletedMessages || !sgRetentionMayCapture() {
+    if !SGSimpleSettings.shared.showDeletedMessages {
         return false
     }
+    #if SG_PAYMENTS
+    if !sgRetentionMayCapture() {
+        return false
+    }
+    #endif
     if !sgShouldRetain(message: message, transaction: transaction, accountPeerId: accountPeerId, context: nil) {
         return false
     }
@@ -358,29 +380,42 @@ func sgRetainMessageRemovedByValidation(transaction: Transaction, mediaBox: Medi
     return true
 }
 
-/// Whether NEW retained history may be recorded right now: `SGEntitlementGatedAction.createRetainedHistoryRecord`,
-/// mirrored into the app-group flag by the app and the Notification Service (`SGEntitlementRetainedHistoryCapture`),
-/// since TelegramCore cannot link `SGEntitlement`. The stored sense is "blocked", so an absent key, an unreadable
-/// suite and a device before first unlock read "may capture" — the free-first default. Read once per replay hook;
-/// the user's own toggles and the keep policy (`sgShouldRetain`) still decide first, and already-retained records
-/// are never read through this.
+// MARK: Zenlygram — the entitlement's capture flag, in a build that sells only (`SG_PAYMENTS`, App Store
+// Guideline 5.6). A build that sells nothing compiles neither the flag nor this check: the replay hooks above
+// and below keep deleted and edited messages by the user's own settings (`showDeletedMessages`,
+// `editHistoryEnabled`) and the keep policy (`sgShouldRetain`) alone, and no value in the App Group, whoever
+// wrote it, can stop them.
+#if SG_PAYMENTS
+/// Whether NEW retained history may be recorded right now: the app-group flag the app and the Notification
+/// Service mirror from the entitlement (`SGEntitlementGatedAction.createRetainedHistoryRecord`, reduced by
+/// `SGEntitlementRetainedHistoryCapture`, since TelegramCore cannot link `SGEntitlement`). The stored sense is
+/// "blocked", so an absent key, an unreadable suite and a device before first unlock read "may capture" — the
+/// free-first default. Read once per replay hook; the user's own toggles and the keep policy (`sgShouldRetain`)
+/// still decide first, and already-retained records are never read through this.
 private func sgRetentionMayCapture() -> Bool {
     return !SGSimpleSettings.shared.editHistoryCaptureBlocked
 }
+#endif
 
 // MARK: - Edit history
 
 /// `.EditMessage` (#50): records the previous version when edit history is enabled and the text or
 /// the non-webpage media changed. Drops expired/purged and legacy revisions, keeps the newest 20.
 ///
-/// MARK: Zenlygram — recording a NEW revision is the create `createRetainedHistoryRecord` gates
-/// (monetization policy `saved_history`), read here through `sgRetentionMayCapture`; revisions already
-/// retained stay readable and are carried across re-saves by `sgMergeForkMessageAttributes`, and nothing
-/// here ever deletes a revision on a billing event.
+/// MARK: Zenlygram — in a build that sells, recording a NEW revision is the create
+/// `createRetainedHistoryRecord` gates (monetization policy `saved_history`), read here through
+/// `sgRetentionMayCapture`; a build that sells nothing has no such check. Revisions already retained stay
+/// readable and are carried across re-saves by `sgMergeForkMessageAttributes`, and nothing here ever deletes
+/// a revision on a billing event.
 func sgCaptureEditHistory(previousMessage: Message, updatedText: String, updatedMedia: [Media], attributes: inout [MessageAttribute]) {
-    if !SGSimpleSettings.shared.editHistoryEnabled || !sgRetentionMayCapture() || previousMessage.id.namespace != Namespaces.Message.Cloud {
+    if !SGSimpleSettings.shared.editHistoryEnabled || previousMessage.id.namespace != Namespaces.Message.Cloud {
         return
     }
+    #if SG_PAYMENTS
+    if !sgRetentionMayCapture() {
+        return
+    }
+    #endif
     // Webpage previews are excluded: preview loading/updating is also delivered as EditMessage.
     let previousMedia = previousMessage.media.filter { !($0 is TelegramMediaWebpage) }
     let newMedia = updatedMedia.filter { !($0 is TelegramMediaWebpage) }

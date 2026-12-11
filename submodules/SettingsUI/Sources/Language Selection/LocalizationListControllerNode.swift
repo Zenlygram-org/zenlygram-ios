@@ -776,13 +776,6 @@ final class LocalizationListControllerNode: ViewControllerTracingNode {
                     self?.applyingCode.set(.single(nil))
                 
                     self?.context.engine.messages.refreshAttachMenuBots()
-                    
-                    // MARK: Swiftgram
-                    // TODO(swiftgram): consider moving to downloadAndApplyLocalization for an app-wide strings update
-                    if let baseLanguageCode = info.baseLanguageCode {
-                        SGLocalizationManager.shared.downloadLocale(baseLanguageCode)
-                    }
-
                 }))
         }
         if info.isOfficial {

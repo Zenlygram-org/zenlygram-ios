@@ -46,15 +46,15 @@ extension SGCustomerSyncPreviewScenario {
             textVersion: 1,
             textSha256: nil,
             locale: .uz,
-            consentMode: .required,
+            consentMode: .optional,
             decidedAt: SGCustomerTime.instant(SGCustomerSyncPreviewScenario.decisionDate)
         )
     }
 
     /// Launch argument `-held 1`: render every scenario as a build that cannot sell through the App Store does
-    /// (`namesSubscription`, `showsSubscriptionWithoutGrant` and `showsBilling` false, as the app sets them from
-    /// `SGEntitlement.isAppleBackendEnabled`). Without it the scenarios keep the captions of a build that sells,
-    /// which is what the UI tests check.
+    /// (`showsSubscriptionWithoutGrant` and `showsBilling` false and the withdraw text naming no subscription, as the
+    /// app sets them from `SGEntitlement.isAppleBackendEnabled`). Without it the scenarios keep the captions of a build
+    /// that sells, which is what the UI tests check.
     static var rendersBuildThatCannotSell: Bool {
         return UserDefaults.standard.bool(forKey: "held")
     }
@@ -63,72 +63,52 @@ extension SGCustomerSyncPreviewScenario {
         NSLog("SGCustomerSyncPreview action: %@", action)
     }
 
-    // MARK: The wall
+    // MARK: The prompt
 
-    var wallKind: SGConsentWallViewModel.Kind {
+    /// The prompt's notice line.
+    var promptNotice: SGConsentWallNotice {
         switch self {
-        case .wallReconsent:
-            return .wall(.reconsent)
-        case .wallOperatorChanged:
-            return .wall(.operatorChanged)
-        case .wallLinkEnded:
-            return .wall(.linkEnded)
-        case .wallDeleted:
-            return .wall(.deleted)
-        case .wallTextUnavailable:
-            return .textUnavailable
-        case .wallWithdrawnSending, .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked:
-            return .wall(.withdrawn)
-        case .wallWithdrawnRemote:
-            return .wall(.withdrawnRemote)
-        case .promptNone:
-            return .prompt(.none)
-        case .promptReconsent:
-            return .prompt(.reconsent)
-        case .declinedWithdrawable:
-            return .wall(.reconsent)
+        case .promptReconsent, .rightsWithdrawable:
+            return .reconsent
+        case .promptOperatorChanged:
+            return .operatorChanged
+        case .promptLinkEnded:
+            return .linkEnded
+        case .promptWithdrawnSending, .promptWithdrawnDelivered, .promptWithdrawnPending, .promptWithdrawnUnlinked:
+            return .withdrawn
+        case .promptWithdrawnRemote:
+            return .withdrawnRemote
         default:
-            return .wall(.none)
+            return .none
         }
     }
 
-    func wallModel(lang: String, present: @escaping (SGCustomerAlert) -> Void) -> SGConsentWallViewModel {
-        let kind = self.wallKind
-        let model = SGConsentWallViewModel(kind: kind, mode: kind.isPrompt ? .optional : .required, texts: SGCustomerSyncPreviewScenario.texts, locale: SGConsentLocale.forWall(languageCode: lang), privacyPolicyURL: SGCustomerSyncPreviewScenario.privacyPolicyURL)
-        #if SG_PAYMENTS
-        model.namesSubscription = !SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell
-        #endif
+    func promptModel(lang: String, present: @escaping (SGCustomerAlert) -> Void) -> SGConsentWallViewModel {
+        let model = SGConsentWallViewModel(notice: self.promptNotice, texts: SGCustomerSyncPreviewScenario.texts, locale: SGConsentLocale.forWall(languageCode: lang), privacyPolicyURL: SGCustomerSyncPreviewScenario.privacyPolicyURL)
         model.accountLine = SGCustomerSyncPreviewScenario.accountLine
         model.decidedAt = SGCustomerSyncPreviewScenario.decisionDate
         switch self {
-        case .wallWithdrawnSending:
+        case .promptWithdrawnSending:
             model.delivery = .sending
-        case .wallWithdrawnDelivered:
+        case .promptWithdrawnDelivered:
             model.delivery = .delivered
-        case .wallWithdrawnPending:
+        case .promptWithdrawnPending:
             model.delivery = .pending
-        case .wallWithdrawnUnlinked:
+        case .promptWithdrawnUnlinked:
             model.delivery = .notLinked
         default:
             model.delivery = nil
         }
-        model.saveFailed = self == .wallSaveFailed
-        model.otherAccounts = self == .declinedTwoAccounts ? 1 : 0
-        model.canWithdraw = self == .declinedWithdrawable
+        model.saveFailed = self == .promptSaveFailed
+        model.canWithdraw = self == .rightsWithdrawable
         model.actions.agree = { _ in
             SGCustomerSyncPreviewScenario.log("agree")
         }
         model.actions.declinePrompt = {
             SGCustomerSyncPreviewScenario.log("decline")
         }
-        model.actions.logout = {
-            SGCustomerSyncPreviewScenario.log("logout")
-        }
-        model.actions.switchAccount = {
-            SGCustomerSyncPreviewScenario.log("switch")
-        }
         model.actions.withdraw = {
-            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, mode: .required, isLinked: true, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
+            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, isLinked: true, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
                 SGCustomerSyncPreviewScenario.log("withdraw")
             }, deleteInstead: nil))
         }
@@ -145,16 +125,14 @@ extension SGCustomerSyncPreviewScenario {
             return SGCustomerSyncPreviewScenario.deleteModel(lang: lang, state: .form, billingEmphasised: false, present: present)
         }
         switch self {
-        case .wallText:
+        case .promptText:
             model.show([.text])
-        case .declinedOneAccount, .declinedTwoAccounts, .declinedWithdrawable:
-            model.show([.declined])
-        case .rightsPage:
+        case .rightsPage, .rightsWithdrawable:
             model.show([.rights])
-        case .wallMyData:
+        case .promptMyData:
             model.show([.rights, .myData(SGCustomerSyncPreviewScenario.myDataModel(lang: model.lang, state: SGCustomerSyncPreviewScenario.loadedMyData))])
-        case .wallDelete:
-            model.show([.declined, .delete(SGCustomerSyncPreviewScenario.deleteModel(lang: model.lang, state: .form, billingEmphasised: false, present: present))])
+        case .promptDelete:
+            model.show([.rights, .delete(SGCustomerSyncPreviewScenario.deleteModel(lang: model.lang, state: .form, billingEmphasised: false, present: present))])
         default:
             break
         }
@@ -167,7 +145,7 @@ extension SGCustomerSyncPreviewScenario {
         var facts = SGDataConsentFacts()
         facts.isLinked = true
         switch self {
-        case .dataGranted, .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawOptional, .withdrawUnlinked:
+        case .dataGranted, .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawNothingUnsent, .withdrawUnlinked:
             facts.record = SGCustomerSyncPreviewScenario.record(.granted)
             facts.recordAcked = true
         case .dataPending:
@@ -208,7 +186,8 @@ extension SGCustomerSyncPreviewScenario {
     }
 
     func dataModel(lang: String) -> SGDataConsentViewModel {
-        let model = SGDataConsentViewModel(lang: lang, facts: self.dataFacts, operatorName: "Preview Operator (test)", operatorEmail: "privacy@example.invalid", hasPrivacyPolicy: true, showsDebugReset: false)
+        // No reset action: the debug build's reset row stays out of every scenario (`zg.data.resetdebug` is absent).
+        let model = SGDataConsentViewModel(lang: lang, facts: self.dataFacts, operatorName: "Preview Operator (test)", operatorEmail: "privacy@example.invalid", hasPrivacyPolicy: true)
         model.actions.readText = { SGCustomerSyncPreviewScenario.log("text") }
         model.actions.myData = { SGCustomerSyncPreviewScenario.log("mydata") }
         model.actions.grant = { SGCustomerSyncPreviewScenario.log("grant") }
@@ -225,7 +204,7 @@ extension SGCustomerSyncPreviewScenario {
         guard let withdrawal = self.withdrawal else {
             return nil
         }
-        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, mode: withdrawal.optional ? .optional : .required, isLinked: withdrawal.linked, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
+        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, isLinked: withdrawal.linked, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
             SGCustomerSyncPreviewScenario.log("withdraw")
         }, deleteInstead: {
             SGCustomerSyncPreviewScenario.log("delete instead")
@@ -290,9 +269,9 @@ extension SGCustomerSyncPreviewScenario {
         let body = """
         {"schema_version":1,
          "account":{"id":"acc_preview_0001","tg_user_id":\(SGCustomerSyncPreviewScenario.telegramUserId),"created_at":"2026-10-01T09:00:00Z"},
-         "consent":{"state":"granted","consent_id":"9b0c0000-0000-4000-8000-000000000001","text_version":1,"locale":"uz","consent_mode":"required","effective_at":"2026-10-30T09:00:00Z"},
+         "consent":{"state":"granted","consent_id":"9b0c0000-0000-4000-8000-000000000001","text_version":1,"locale":"uz","consent_mode":"optional","effective_at":"2026-10-30T09:00:00Z"},
          "consent_history":[
-          {"consent_id":"9b0c0000-0000-4000-8000-000000000001","action":"grant","scopes":["link","profile","statistics","tasks_sync"],"text_version":1,"locale":"uz","consent_mode":"required","source":"client","platform":"ios","app_version":"12.0","recorded_at":"2026-10-30T09:00:00Z","received_at":"2026-10-30T09:00:02Z","outcome":"recorded"}
+          {"consent_id":"9b0c0000-0000-4000-8000-000000000001","action":"grant","scopes":["link","profile","statistics","tasks_sync"],"text_version":1,"locale":"uz","consent_mode":"optional","source":"client","platform":"ios","app_version":"12.0","recorded_at":"2026-10-30T09:00:00Z","received_at":"2026-10-30T09:00:02Z","outcome":"recorded"}
          ],
          "profile":{
           "phone":{"value":"+998900000000","source":"telegram_session","observed_at":"2026-10-30T09:05:00Z"},
@@ -328,8 +307,8 @@ public func sgCustomerSyncPreviewController(scenario: SGCustomerSyncPreviewScena
     }
     let content: AnyView
     switch scenario.screen {
-    case .wall, .prompt:
-        content = AnyView(SGConsentWallRoot(model: scenario.wallModel(lang: lang, present: present)))
+    case .prompt:
+        content = AnyView(SGConsentWallRoot(model: scenario.promptModel(lang: lang, present: present)))
     case .dataConsent:
         content = AnyView(SGDataConsentView(model: scenario.dataModel(lang: lang)))
     case .withdrawAlert:

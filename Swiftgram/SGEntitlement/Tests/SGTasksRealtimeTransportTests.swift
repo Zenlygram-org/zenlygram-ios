@@ -320,7 +320,9 @@ final class SGTasksRealtimeSessionNoticeTests: XCTestCase {
             material.refreshToken = refreshToken
             material.accountId = "01JB8Q"
             material.deviceId = "01JB8R"
+            #if SG_PAYMENTS
             material.pushTokenDigest = nil
+            #endif
         }
         guard case .success = written else {
             return XCTFail("the owned store could not persist the bind: \(written)")
@@ -335,7 +337,9 @@ final class SGTasksRealtimeSessionNoticeTests: XCTestCase {
         self.wait(for: [first], timeout: 2)
         let before = self.entitlement.tasksRealtimeSessionMarker(accountPeerId: self.account)
         let principal = self.entitlement.tasksPrincipal(accountPeerId: self.account)
+        #if SG_PAYMENTS
         let state = self.entitlement.state
+        #endif
 
         // Every notice the first adoption queued on main is delivered before the second expectation
         // exists, so only the re-adoption below can fulfil it.
@@ -351,7 +355,9 @@ final class SGTasksRealtimeSessionNoticeTests: XCTestCase {
         XCTAssertTrue(self.entitlement.adopt(entitlement: token, credential: SGEntitlementSessionCredential(accountPeerId: self.account, refreshToken: "bound-2")))
         self.wait(for: [notice], timeout: 2)
 
+        #if SG_PAYMENTS
         XCTAssertEqual(self.entitlement.state, state, "fixture: the re-bind is entitlement-neutral")
+        #endif
         XCTAssertEqual(self.entitlement.tasksPrincipal(accountPeerId: self.account), principal, "same principal")
         let after = self.entitlement.tasksRealtimeSessionMarker(accountPeerId: self.account)
         XCTAssertNotNil(after)

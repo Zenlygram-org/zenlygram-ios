@@ -2,7 +2,7 @@ import Foundation
 
 /// Zenlygram — how the local consent follows what the server says (contract §6.3, design 40 §4.7),
 /// as pure functions: the caller applies the action (`SGConsentStore`) and runs the effects (stop
-/// traffic, drop the event queue, re-show the wall).
+/// traffic, drop the event queue, ask for consent again).
 public enum SGConsentReconciler {
     public enum Action: Equatable {
         /// Nothing to change.
@@ -13,7 +13,7 @@ public enum SGConsentReconciler {
         /// Stop: the re-upload was already spent this process (or the reason is unknown).
         case stop
         /// Another device withdrew: `SGConsentStore.markWithdrawnRemote`; stop profile/events/tasks
-        /// traffic and drop the event queue; required mode shows the wall.
+        /// traffic and drop the event queue.
         case markWithdrawnRemote(effectiveAt: String, consentId: String?)
         /// `SGConsentStore.markNeedsReconsent(notice:)`.
         case markNeedsReconsent(SGConsentStoredNotice)

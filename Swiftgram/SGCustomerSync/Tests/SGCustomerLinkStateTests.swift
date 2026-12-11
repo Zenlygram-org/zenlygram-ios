@@ -131,8 +131,8 @@ final class SGCustomerLinkStateTests: XCTestCase {
         try store.normaliseAfterConsentStale(tg: self.tg, consentId: first.consentId).get()
         XCTAssertEqual(store.record(tg: self.tg)?.state, .needsReconsent)
         XCTAssertEqual(store.storedNotice(tg: self.tg), .linkEnded)
-        let wall = SGConsentWallPolicy.decide(SGConsentWallInputs(mode: .required, readable: true, record: store.record(tg: self.tg), storedNotice: store.storedNotice(tg: self.tg), bundledCurrentVersion: 1, bundledMinValidVersion: 1, renderedSha256ForRecord: text.sha256, latestGrantRejection: nil, linkEnded: false, deletedNotice: false))
-        XCTAssertEqual(wall.presentation, .wall(.linkEnded))
+        let wall = SGConsentWallPolicy.decide(SGConsentWallInputs(readable: true, record: store.record(tg: self.tg), storedNotice: store.storedNotice(tg: self.tg), bundledCurrentVersion: 1, bundledMinValidVersion: 1, renderedSha256ForRecord: text.sha256, latestGrantRejection: nil, linkEnded: false))
+        XCTAssertEqual(wall.presentation, .prompt(.linkEnded))
 
         // A new grant: the late answer naming the old grant changes nothing.
         let second = try store.grant(tg: self.tg, text: text, mode: .required, appVersion: "12.0.1", now: self.grantedAt.addingTimeInterval(600)).get()

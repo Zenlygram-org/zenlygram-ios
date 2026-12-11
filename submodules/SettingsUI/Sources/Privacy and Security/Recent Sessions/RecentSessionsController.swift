@@ -955,17 +955,9 @@ public func recentSessionsController(context: AccountContext, activeSessionsCont
     
     let enableQRLogin = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.appConfiguration))
     |> map { view -> Bool in
-        guard let appConfiguration = view?.get(AppConfiguration.self) else {
-            return false
-        }
-        // MARK: Swiftgram
-        if appConfiguration.sgWebSettings.global.qrLogin {
-            return true
-        }
-        guard let data = appConfiguration.data, let enableQR = data["qr_login_camera"] as? Bool, enableQR else {
-            return false
-        }
-        return true
+        // MARK: Swiftgram — the QR login camera is offered once the app configuration is stored: its
+        // `qr_login_camera` is not read.
+        return view?.get(AppConfiguration.self) != nil
     }
     |> distinctUntilChanged
     

@@ -7,15 +7,36 @@ load(":debug_override.bzl", "SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS")
 # "Update required" block (a global overlay of whichever NavigationController the main window shows,
 # above the consent wall, below call screens, re-presented on every root switch and after a forced
 # removal), the one dismissable "Update available" reminder per launch, and the QA override of a
-# non-store build. The decision itself is SGEntitlement's (`SGAppUpdate.shared`, Foundation only,
+# debug non-store build. The decision itself is SGEntitlement's (`SGAppUpdate.shared`, Foundation only,
 # linked into the NSE too); this module is its UIKit half and is linked into the main app only.
 #
 # The module is `SGAppUpdateUI`, not `SGAppUpdate`: the facade type `SGAppUpdate` lives in
 # SGEntitlement, and a module of the same name would shadow it at every call site.
 #
-# The QA override (§4h) is compiled into non-store builds only: `SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS`
-# (debug_override.bzl) defines `SG_APP_UPDATE_DEBUG_OVERRIDE` unless the build configuration says
-# `is_appstore_build`; the test library below gets the same define, so its override cases follow.
+# The QA override (§4h) is compiled into debug builds of a non-store configuration only:
+# `SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS` (debug_override.bzl) defines `SG_APP_UPDATE_DEBUG_OVERRIDE` in the `dbg` and
+# `fastbuild` compilation modes (the config_settings below) unless the build configuration says `is_appstore_build`;
+# a release build (`-c opt`) never has it. The test library below gets the same define, so its override cases follow.
+config_setting(
+    name = "debug_compilation_mode",
+    values = {
+        "compilation_mode": "dbg",
+    },
+    visibility = [
+        "//visibility:public",
+    ],
+)
+
+config_setting(
+    name = "fastbuild_compilation_mode",
+    values = {
+        "compilation_mode": "fastbuild",
+    },
+    visibility = [
+        "//visibility:public",
+    ],
+)
+
 swift_library(
     name = "SGAppUpdateUI",
     module_name = "SGAppUpdateUI",

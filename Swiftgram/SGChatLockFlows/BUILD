@@ -8,7 +8,8 @@ load("@build_configuration//:variables.bzl", "telegram_minimum_os_version")
 # picker, the profile menu icon and the completion toasts. The Settings hub and per-chat screen
 # (SGSettingsUI), the chat profile (PeerInfoScreen) and the chat-list long-press (ChatListUI, since Stage B)
 # all call into here, so the throttle scope / purpose / recovery / entitlement-gate invariants of every PIN
-# screen live at a single site (`SGChatLockFlows.makePincodeController`).
+# screen live at a single site (`SGChatLockFlows.makePincodeController`). The entitlement gate is compiled only
+# with SG_PAYMENTS (//Telegram:paymentsSetting): a build that sells nothing has no gate.
 #
 # Why a module of its own: SGChatLock cannot host it (no AccountContext / entitlement deps — it is linked
 # into the Notification Service Extension), and ChatListUI cannot depend on SGSettingsUI (that is a cycle
@@ -29,7 +30,10 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//Swiftgram/SGChatLock:SGChatLock",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",

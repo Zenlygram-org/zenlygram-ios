@@ -3,7 +3,7 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
-#if SG_PAYMENTS // whole file: this suite exercises purchase code (a build that sells only)
+#if SG_PAYMENTS // whole file: this suite exercises purchase code and the gate (a build that sells only)
 
 /// Zenlygram — retained message history through `SGEntitlement` and the App Group mirror
 /// (`x-client-state.saved_history`): only NEW capture is gated (`createRetainedHistoryRecord`, the
@@ -249,9 +249,8 @@ final class SGEntitlementRetainedHistoryTests: XCTestCase {
     }
 }
 
-#endif // SG_PAYMENTS: the suite above drives the paid-mode capture rules; the one below is a rule of every build.
-
-/// Zenlygram — a capability this build refuses must stay refused, whatever the server says.
+/// Zenlygram — a capability this build refuses must stay refused, whatever the server says. (A build
+/// that sells nothing has no capability to refuse: nothing a server sends is read as one there.)
 final class SGEntitlementRefusedCapabilityTests: XCTestCase {
     func test_aiIsRefusedEvenWhenTheServerGrantsIt() {
         let state = SGEntitlementState.unlocked(capabilities: ["vault", "ai"])
@@ -261,7 +260,7 @@ final class SGEntitlementRefusedCapabilityTests: XCTestCase {
     }
 
     func test_aiIsRefusedEvenUnderTheWildcard() {
-        // `["*"]` is the operator escape hatch. It may rescue a paying user; it may not change
+        // `["*"]` means every capability. It may restore a paying user's access; it may not change
         // what leaves the device.
         let state = SGEntitlementState.unlocked(capabilities: [SGEntitlementCapability.wildcard])
 
@@ -269,3 +268,5 @@ final class SGEntitlementRefusedCapabilityTests: XCTestCase {
         XCTAssertFalse(state.has(.ai))
     }
 }
+
+#endif

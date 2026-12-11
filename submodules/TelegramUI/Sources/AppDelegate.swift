@@ -1,13 +1,6 @@
 // MARK: Swiftgram
-import SGAPI
-import SGDeviceToken
-import SGAPIToken
-
 import SGActionRequestHandlerSanitizer
-import SGGHSettings
-import SGAPIWebSettings
 import SGLogging
-import SGStrings
 import SGSimpleSettings
 import SGAutoAccept
 import SGAccountCleanup
@@ -1640,14 +1633,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     
                     self.resetIntentsIfNeeded(context: context.context)
                     
-                    // MARK: Swiftgram
-                    updateSGWebSettingsInteractivelly(context: context.context)
-                    updateSGGHSettingsInteractivelly(context: context.context)
-                    let _ = (context.context.sharedContext.presentationData.start(next: { presentationData in
-                        SGLocalizationManager.shared.downloadLocale(presentationData.strings.baseLanguageCode)
-                    }))
-                    // MARK: Zenlygram — the Swiftgram status fetch (fetchSGStatus / IQTP) is gone;
-                    // the entitlement replaces it. `prewarm()` computes the first decision on a
+                    // MARK: Zenlygram — `prewarm()` computes the first entitlement decision on a
                     // utility queue and only then, after the first idle window (8 s), schedules the
                     // first network call — nothing about the entitlement is on the launch critical
                     // path, and no gate ever waits for it (invariant I1).
@@ -2291,10 +2277,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func runForegroundTasks() {
-        
-        
-        var sgTasksLaunched: Bool = false
-        
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedApplicationContext in
@@ -2302,12 +2284,6 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
              |> take(1)
              |> deliverOnMainQueue).start(next: { activeAccounts in
                 for (_, context, _) in activeAccounts.accounts {
-                    // MARK: Swiftgram
-                    if !sgTasksLaunched {
-                        updateSGWebSettingsInteractivelly(context: context)
-                        updateSGGHSettingsInteractivelly(context: context)
-                        sgTasksLaunched = true
-                    }
                     (context.downloadedMediaStoreManager as? DownloadedMediaStoreManagerImpl)?.runTasks()
                 }
             })
@@ -2350,10 +2326,13 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         Logger.shared.log("App \(self.episodeId)", "register for notifications: didRegisterForRemoteNotificationsWithDeviceToken (deviceToken: \(hexString(deviceToken)))")
         self.notificationTokenPromise.set(.single(deviceToken))
-        // MARK: Zenlygram — the entitlement server uses this to push a forced refresh (a refund
-        // shortens the token's life to 24 h). It is only remembered here; it travels on the NEXT
-        // POST /entitlement/refresh, so nothing is sent from this callback.
+        #if SG_PAYMENTS
+        // MARK: Zenlygram — a build that sells only: the entitlement server uses this to push a forced
+        // refresh (a refund shortens the token's life to 24 h). It is only remembered here; it travels
+        // on the NEXT POST /entitlement/refresh, so nothing is sent from this callback. A build that
+        // sells nothing gives our server no push token: the token goes to Telegram alone.
         SGEntitlement.shared.setPushToken(hexString(deviceToken))
+        #endif
         #if SG_LENTA
         // Zenlygram — Lenta's own token store (BIL-06, `PUT /v1/me/push-token` per Lenta session), apart from the
         // zenlypay copy above; same aps-environment rule as Telegram's token.
@@ -2388,9 +2367,11 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
             redactedPayload["aps"] = aps
         }
+        #if SG_PAYMENTS
         if redactedPayload["zenlypay"] != nil {
             redactedPayload["zenlypay"] = "[[redacted]]"
         }
+        #endif
         #if SG_LENTA
         // Zenlygram — the Lenta payload key (`lenta {v, kind, account}`) is hidden like zenlypay's (BIL-07). A Lenta
         // push has no `p`, so the `p == nil` exit below answers it; the app badge is never set from it.
@@ -2428,11 +2409,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             return
         }
 
-        // MARK: Zenlygram — the entitlement server's refresh hint (`{"zenlypay": {"action": "refresh"}}`,
-        // sent after an operator, refund or renewal changed an account). A hint only: nothing in it
-        // is trusted; each linked account fetches its own signed token. UIKit is answered with what
-        // the refreshes actually came to. A payload that also carries Telegram's `p` keeps the
-        // Telegram path below as the sole owner of the completion handler.
+        #if SG_PAYMENTS
+        // MARK: Zenlygram — a build that sells only: the entitlement server's refresh hint
+        // (`{"zenlypay": {"action": "refresh"}}`, sent after an operator, refund or renewal changed an
+        // account). A hint only: nothing in it is trusted; each linked account fetches its own signed
+        // token. UIKit is answered with what the refreshes actually came to. A payload that also
+        // carries Telegram's `p` keeps the Telegram path below as the sole owner of the completion
+        // handler. A build that sells nothing has no such handler: our server holds no push token of
+        // it and cannot push to it.
         if SGEntitlement.isRefreshPush(userInfo) {
             if userInfo["p"] == nil {
                 SGEntitlement.shared.handleSilentPush(completion: { outcome in
@@ -2449,6 +2433,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }
             SGEntitlement.shared.handleSilentPush(completion: { _ in })
         }
+        #endif
 
         if userInfo["p"] == nil {
             completionHandler(.noData)

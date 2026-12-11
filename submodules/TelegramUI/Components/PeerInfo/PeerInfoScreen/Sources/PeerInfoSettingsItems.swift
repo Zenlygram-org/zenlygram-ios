@@ -204,8 +204,6 @@ func settingsItems(showProfileId: Bool, _ sgProEntryIsVisible: Bool, data: PeerI
     let swiftgramLabel: PeerInfoScreenDisclosureItem.Label = .none
     let swiftgramProLabel: PeerInfoScreenDisclosureItem.Label = .none
     
-    
-    let sgWebSettings = context.currentAppConfiguration.with({ $0 }).sgWebSettings
     // MARK: Zenlygram — the Zenlygram Pro entry point follows the signed monetization policy
     // (`sgProEntryIsVisible`, D1 2026-11-11): with the Apple backend on it is shown while the policy
     // is PAID (the way to pay, and a lapsed subscriber's way back) and to whoever HOLDS Pro in either
@@ -217,8 +215,7 @@ func settingsItems(showProfileId: Bool, _ sgProEntryIsVisible: Bool, data: PeerI
     // the screen's data pipeline (`sgProEntryVisibility`, PeerInfoScreen.swift) so this list is
     // rebuilt when it flips. It never carries a purchase CTA itself — it opens an in-app screen
     // (guideline 3.1.3(b)). It used to be unconditional, and before that hung off upstream
-    // Swiftgram's `paymentsEnabled || immediateSGStatus.status > 1` (design §8.3 item 21), which
-    // asked the wrong question: SGStatus is clamped to Pro and says nothing about the subscription.
+    // Swiftgram's own Pro flag (design §8.3 item 21), which said nothing about the subscription.
     // Without SG_PAYMENTS the row is not compiled in at all.
     #if SG_PAYMENTS
     if sgProEntryIsVisible {
@@ -363,14 +360,6 @@ func settingsItems(showProfileId: Bool, _ sgProEntryIsVisible: Bool, data: PeerI
             interaction.openSettings(.businessSetup)
         }))
     }
-    if let starsState = data.starsState {
-        if (!isPremiumDisabled || starsState.balance > StarsAmount.zero) && sgWebSettings.global.canGrant {
-            items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 105, label: .text(""), text: "Telegram Gifts", icon: PresentationResourcesSettings.premiumGift, action: {
-                interaction.openSettings(.premiumGift)
-            }))
-        }
-    }
-    
     if let settings = data.globalSettings {
         if settings.hasPassport {
             items[.extra]!.append(PeerInfoScreenDisclosureItem(id: 0, text: presentationData.strings.Settings_Passport, icon: PresentationResourcesSettings.passport, action: {

@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "탭 이름 표시";
 
 "Settings.Folders.BottomTab" = "폴더를 하단에 표시";
-"Settings.Folders.BottomTabStyle" = "탭위치아래";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "\"%@\" 숨기기";
 "Settings.Folders.RememberLast" = "마지막 폴더 열기";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "시스템 DNS 사용";
 "ProxySettings.UseSystemDNS.Notice" = "Google DNS에 접근할 수 없는 경우 시스템 DNS를 사용하여 타임아웃 우회";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "%@이(가) **필요하지 않습니다**!";
 "Common.RestartRequired" = "재시작 필요";
 "Common.RestartNow" = "지금 재시작";
 "Common.OpenTelegram" = "텔레그램 열기";
-"Common.UseTelegramForPremium" = "Zenlygram에서는 텔레그램 프리미엄을 구매할 수 없습니다.";
 "Common.StarsUnavailable" = "Zenlygram에서는 텔레그램 스타를 구매할 수 없습니다.";
 
 
 "Auth.AccountBackupReminder" = "백업 접근 방법을 확보하세요. SMS용 SIM 카드를 보관하거나 추가 세션에 로그인하여 잠금을 피하세요.";
 "Auth.UnofficialAppCodeTitle" = "코드는 공식 앱으로만 받을 수 있습니다";
 
-"Settings.SmallReactions" = "작은 반응들";
 "Settings.HideReactions" = "반응 숨기기";
 
 "ContextMenu.SaveToCloud" = "클라우드에 저장";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "장치 마이크 강제";
 "Settings.forceBuiltInMic.Notice" = "만약 활성화되면, 앱은 헤드폰이 연결되어 있더라도 장치 마이크만 사용합니다.";
-
-"Settings.hideChannelBottomButton" = "채널 하단 패널 숨기기";
 
 "Settings.CallConfirmation" = "통화 확인";
 "Settings.CallConfirmation.Notice" = "Zenlygram은 전화를 걸기 전에 귀하의 확인을 요청할 것입니다.";

@@ -19,7 +19,6 @@ from DecryptMatch import decrypt_match_data
 # SG: the keys SGConfig (Swiftgram/SGConfig/Sources/File.swift) reads, in their JSON spelling.
 SG_CONFIG_KEYS = {
     'api_url',
-    'webapp_url',
     'bot_username',
     'public_key',
     'iaps',
@@ -34,6 +33,11 @@ SG_CONFIG_KEYS = {
     'tasks_wire',
 }
 
+# SG: sg_config keys the app no longer reads and that no build embeds: `webapp_url` was upstream Swiftgram's
+# web-app address (removed 2026-12-10 with the Swiftgram remote settings, App Store Guideline 5.6). A
+# configuration that still names one is accepted and the key is dropped, like a `_` comment key.
+RETIRED_SG_CONFIG_KEYS = ('webapp_url',)
+
 # Zenlygram — `sg_config.lenta_iaps`, the Lenta StoreKit product ids (spec «Premium handle'lar» › «Kill switch'lar,
 # doim ishlaydigan yo'llar va sozlamalar»; «Belgilar: haqiqiylik va Plus» › «Plus obunasi App Store'da»):
 # <prefix>.lenta.plus.monthly / .yearly (group lenta.plus), <prefix>.lenta.name.t1 … (fixed-price tiers) and
@@ -47,16 +51,22 @@ LENTA_IAP_PATTERN = re.compile(r'[a-z0-9]+(?:\.[a-z0-9]+)*\.lenta\.(?:plus\.(?:m
 IAP_PRODUCT_ID_PATTERN = re.compile(r'[a-z0-9]+(?:\.[a-z0-9_-]+)+')
 
 # SG: the customer-data consent configuration (design 40 §3, contract §5.4 / §6.1). The mode is a
-# build-time fact the server never toggles; the operator values fill the consent text's placeholders
-# and are each percent-encoded UTF-8 (sg_config values may hold no white space). SGConsentOperatorValues
-# (Swiftgram/SGCustomerSync/Core/SGConsentCanonicalText.swift) applies the same rules at runtime.
-CONSENT_MODES = ('required', 'optional')
+# build-time fact the server never toggles, and the app has one consent mode: `optional` (also what the
+# app reads when the key is absent). The "consent required" mode and its screens were removed from the
+# app (2026-12-10), so a configuration that still names it is refused here rather than failing the
+# consent pipeline closed at runtime (SGCustomerSyncConfig). The operator values fill the consent
+# text's placeholders and are each percent-encoded UTF-8 (sg_config values may hold no white space).
+# SGConsentOperatorValues (Swiftgram/SGCustomerSync/Core/SGConsentCanonicalText.swift) applies the same
+# rules at runtime.
+CONSENT_MODES = ('optional',)
 CONSENT_OPERATOR_FIELDS = ('name', 'stir', 'responsible_person', 'contact_email')
 # The production server: a build pointed at it renders the consent text users agree to, so it must
 # carry the real operator values in every build, not only in an App Store one.
 PRODUCTION_HOSTS = ('zenlygram.org', 'www.zenlygram.org')
 # Answers 410 since 2026-10-24; the server moved to zenlygram.org.
 RETIRED_HOSTS = ('zenlygram.com', 'www.zenlygram.com')
+# Upstream Swiftgram's domain: no build's api_url may name it (check_api_url_not_upstream, every build).
+UPSTREAM_SWIFTGRAM_HOST = 'swiftgram.app'
 # Zenlygram — `sg_config.tasks_wire` (wf15 §8.2): the `X-Tasks-Wire` value every Tasks request of the build
 # sends. A server that does not accept the value answers 422 before authentication on every request, so a
 # client cannot probe and the wire is a build-time fact: 4 (today's production wire, what the client sends when
@@ -330,10 +340,12 @@ def consent_operator_states(value):
 
 
 def check_consent_sg_config(value, is_appstore):
-    """Every build: a known consent mode, a well-formed operator object, and the operator values
-    whenever api_url is the production server. Diagnostics name fields, never values."""
+    """Every build: the one consent mode (absent or "optional"), a well-formed operator object, and the
+    operator values whenever api_url is the production server. Diagnostics name fields, never values."""
     if 'consent_mode' in value and value['consent_mode'] not in CONSENT_MODES:
-        fail_sg_config('consent_mode must be "required" or "optional".')
+        fail_sg_config('consent_mode must be "optional" or absent: the app has one consent mode. The "consent required" '
+                       'mode was removed on 2026-12-10, so a configuration written before then that says "required" '
+                       'needs "optional" (or no consent_mode) before it builds again.')
     if 'consent_operator' in value:
         operator = value['consent_operator']
         if (
@@ -379,6 +391,15 @@ def check_tasks_wire_sg_config(value, is_appstore):
         )
 
 
+def check_api_url_not_upstream(value):
+    """Every build: no api_url on upstream Swiftgram's host. The client no longer refuses that host itself:
+    SGConfig.defaultApiUrl is empty since 2026-12-11 (a binary names no Swiftgram host), so its origin check has no
+    upstream host to compare with. The value is never echoed."""
+    api_url = value.get('api_url')
+    if isinstance(api_url, str) and UPSTREAM_SWIFTGRAM_HOST in api_url.lower():
+        fail_sg_config('api_url points at upstream Swiftgram, which no build may bind to.')
+
+
 def normalize_sg_config(sg_config, is_appstore_build, bundle_id=None):
     # `bundle_id` anchors the App Store rule that every `iaps` product id starts with it; BuildConfiguration
     # passes it, a caller that has none gets every other rule (see check_appstore_sg_config).
@@ -390,8 +411,8 @@ def normalize_sg_config(sg_config, is_appstore_build, bundle_id=None):
     #      the tokenizer: every space or newline splits the flag into separate clang arguments, a
     #      single quote opens a quoted section, and `$` is Make-variable expansion.
     # A pretty-printed sg_config broke BuildConfig outright; one missing key made SGConfig drop the
-    # whole object at runtime. So parse it, drop `_`-prefixed comment keys (prose has spaces), emit
-    # compact JSON, and refuse anything that still cannot make the trip.
+    # whole object at runtime. So parse it, drop `_`-prefixed comment keys (prose has spaces) and the
+    # RETIRED_SG_CONFIG_KEYS, emit compact JSON, and refuse anything that still cannot make the trip.
     if not isinstance(sg_config, str):
         fail_sg_config('must be a JSON object written as a string.')
     is_appstore = normalize_build_flag(is_appstore_build, 'is_appstore_build') == 'true'
@@ -406,7 +427,7 @@ def normalize_sg_config(sg_config, is_appstore_build, bundle_id=None):
     if not isinstance(value, dict):
         fail_sg_config('must be a JSON object.')
 
-    value = {key: item for key, item in value.items() if not key.startswith('_')}
+    value = {key: item for key, item in value.items() if not key.startswith('_') and key not in RETIRED_SG_CONFIG_KEYS}
     if 'apple_backend_enabled' in value and not isinstance(value['apple_backend_enabled'], bool):
         fail_sg_config('apple_backend_enabled must be a boolean.')
     check_public_policy_sg_config(value)
@@ -418,6 +439,8 @@ def normalize_sg_config(sg_config, is_appstore_build, bundle_id=None):
         print('Warning: sg_config has {} unknown keys SGConfig does not read'.format(len(unknown)))
     if is_appstore:
         check_appstore_sg_config(value, bundle_id)
+    # Every build (an App Store build has already reported it among its other gaps above).
+    check_api_url_not_upstream(value)
 
     compact = json.dumps(value, separators=(',', ':'), ensure_ascii=False)
     unsafe = sorted({character for character in compact if character.isspace() or character in '\\\'$'})
@@ -479,8 +502,8 @@ def check_appstore_sg_config(value, bundle_id=None):
     api_url = value.get('api_url')
     if not _is_canonical_api_origin(api_url):
         problems.append('api_url must be a canonical HTTPS server origin (DNS host or IPv4 and optional port); no userinfo, query, fragment or path is allowed')
-    elif 'swiftgram.app' in api_url.lower():
-        problems.append('api_url points at upstream Swiftgram; SGEntitlementClient refuses to bind to it')
+    elif UPSTREAM_SWIFTGRAM_HOST in api_url.lower():
+        problems.append('api_url points at upstream Swiftgram, which no build may bind to')
     elif _url_hostname(api_url) in RETIRED_HOSTS:
         problems.append('api_url points at the retired zenlygram.com host; the server is https://zenlygram.org')
     if check_https_url('privacy_policy_url') is not None and _url_hostname(value.get('privacy_policy_url')) in RETIRED_HOSTS:

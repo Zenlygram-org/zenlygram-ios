@@ -1,8 +1,13 @@
 // MARK: Swiftgram
+// Zenlygram — the fork's two rows of this upstream controller ("Zenlygram Debug", which opens SGDebugUI, and "Send
+// Zenlygram Logs", which sends SGLogger's own log files) are compiled into a debug build only, and so are the modules
+// they use (Swiftgram/SGDebugUI/debug_ui.bzl and this module's BUILD): a release build of Telegram's debug controller
+// has no row of the fork and imports no Swiftgram module.
+#if DEBUG
+import SGDebugUI
 import SGLogging
 import SGLoggingComposer
-import SGSimpleSettings
-import SGDebugUI
+#endif
 
 import Foundation
 import UIKit
@@ -50,7 +55,9 @@ private final class DebugControllerArguments {
 }
 
 private enum DebugControllerSection: Int32 {
+    #if DEBUG
     case swiftgram
+    #endif
     case sticker
     case logs
     case logging
@@ -63,8 +70,10 @@ private enum DebugControllerSection: Int32 {
 }
 
 private enum DebugControllerEntry: ItemListNodeEntry {
+    #if DEBUG
     case SGDebug(PresentationTheme)
     case sendSGLogs(PresentationTheme)
+    #endif
     case testStickerImport(PresentationTheme)
     case sendLogs(PresentationTheme)
     case sendOneLog(PresentationTheme)
@@ -134,8 +143,10 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     
     var section: ItemListSectionId {
         switch self {
+        #if DEBUG
         case .sendSGLogs, .SGDebug:
             return DebugControllerSection.swiftgram.rawValue
+        #endif
         case .testStickerImport:
             return DebugControllerSection.sticker.rawValue
         case .sendLogs, .sendOneLog, .sendShareLogs, .sendGroupCallLogs, .sendStorageStats, .sendNotificationLogs, .sendCriticalLogs, .sendAllLogs:
@@ -164,10 +175,12 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     var stableId: Int {
         switch self {
         // MARK: Swiftgram
+        #if DEBUG
         case .SGDebug:
             return -110
         case .sendSGLogs:
             return -100
+        #endif
         case .testStickerImport:
             return 0
         case .sendLogs:
@@ -310,6 +323,8 @@ private enum DebugControllerEntry: ItemListNodeEntry {
     func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
         let arguments = arguments as! DebugControllerArguments
         switch self {
+        // MARK: Swiftgram — the fork's debug menu (SGDebugUI): a debug build only.
+        #if DEBUG
         case .SGDebug:
             return ItemListDisclosureItem(presentationData: presentationData, title: "Zenlygram Debug", label: "", sectionId: self.section, style: .blocks, action: {
                 guard let context = arguments.context else {
@@ -317,6 +332,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                 }
                 arguments.pushController(sgDebugController(context: context))
             })
+        #endif
         case .testStickerImport:
             return ItemListActionItem(presentationData: presentationData, systemStyle: .glass, title: "Simulate Stickers Import", kind: .generic, alignment: .natural, sectionId: self.section, style: .blocks, action: {
                 guard let context = arguments.context else {
@@ -416,20 +432,9 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                     arguments.presentController(actionSheet, nil)
                 })
             })
-        // MARK: Swiftgram
-        case .sendOneLog, .sendSGLogs:
-            var title = "Send Latest Logs (Up to 4 MB)"
-            var logCollectionSignal: Signal<[(String, String)], NoError> = Logger.shared.collectLogs()
-            var fileName = "Log-iOS-Short.txt"
-            var appName = "Telegram"
-            if case .sendSGLogs(_) = self {
-                title = "Send Zenlygram Logs"
-                logCollectionSignal = SGLogger.shared.collectLogs()
-                fileName = "Log-iOS-Zenlygram.txt"
-                appName = "Zenlygram"
-            }
-            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: title, label: "", sectionId: self.section, style: .blocks, action: {
-                let _ = (logCollectionSignal
+        case .sendOneLog:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Send Latest Logs (Up to 4 MB)", label: "", sectionId: self.section, style: .blocks, action: {
+                let _ = (Logger.shared.collectLogs()
                     |> deliverOnMainQueue).start(next: { logs in
                         let presentationData = arguments.sharedContext.currentPresentationData.with { $0 }
                         let actionSheet = ActionSheetController(presentationData: presentationData)
@@ -476,7 +481,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                                         let fileResource = LocalFileMediaResource(fileId: id, size: Int64(logData.count), isSecretRelated: false)
                                         context.engine.resources.storeResourceData(id: EngineMediaResource.Id(fileResource.id), data: logData)
                                         
-                                        let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id), partialReference: nil, resource: fileResource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "application/text", size: Int64(logData.count), attributes: [.FileName(fileName: fileName)], alternativeRepresentations: [])
+                                        let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id), partialReference: nil, resource: fileResource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "application/text", size: Int64(logData.count), attributes: [.FileName(fileName: "Log-iOS-Short.txt")], alternativeRepresentations: [])
                                         let message: EnqueueMessage = .message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
                                         
                                         let _ = enqueueMessages(account: context.account, peerId: peerId, messages: [message]).start()
@@ -491,7 +496,7 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                             
                             let composeController = MFMailComposeViewController()
                             composeController.mailComposeDelegate = arguments.mailComposeDelegate
-                            composeController.setSubject("\(appName) Logs")
+                            composeController.setSubject("Telegram Logs")
                             for (name, path) in logs {
                                 if let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) {
                                     composeController.addAttachmentData(data, mimeType: "application/text", fileName: name)
@@ -509,6 +514,92 @@ private enum DebugControllerEntry: ItemListNodeEntry {
                         arguments.presentController(actionSheet, nil)
                     })
             })
+        // MARK: Swiftgram — "Send Zenlygram Logs": the fork's own log files (SGLogger), sent the way the row above
+        // sends Telegram's latest logs. A debug build only, like its row (debugControllerEntries).
+        #if DEBUG
+        case .sendSGLogs:
+            return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Send Zenlygram Logs", label: "", sectionId: self.section, style: .blocks, action: {
+                let _ = (SGLogger.shared.collectLogs()
+                    |> deliverOnMainQueue).start(next: { logs in
+                        let presentationData = arguments.sharedContext.currentPresentationData.with { $0 }
+                        let actionSheet = ActionSheetController(presentationData: presentationData)
+                        
+                        var items: [ActionSheetButtonItem] = []
+                        
+                        if let context = arguments.context, context.sharedContext.applicationBindings.isMainApp {
+                            items.append(ActionSheetButtonItem(title: "Via Telegram", color: .accent, action: { [weak actionSheet] in
+                                actionSheet?.dismissAnimated()
+                                
+                                let controller = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled]))
+                                controller.peerSelected = { [weak controller] peer, _ in
+                                    let peerId = peer.id
+                                    
+                                    if let strongController = controller {
+                                        strongController.dismiss()
+                                        
+                                        let lineFeed = "\n".data(using: .utf8)!
+                                        var logData: Data = Data()
+                                        
+                                        var latestLogs: [(String, String)] = []
+                                        if logs.count < 2 {
+                                            latestLogs = logs
+                                        } else {
+                                            for i in (logs.count - 2) ..< logs.count {
+                                                latestLogs.append(logs[i])
+                                            }
+                                        }
+                                        
+                                        for (name, path) in latestLogs {
+                                            if !logData.isEmpty {
+                                                logData.append(lineFeed)
+                                                logData.append(lineFeed)
+                                            }
+                                            
+                                            logData.append("------ File: \(name) ------\n".data(using: .utf8)!)
+                                            
+                                            if let data = try? Data(contentsOf: URL(fileURLWithPath: path)) {
+                                                logData.append(data)
+                                            }
+                                        }
+                                        
+                                        let id = Int64.random(in: Int64.min ... Int64.max)
+                                        let fileResource = LocalFileMediaResource(fileId: id, size: Int64(logData.count), isSecretRelated: false)
+                                        context.engine.resources.storeResourceData(id: EngineMediaResource.Id(fileResource.id), data: logData)
+                                        
+                                        let file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id), partialReference: nil, resource: fileResource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: "application/text", size: Int64(logData.count), attributes: [.FileName(fileName: "Log-iOS-Zenlygram.txt")], alternativeRepresentations: [])
+                                        let message: EnqueueMessage = .message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
+                                        
+                                        let _ = enqueueMessages(account: context.account, peerId: peerId, messages: [message]).start()
+                                    }
+                                }
+                                arguments.pushController(controller)
+                            }))
+                        }
+                        
+                        items.append(ActionSheetButtonItem(title: "Via Email", color: .accent, action: { [weak actionSheet] in
+                            actionSheet?.dismissAnimated()
+                            
+                            let composeController = MFMailComposeViewController()
+                            composeController.mailComposeDelegate = arguments.mailComposeDelegate
+                            composeController.setSubject("Zenlygram Logs")
+                            for (name, path) in logs {
+                                if let data = try? Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe) {
+                                    composeController.addAttachmentData(data, mimeType: "application/text", fileName: name)
+                                }
+                            }
+                            arguments.getRootController()?.present(composeController, animated: true, completion: nil)
+                        }))
+                        
+                        actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
+                            ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
+                                actionSheet?.dismissAnimated()
+                            })
+                            ])
+                            ])
+                        arguments.presentController(actionSheet, nil)
+                    })
+            })
+        #endif
         case .sendShareLogs:
             return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: "Send Share Logs (Up to 40 MB)", label: "", sectionId: self.section, style: .blocks, action: {
                 let _ = (Logger.shared.collectLogs(prefix: "/logs/share-logs")
@@ -1577,12 +1668,17 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
     let isMainApp = sharedContext.applicationBindings.isMainApp
     
     // MARK: Swiftgram
-    // Zenlygram — the fork's SG debug screen and SG log export stay out of App Store builds
-    // (same gate as tg://sg/sgdebug in OpenUrl.swift); upstream debug rows below are untouched.
+    // Zenlygram — the fork's debug menu and SG log export: compiled into a debug build only (a release build of this
+    // upstream controller has no row of the fork), and even there kept out of an App Store configuration (same gate as
+    // tg://sg/sgdebug in OpenUrl.swift). The rows below are Telegram's and listed as Telegram lists them, with two
+    // exceptions: "Send Latest Logs" is listed (upstream Swiftgram's change), and an App Store configuration does not
+    // list Restore Purchases (the fork's).
+    #if DEBUG
     if !GlobalExperimentalSettings.isAppStoreBuild {
         entries.append(.SGDebug(presentationData.theme))
         entries.append(.sendSGLogs(presentationData.theme))
     }
+    #endif
     
 //    entries.append(.testStickerImport(presentationData.theme))
     entries.append(.sendLogs(presentationData.theme))
@@ -1649,7 +1745,8 @@ private func debugControllerEntries(context: AccountContext?, sharedContext: Sha
         if case .internal = sharedContext.applicationBindings.appBuildType {
             entries.append(.enableReactionOverrides(experimentalSettings.enableReactionOverrides))
         }
-        // Zenlygram — the StoreKit observer is disabled; restoring would spin forever. Hidden in App Store builds.
+        // Zenlygram — upstream Swiftgram turned InAppPurchaseManager's StoreKit transaction observer off, so a restore
+        // started here never finishes. An App Store configuration does not list this row.
         if !GlobalExperimentalSettings.isAppStoreBuild {
             entries.append(.restorePurchases(presentationData.theme))
         }

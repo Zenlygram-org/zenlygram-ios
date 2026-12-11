@@ -118,9 +118,14 @@ final class SGAppUpdatePresenterTests: XCTestCase {
         return root
     }
 
-    /// No idle delay: the reminder check runs on the next main-queue turn.
+    /// No idle delay: the reminder check runs on the next main-queue turn. The QA override (debug builds of a
+    /// non-store configuration only) reads the recorder's value instead of the defaults key.
     private func makePresenter(_ decisions: Decisions, _ recorder: Recorder, active: Bool = true) -> SGAppUpdatePresenter {
-        return SGAppUpdatePresenter(decisions: decisions, environment: recorder.environment(), debugOverride: { recorder.debugOverride }, reminderIdleDelay: 0.0, isApplicationActive: active)
+        let presenter = SGAppUpdatePresenter(decisions: decisions, environment: recorder.environment(), reminderIdleDelay: 0.0, isApplicationActive: active)
+        #if SG_APP_UPDATE_DEBUG_OVERRIDE
+        presenter.debugOverride = { recorder.debugOverride }
+        #endif
+        return presenter
     }
 
     /// AppDelegate put `root` on screen: the window shows it (`mainWindow.viewController = root`) and says so.
@@ -704,7 +709,7 @@ final class SGAppUpdatePresenterTests: XCTestCase {
         XCTAssertEqual(recorder.urls, [URL(string: "https://zenlygram.org")!])
     }
 
-    // MARK: - The QA override (non-store builds only; a store build compiles none of it)
+    // MARK: - The QA override (debug builds of a non-store configuration only; a release or store build compiles none of it)
 
     #if SG_APP_UPDATE_DEBUG_OVERRIDE
     func test_theOverrideBlocksANonStoreBuildOnly() throws {

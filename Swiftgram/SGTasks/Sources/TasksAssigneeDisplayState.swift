@@ -19,9 +19,7 @@ public enum TasksAssigneeDisplayState: Equatable, CaseIterable {
     case sent
     /// Accepted, task open ("Qabul qildi").
     case accepted
-    /// Accepted, completed by the assignee (wire 5 `completed_by`) ("Bajardi").
-    case done
-    /// Accepted, completed by the owner or by whoever wire 4 cannot name ("Bajarildi").
+    /// Accepted, task completed — by the owner or the assignee: the board does not say who ("Bajarildi").
     case completed
     case declined
     case left
@@ -61,7 +59,7 @@ public enum TasksAssigneeDisplayState: Equatable, CaseIterable {
         switch self {
         case .sending, .queued:
             return .none
-        case .sent, .accepted, .done, .completed:
+        case .sent, .accepted, .completed:
             return .replaceOrRemove
         case .declined, .left, .expired:
             return .resend
@@ -80,7 +78,7 @@ public enum TasksAssigneeDisplayState: Equatable, CaseIterable {
             return .queued
         case .sent:
             return .pending
-        case .accepted, .done, .completed:
+        case .accepted, .completed:
             return .accepted
         case .declined, .left, .expired, .removed:
             return .ended
@@ -107,7 +105,7 @@ public enum TasksAssigneeDisplayState: Equatable, CaseIterable {
     /// access"). A request still on its way, a deferral, an ended epoch and a legacy candidate ask nothing.
     public var someoneLosesAccess: Bool {
         switch self {
-        case .sent, .accepted, .done, .completed:
+        case .sent, .accepted, .completed:
             return true
         case .sending, .queued, .declined, .left, .expired, .removed, .notSent:
             return false
@@ -129,19 +127,16 @@ public struct TasksAssigneeDisplayInputs: Equatable {
     /// A deferred assignment for this task waits for its automatic re-send (§12.2).
     public var isDeferred: Bool
     public var isTaskCompleted: Bool
-    /// Wire 5 `completed_by == assignee`; false on wire 4 (which cannot say who completed).
-    public var completedByAssignee: Bool
     /// §7.2: a mapped device-row Masʼul or an owner annotation, and the task id is not in the sent set.
     public var isLegacyCandidate: Bool
     /// The estimated server clock; nil before any server answer (expiry is never guessed then).
     public var serverNow: Date?
 
-    public init(assignment: SGTasksCloudAssignment? = nil, hasQueuedRequest: Bool = false, isDeferred: Bool = false, isTaskCompleted: Bool = false, completedByAssignee: Bool = false, isLegacyCandidate: Bool = false, serverNow: Date? = nil) {
+    public init(assignment: SGTasksCloudAssignment? = nil, hasQueuedRequest: Bool = false, isDeferred: Bool = false, isTaskCompleted: Bool = false, isLegacyCandidate: Bool = false, serverNow: Date? = nil) {
         self.assignment = assignment
         self.hasQueuedRequest = hasQueuedRequest
         self.isDeferred = isDeferred
         self.isTaskCompleted = isTaskCompleted
-        self.completedByAssignee = completedByAssignee
         self.isLegacyCandidate = isLegacyCandidate
         self.serverNow = serverNow
     }
@@ -171,10 +166,7 @@ public extension TasksAssigneeDisplayState {
             case .pending:
                 return .sent
             case .accepted:
-                if !inputs.isTaskCompleted {
-                    return .accepted
-                }
-                return inputs.completedByAssignee ? .done : .completed
+                return inputs.isTaskCompleted ? .completed : .accepted
             case .declined:
                 return .declined
             case .left:

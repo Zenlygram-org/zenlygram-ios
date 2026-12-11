@@ -72,7 +72,8 @@ public final class SGTasksCloudRepository {
             queue.asyncAfter(deadline: .now() + delay, execute: work)
         }
         /// The local create gate (§7.4: a refused user create is requeued automatically only while
-        /// it allows creating). Production: `SGEntitlement.shared.gate(.createTask)`.
+        /// it allows creating). Production: `SGEntitlement.shared.gate(.createTask)` in a build that
+        /// sells; a build that sells nothing has no gate (always `true`).
         var creationAllowed: (Int64) -> Bool = { _ in true }
         /// The durable, per-account records outside the purgeable store (wf15 §5.3: the manual
         /// invitation answers, `sgtasks.inviteAnswers.<accountPeerId>`). Production: `.standard`;
@@ -88,7 +89,13 @@ public final class SGTasksCloudRepository {
                 makeScheduler: { queue in SGTasksRealtimeDispatchScheduler(queue: queue) },
                 random: { Double.random(in: 0 ..< 1) }
             )
+            #if SG_PAYMENTS
             let creationAllowed: (Int64) -> Bool = { _ in SGEntitlement.shared.gate(.createTask).isAllowed }
+            #else
+            // A build that sells nothing has no create gate (the Tasks server's own refusal,
+            // `tasks_creation_not_permitted`, still holds a draft it does not accept).
+            let creationAllowed: (Int64) -> Bool = { _ in true }
+            #endif
             #else
             // Host builds have no shipped configuration (SG_CONFIG); they never reach a backend.
             let transport: SGTasksCloudTransport = SGTasksCloudUnconfiguredTransport()
@@ -988,9 +995,9 @@ extension SGTasksCloudRepository {
 
     /// The `X-Tasks-Wire` value this build sends (`SGTasksCloudTransport.requestWire`: 4, or 5 for a
     /// build made for a wire-5 backend; wf15 §8.2). Any thread: a build constant behind the seam.
-    /// R5-only behaviour (the assignee note, the background assignment hints) switches on this value
-    /// together with the server's numeric echo (`SGTasksCloudOperations.serverWire`), never on the
-    /// echo alone.
+    /// No screen or text depends on it or on the server's echo (`SGTasksCloudOperations.serverWire`):
+    /// this build has no wire-5-only feature (the assignee note, `completed_by`), and an echo of 5
+    /// only keeps the R4 engine running.
     var requestWire: Int {
         return self.environment.transport.requestWire
     }

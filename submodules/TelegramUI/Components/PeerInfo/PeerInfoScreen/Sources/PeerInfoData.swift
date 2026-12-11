@@ -1,5 +1,3 @@
-import SGRegDateScheme
-import SGRegDate
 import SGChatLock
 import Foundation
 import UIKit
@@ -408,7 +406,6 @@ private func peerInfoStatusWithHiddenCommunityPrefix(_ status: PeerInfoStatusDat
 }
 
 final class PeerInfoScreenData {
-    let regDate: RegDate?
     let channelCreationTimestamp: Int32?
     let peer: EnginePeer?
     let chatPeer: EnginePeer?
@@ -467,7 +464,6 @@ final class PeerInfoScreenData {
     }
     
     init(
-        regDate: RegDate? = nil,
         channelCreationTimestamp: Int32? = nil,
         peer: EnginePeer?,
         chatPeer: EnginePeer?,
@@ -515,7 +511,6 @@ final class PeerInfoScreenData {
         managedByBot: EnginePeer?,
         businessConnectedBot: EnginePeer?
     ) {
-        self.regDate = regDate
         self.channelCreationTimestamp = channelCreationTimestamp
         self.peer = peer
         self.chatPeer = chatPeer
@@ -1049,11 +1044,9 @@ func peerInfoScreenSettingsData(context: AccountContext, peerId: EnginePeer.Id, 
         
         var enableQRLogin = false
         let appConfiguration = accountPreferences?.get(AppConfiguration.self)
-        // MARK: Swiftgram
-        if let appConfiguration, appConfiguration.sgWebSettings.global.qrLogin {
-            enableQRLogin = true
-        }
-        if let appConfiguration, let data = appConfiguration.data, let enableQR = data["qr_login_camera"] as? Bool, enableQR {
+        // MARK: Swiftgram — the QR login camera is offered once the app configuration is stored: its
+        // `qr_login_camera` is not read.
+        if appConfiguration != nil {
             enableQRLogin = true
         }
         
@@ -1558,7 +1551,6 @@ func peerInfoScreenData(
             let forcedLinkedCommunityId = Atomic<PeerId?>(value: nil)
             
             return combineLatest(
-                Signal<RegDate?, NoError>.single(nil) |> then (getRegDate(context: context, peerId: peerId.id._internalGetInt64Value())),
                 context.account.viewTracker.peerView(peerId, updateData: true),
                 peerInfoAvailableMediaPanes(context: context, peerId: peerId, chatLocation: chatLocation, isMyProfile: isMyProfile, chatLocationContextHolder: chatLocationContextHolder, sharedMediaFromForumTopic: sharedMediaFromForumTopic),
                 context.engine.data.subscribe(TelegramEngine.EngineData.Item.NotificationSettings.Global()),
@@ -1582,7 +1574,7 @@ func peerInfoScreenData(
                 savedMusicContext.state,
                 businessConnectedBot
             )
-            |> mapToSignal { regDate, peerView, availablePanes, globalNotificationSettings, encryptionKeyFingerprint, status, hasStories, hasStoryArchive, recommendedBots, accountIsPremium, savedMessagesPeer, hasSavedMessagesChats, hasSavedMessages, hasSavedMessageTags, hasBotPreviewItems, personalChannel, privacySettings, starsRevenueContextAndState, revenueContextAndState, premiumGiftOptions, webAppPermissions, savedMusicState, businessConnectedBot -> Signal<PeerInfoScreenData, NoError> in
+            |> mapToSignal { peerView, availablePanes, globalNotificationSettings, encryptionKeyFingerprint, status, hasStories, hasStoryArchive, recommendedBots, accountIsPremium, savedMessagesPeer, hasSavedMessagesChats, hasSavedMessages, hasSavedMessageTags, hasBotPreviewItems, personalChannel, privacySettings, starsRevenueContextAndState, revenueContextAndState, premiumGiftOptions, webAppPermissions, savedMusicState, businessConnectedBot -> Signal<PeerInfoScreenData, NoError> in
                 var availablePanes = availablePanes
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
@@ -1719,7 +1711,6 @@ func peerInfoScreenData(
                     }
                     
                     return PeerInfoScreenData(
-                        regDate: regDate,
                         peer: peer.flatMap(EnginePeer.init),
                         chatPeer: peerView.peers[peerId].flatMap(EnginePeer.init),
                         savedMessagesPeer: savedMessagesPeer,

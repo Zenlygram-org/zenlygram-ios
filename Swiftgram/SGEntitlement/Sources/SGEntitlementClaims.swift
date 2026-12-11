@@ -10,18 +10,27 @@ public struct SGEntitlementTokenHeader: Equatable, Decodable {
 
 /// Zenlygram — the entitlement token's claims (client contract §4.1, `TokenService.php:59-91`).
 ///
-/// Decoding is deliberately lenient, because a claim this build does not understand must never cost
-/// a paying user their access (invariant I2):
-/// - `until` is an optional STRING, never a throwing date type. `null` means locked.
+/// In every build the token is the signed record of a linked session: who issued it (`iss`), for
+/// which account (`sub`, `tgid`) and binding (`dev`), and when (`iat`, `exp`). Only a build that
+/// sells (`SG_PAYMENTS`) decodes what the token says the account may use — `tier`, `ent`, `until`,
+/// `grace_days`, `account_ent`, `account_until`, `apple_source`. A build that sells nothing does not
+/// read those claims at all, so nothing in a token can grant, withhold or change a feature in it
+/// (App Store Guideline 5.6).
+///
+/// Decoding is deliberately lenient: a claim a build does not understand must never end a linked
+/// session, and in a build that sells it must never cost a paying user their access (invariant I2):
 /// - `tgid` is ABSENT (not null) for an Apple-only account.
-/// - `ent` may be `[]` (a lapsed account) or `["*"]` (the operator escape hatch).
 /// - `ver` may be higher than this build knows; the token is still honoured with the claims we do
 ///   understand.
-/// - `grace_days`, if a future server omits it, falls back to the design's 14 rather than 0 —
-///   erring toward the user, which is the correct direction.
+/// - In a build that sells: `until` is an optional STRING, never a throwing date type (`null` means
+///   locked); `ent` may be `[]` (a lapsed account) or `["*"]` (the server's operator switch,
+///   `SGEntitlementCapability.wildcard`); `grace_days`, if a future server omits it, falls back to the
+///   design's 14 rather than 0 — erring toward the user, which is the correct direction.
 public struct SGEntitlementClaims: Equatable, Decodable {
     public static let expectedIssuer = "zenlygram"
+    #if SG_PAYMENTS
     public static let defaultGraceDays = 14
+    #endif
 
     public let iss: String
     /// `accounts.id`, a 26-char ULID. Opaque; never parsed.
@@ -29,52 +38,54 @@ public struct SGEntitlementClaims: Equatable, Decodable {
     public let tgid: Int64?
     /// `devices.id` — the binding this token was minted for. Checked against the stored device id.
     public let dev: String
+    #if SG_PAYMENTS
     /// Informational. Gate on `ent`, never on `tier`.
     public let tier: String?
     public let ent: [String]
     /// The SUBSCRIPTION horizon, RFC 3339 `Z`, or nil for "locked".
     public let until: String?
     public let graceDays: Int
+    #endif
     public let iat: Int64
     /// The TOKEN horizon. `exp - iat` is 72 h normally and 24 h once the account has a refund —
     /// never assume 72.
     public let exp: Int64
     public let jti: String?
     public let ver: Int?
-    // The Apple provenance claim is read only by a build that sells (`SG_PAYMENTS`): a build that
-    // sells nothing has no receipt to match it against and does not parse it.
     #if SG_PAYMENTS
     /// P7: the Apple original this account owns, the server event its state is at, and the exact
     /// receipts revoked (`SGEntitlementAppleSourceClaim`). Strict, unlike the claims above: a
     /// malformed `apple_source` makes the whole token malformed, so a token whose provenance cannot be
     /// read never replaces the last verified one.
     public let appleSource: SGEntitlementAppleSourceClaim
-    #endif
     /// The account's GENUINE rights (`account_ent` / `account_until`): paid, trial, manual or VIP,
-    /// independent of the monetization mode and never widened by the operator wildcard. nil on a
-    /// legacy token that predates them, or when either claim is missing or malformed. In paid mode
-    /// only this grants from a token — the legacy `ent` / `until` above, which the server widens
-    /// for old clients while free, is never paid proof (`SGEntitlementEvaluator`).
+    /// independent of the monetization mode and never widened by `"*"`. nil on a legacy token that
+    /// predates them, or when either claim is missing or malformed. In paid mode only this grants
+    /// from a token — the legacy `ent` / `until` above, which the server widens for old clients
+    /// while free, is never paid proof (`SGEntitlementEvaluator`).
     public let accountGrant: SGEntitlementAccountGrant?
+    #endif
 
     fileprivate enum CodingKeys: String, CodingKey {
         case iss
         case sub
         case tgid
         case dev
+        #if SG_PAYMENTS
         case tier
         case ent
         case until
         case graceDays = "grace_days"
+        #endif
         case iat
         case exp
         case jti
         case ver
         #if SG_PAYMENTS
         case appleSource = "apple_source"
-        #endif
         case accountEnt = "account_ent"
         case accountUntil = "account_until"
+        #endif
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,10 +94,12 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         self.sub = try container.decodeIfPresent(String.self, forKey: .sub) ?? ""
         self.tgid = try container.decodeIfPresent(Int64.self, forKey: .tgid)
         self.dev = try container.decodeIfPresent(String.self, forKey: .dev) ?? ""
+        #if SG_PAYMENTS
         self.tier = try container.decodeIfPresent(String.self, forKey: .tier)
         self.ent = try container.decodeIfPresent([String].self, forKey: .ent) ?? []
         self.until = try container.decodeIfPresent(String.self, forKey: .until)
         self.graceDays = try container.decodeIfPresent(Int.self, forKey: .graceDays) ?? SGEntitlementClaims.defaultGraceDays
+        #endif
         self.iat = try container.decode(Int64.self, forKey: .iat)
         self.exp = try container.decode(Int64.self, forKey: .exp)
         self.jti = try container.decodeIfPresent(String.self, forKey: .jti)
@@ -99,8 +112,8 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         } else {
             self.appleSource = .source(try container.decode(SGEntitlementAppleSource.self, forKey: .appleSource))
         }
-        #endif
         self.accountGrant = SGEntitlementAccountGrant.decode(from: container)
+        #endif
     }
 
     #if SG_PAYMENTS
@@ -135,38 +148,9 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         self.appleSource = appleSource
         self.accountGrant = accountGrant
     }
-    #else
-    public init(
-        iss: String = SGEntitlementClaims.expectedIssuer,
-        sub: String,
-        tgid: Int64? = nil,
-        dev: String,
-        tier: String? = nil,
-        ent: [String],
-        until: String?,
-        graceDays: Int = SGEntitlementClaims.defaultGraceDays,
-        iat: Int64,
-        exp: Int64,
-        jti: String? = nil,
-        ver: Int? = 1,
-        accountGrant: SGEntitlementAccountGrant? = nil
-    ) {
-        self.iss = iss
-        self.sub = sub
-        self.tgid = tgid
-        self.dev = dev
-        self.tier = tier
-        self.ent = ent
-        self.until = until
-        self.graceDays = graceDays
-        self.iat = iat
-        self.exp = exp
-        self.jti = jti
-        self.ver = ver
-        self.accountGrant = accountGrant
-    }
     #endif
 
+    #if SG_PAYMENTS
     /// The legacy subscription horizon, or nil for "locked" / unparseable. Kept for old clients and
     /// for the free phase; in paid mode `accountGrant.untilDate` is the horizon. It can
     /// legitimately be about ten years out (VIP accounts, free-phase wildcard), so it is never
@@ -177,6 +161,7 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         }
         return SGEntitlementTimestamp.parse(until)
     }
+    #endif
 
     public var issuedAtDate: Date {
         return Date(timeIntervalSince1970: TimeInterval(self.iat))
@@ -186,18 +171,21 @@ public struct SGEntitlementClaims: Equatable, Decodable {
         return Date(timeIntervalSince1970: TimeInterval(self.exp))
     }
 
+    #if SG_PAYMENTS
     /// `exp + grace_days` — how long this device may keep trusting the token with no check-in.
     public var hardStopDate: Date {
         return self.expiresAtDate.addingTimeInterval(TimeInterval(self.graceDays) * 86400.0)
     }
+    #endif
 }
 
+#if SG_PAYMENTS
 /// Zenlygram — the genuine per-account grant a token carries (`account_ent` / `account_until`).
 ///
 /// Both claims are required; a missing or wrongly typed one makes the grant absent, never partial.
-/// Only the capability strings this client knows are kept, and the operator wildcard is dropped:
-/// the server never puts it here, and a client that honoured it would turn a stray `"*"` into a
-/// paid grant of everything.
+/// Only the capability strings this client knows are kept, and `"*"` is dropped: the server never
+/// puts it here, and a client that honoured it would turn a stray `"*"` into a paid grant of
+/// everything.
 public struct SGEntitlementAccountGrant: Equatable {
     public let capabilities: Set<String>
     /// RFC 3339 `Z`, or nil for "locked".
@@ -231,6 +219,7 @@ public struct SGEntitlementAccountGrant: Equatable {
         return SGEntitlementAccountGrant(capabilities: Set(capabilities), until: until)
     }
 }
+#endif
 
 /// Zenlygram — the server's timestamps are exactly `YYYY-MM-DDTHH:MM:SSZ`: UTC, `Z`-suffixed, no
 /// fractional seconds and no offset (`ApiResponse.php:35-40`). A formatter configured with

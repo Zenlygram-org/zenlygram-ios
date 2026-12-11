@@ -68,7 +68,8 @@ extension SGAppUpdate {
     /// Debug Settings changed the QA override (`SGSimpleSettings.appUpdateDebugOverride`, §4h): the
     /// decision is re-read at once, and a `remind` override offers its alert on this activation — a
     /// signed policy adopted mid-session never does (`decisionDidChange` only re-evaluates the block).
-    /// Non-store builds only: the override is compiled out of a store build with its Debug row.
+    /// Debug builds of a non-store configuration only: the override is compiled out of a release
+    /// build and of a store build with its Debug row (debug_override.bzl).
     public func debugOverrideDidChange() {
         SGAppUpdatePresenter.shared.debugOverrideDidChange()
     }
@@ -92,7 +93,7 @@ extension SGAppUpdate: SGAppUpdateDeciding {}
 /// Each attached root has an entry `{root (weak), kind, block?, token}`, in attach order — during a
 /// root switch two roots of one kind are tracked, the one on screen and the one being readied, until
 /// `rootDidAppear` drops the replaced one. The decision is read from the holder
-/// (`SGAppUpdateDeciding`) under the QA override of a non-store build, synchronously; a block is
+/// (`SGAppUpdateDeciding`) under the QA override of a debug non-store build, synchronously; a block is
 /// presented with `presentOverlay(inGlobal: true)` on the root itself — never through
 /// `presentGlobalController`, whose `Window1.present(on: .root)` lands in the root's NON-global
 /// overlays, under the consent wall and the call screens, and dies with the root — and is dismissed
@@ -102,10 +103,7 @@ final class SGAppUpdatePresenter {
     /// The app's instance, over `SGAppUpdate.shared`; configured by AppDelegate.
     static let shared = SGAppUpdatePresenter(
         decisions: SGAppUpdate.shared,
-        environment: .unconfigured,
-        debugOverride: {
-            return SGSimpleSettings.shared.appUpdateDebugOverride
-        }
+        environment: .unconfigured
     )
 
     private final class Entry {
@@ -130,9 +128,14 @@ final class SGAppUpdatePresenter {
 
     private let decisions: SGAppUpdateDeciding
     private(set) var environment: SGAppUpdateEnvironment
-    /// `SGSimpleSettings.shared.appUpdateDebugOverride`, read on every decision of a non-store build
-    /// (`SG_APP_UPDATE_DEBUG_OVERRIDE`); a store build never reads it.
-    private let debugOverride: () -> String?
+    #if SG_APP_UPDATE_DEBUG_OVERRIDE
+    /// The QA override's raw value, read on every decision of a debug build of a non-store configuration
+    /// (`SG_APP_UPDATE_DEBUG_OVERRIDE`): `SGSimpleSettings.shared.appUpdateDebugOverride` in the app, a stub in
+    /// the tests. A release build and a store build compile none of it.
+    var debugOverride: () -> String? = {
+        return SGSimpleSettings.shared.appUpdateDebugOverride
+    }
+    #endif
     private let reminderIdleDelay: TimeInterval
     private var entries: [Entry] = []
     private var observers: [NSObjectProtocol] = []
@@ -146,10 +149,9 @@ final class SGAppUpdatePresenter {
 
     /// Tests construct their own over a stub and a recording environment, with no idle delay and an
     /// explicit activity; the app uses `shared`.
-    init(decisions: SGAppUpdateDeciding, environment: SGAppUpdateEnvironment, debugOverride: @escaping () -> String?, reminderIdleDelay: TimeInterval = SGAppUpdatePresenter.defaultReminderIdleDelay, isApplicationActive: Bool? = nil) {
+    init(decisions: SGAppUpdateDeciding, environment: SGAppUpdateEnvironment, reminderIdleDelay: TimeInterval = SGAppUpdatePresenter.defaultReminderIdleDelay, isApplicationActive: Bool? = nil) {
         self.decisions = decisions
         self.environment = environment
-        self.debugOverride = debugOverride
         self.reminderIdleDelay = reminderIdleDelay
         self.isApplicationActive = isApplicationActive ?? (UIApplication.shared.applicationState == .active)
     }
@@ -309,9 +311,10 @@ final class SGAppUpdatePresenter {
     // MARK: - Deciding
 
     /// The decision as this build shows it: the signed policy's — `restoring`: the stored one, read
-    /// synchronously for the first frame — under the QA override of a non-store build (§4h). The
-    /// override exists in non-store builds only (`SG_APP_UPDATE_DEBUG_OVERRIDE`, set from the build
-    /// configuration's `is_appstore_build`); a store build compiles the signed decision and nothing else.
+    /// synchronously for the first frame — under the QA override of a debug non-store build (§4h). The
+    /// override exists in debug builds of a non-store configuration only (`SG_APP_UPDATE_DEBUG_OVERRIDE`,
+    /// set from the compilation mode and the build configuration's `is_appstore_build`); a release build
+    /// and a store build compile the signed decision and nothing else.
     private func decision(restoring: Bool) -> (decision: SGAppUpdateDecision, isOverridden: Bool) {
         let base = restoring ? self.decisions.restoreDecision() : self.decisions.currentDecision
         #if SG_APP_UPDATE_DEBUG_OVERRIDE

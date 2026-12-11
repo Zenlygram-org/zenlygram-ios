@@ -49,78 +49,70 @@ final class SGCustomerSyncRulesTests: XCTestCase {
 
     @discardableResult
     private func grant() throws -> SGConsentEvent {
-        return try self.store.grant(tg: self.tg, text: try self.text(), mode: .required, appVersion: "12.0.1", now: self.decided).get()
+        return try self.store.grant(tg: self.tg, text: try self.text(), mode: .optional, appVersion: "12.0.1", now: self.decided).get()
     }
 
-    private func permission(_ mode: SGConsentMode, sessionEnd: SGEntitlementSessionEnd? = nil, accountPeerId: Int64? = nil) -> SGEntitlementBindPermission {
-        return SGCustomerSync.bindPermission(accountPeerId: accountPeerId ?? self.accountPeerId, mode: mode, store: self.store, authority: self.authority, sessionEnd: sessionEnd)
+    private func permission(sessionEnd: SGEntitlementSessionEnd? = nil, accountPeerId: Int64? = nil) -> SGEntitlementBindPermission {
+        return SGCustomerSync.bindPermission(accountPeerId: accountPeerId ?? self.accountPeerId, store: self.store, authority: self.authority, sessionEnd: sessionEnd)
     }
 
-    // MARK: - bindPermission
+    // MARK: - bindPermission (consent is optional: without a usable grant the link stays open with a code)
 
-    func test_withoutAGrantRequiredRefusesAndOptionalIsCodeOnly() throws {
-        XCTAssertEqual(self.permission(.required), .refused, "no record")
-        XCTAssertEqual(self.permission(.optional), .codeOnly)
+    func test_withoutAGrantTheLinkIsCodeOnly() throws {
+        XCTAssertEqual(self.permission(), .codeOnly, "no record")
 
-        try self.store.decline(tg: self.tg, mode: .optional).get()
+        try self.store.decline(tg: self.tg).get()
         XCTAssertEqual(self.store.record(tg: self.tg)?.state, .declined)
-        XCTAssertEqual(self.permission(.required), .refused, "a declined account")
-        XCTAssertEqual(self.permission(.optional), .codeOnly)
+        XCTAssertEqual(self.permission(), .codeOnly, "a declined account")
     }
 
-    func test_aUsableGrantAllowsTheLinkInBothModes() throws {
+    func test_aUsableGrantAllowsTheLink() throws {
         try self.grant()
-        XCTAssertEqual(self.permission(.required), .allowed)
-        XCTAssertEqual(self.permission(.optional), .allowed)
+        XCTAssertEqual(self.permission(), .allowed)
     }
 
     func test_anUnreadableStoreOrAnAccountThatIsNoUserHasNoGrant() throws {
         try self.grant()
         self.readable = false
-        XCTAssertEqual(self.permission(.required), .refused, "defence in depth behind the wall")
-        XCTAssertEqual(self.permission(.optional), .codeOnly)
+        XCTAssertEqual(self.permission(), .codeOnly)
         self.readable = true
         for packed in [Int64(0), -1, Int64(1) << 32] {
-            XCTAssertEqual(self.permission(.required, accountPeerId: packed), .refused, "\(packed)")
-            XCTAssertEqual(self.permission(.optional, accountPeerId: packed), .codeOnly, "\(packed)")
+            XCTAssertEqual(self.permission(accountPeerId: packed), .codeOnly, "\(packed)")
         }
     }
 
-    func test_anErasingAccountIsRefusedInBothModes() throws {
+    func test_anErasingAccountIsRefused() throws {
         try self.grant()
         try self.store.setJSONObject(["key": "k-1", "sent_unknown": false, "since": SGCustomerTime.instant(self.decided)], for: .deletion(tg: self.tg, authority: self.authority)).get()
-        XCTAssertEqual(self.permission(.required), .refused)
-        XCTAssertEqual(self.permission(.optional), .refused, "an erasing account never links, not even by code")
+        XCTAssertEqual(self.permission(), .refused, "an erasing account never links, not even by code")
 
         try self.store.setJSONObject(nil, for: .deletion(tg: self.tg, authority: self.authority)).get()
         try self.store.setJSONObject(["key": "k-1", "sent_unknown": false, "since": SGCustomerTime.instant(self.decided)], for: .deletion(tg: self.tg, authority: self.otherAuthority)).get()
-        XCTAssertEqual(self.permission(.required), .allowed, "an erasure at another authority fences only that one")
+        XCTAssertEqual(self.permission(), .allowed, "an erasure at another authority fences only that one")
     }
 
     func test_aGrantRejectedAtThisAuthorityIsNotUsable() throws {
         let event = try self.grant()
         try self.store.markRejected(tg: self.tg, authority: self.otherAuthority, id: event.consentId, code: "invalid_consent").get()
-        XCTAssertEqual(self.permission(.required), .allowed, "rejected elsewhere only")
+        XCTAssertEqual(self.permission(), .allowed, "rejected elsewhere only")
         try self.store.markRejected(tg: self.tg, authority: self.authority, id: event.consentId, code: "invalid_consent").get()
-        XCTAssertEqual(self.permission(.required), .refused)
-        XCTAssertEqual(self.permission(.optional), .codeOnly)
+        XCTAssertEqual(self.permission(), .codeOnly)
     }
 
     func test_aServerEndedLinkMakesTheGrantUnusableUntilHandled() throws {
         try self.grant()
         let after = SGEntitlementSessionEnd(code: "invalid_token", reason: nil, at: self.decided.addingTimeInterval(60), deviceId: "01JB8R")
-        XCTAssertEqual(self.permission(.required, sessionEnd: after), .refused, "the drop ended the binding this grant linked")
-        XCTAssertEqual(self.permission(.optional, sessionEnd: after), .codeOnly)
+        XCTAssertEqual(self.permission(sessionEnd: after), .codeOnly, "the drop ended the binding this grant linked")
 
         let sameSecond = SGEntitlementSessionEnd(code: "invalid_token", reason: nil, at: self.decided.addingTimeInterval(0.4), deviceId: nil)
-        XCTAssertEqual(self.permission(.required, sessionEnd: sameSecond), .refused, "a drop in the grant's own second still ends it (whole seconds)")
+        XCTAssertEqual(self.permission(sessionEnd: sameSecond), .codeOnly, "a drop in the grant's own second still ends it (whole seconds)")
 
         let before = SGEntitlementSessionEnd(code: "invalid_token", reason: nil, at: self.decided.addingTimeInterval(-60), deviceId: "01JB8R")
-        XCTAssertEqual(self.permission(.required, sessionEnd: before), .allowed, "a drop older than the grant ends nothing")
+        XCTAssertEqual(self.permission(sessionEnd: before), .allowed, "a drop older than the grant ends nothing")
 
         let handled = SGCustomerLinkState.Handled(SGCustomerSync.sessionEnd(after))
         try self.store.setJSONObject(handled.jsonObject, for: .linkEnded(tg: self.tg, authority: self.authority)).get()
-        XCTAssertEqual(self.permission(.required, sessionEnd: after), .allowed, "a drop already handled no longer blocks")
+        XCTAssertEqual(self.permission(sessionEnd: after), .allowed, "a drop already handled no longer blocks")
     }
 
     func test_theSessionEndIsCopiedFieldForField() {

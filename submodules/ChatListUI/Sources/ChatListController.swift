@@ -3255,7 +3255,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         self.updateLayout(layout: layout, transition: transition)
 
         // SG: the header recreates its title view across content transitions (search etc.),
-        // dropping the vault reveal gestures — re-attach to the current instance (idempotent).
+        // dropping the vault's title-hold shortcut — re-attach to the current instance (idempotent).
         self.fenixSetupSecretVaultIfNeeded()
 
         if layout.inVoiceOver != wasInVoiceOver {
@@ -4848,7 +4848,6 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                         activate(filter != .downloads)
 
                         if let searchContentNode = self.chatListDisplayNode.searchDisplayController?.contentNode as? ChatListSearchContainerNode {
-                            sgSecretVaultInstallCodeGate(self, searchContentNode) // SG: Secret Vault
                             searchContentNode.search(filter: filter, query: query)
                         }
                     }
@@ -5075,12 +5074,13 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         }
 
         // Attach the long-press vault shortcut to the root "Chats" title (SecretVaultRevealGestureRecognizer
-        // explains why it is the only title gesture). The header component destroys and recreates its
-        // ChatListTitleView across content transitions (e.g. search activation), which silently discards
-        // attached recognizers — so this is called from viewDidAppear AND containerLayoutUpdated and
-        // re-attaches idempotently to whichever instance is current. With the vault off or the secret-code
-        // method chosen the title keeps no recognizer at all (a present one is detached on the next pass), so a
-        // press there behaves exactly like stock; sgSecretVaultRequestOpen still re-checks both at press time.
+        // explains why it is the only title gesture; the visible way in is the "Open Secret Vault" row in
+        // Settings). The header component destroys and recreates its ChatListTitleView across content
+        // transitions (e.g. search activation), which silently discards attached recognizers — so this is
+        // called from viewDidAppear AND containerLayoutUpdated and re-attaches idempotently to whichever
+        // instance is current. It is attached whenever the vault is on; with the vault off the title keeps no
+        // recognizer at all (a present one is detached on the next pass), so a press there behaves exactly like
+        // stock. sgSecretVaultRequestOpen still re-checks the vault at press time.
         guard !self.fenixIsVaultList, !self.previewing, case .chatList(groupId: .root) = self.location else {
             return
         }
@@ -5088,7 +5088,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             return
         }
         let attached = (titleView.gestureRecognizers ?? []).filter { $0 is SecretVaultRevealGestureRecognizer }
-        guard SGSimpleSettings.shared.secretVaultEnabled, !SGSimpleSettings.shared.secretVaultUseSecretCode else {
+        guard SGSimpleSettings.shared.secretVaultEnabled else {
             for recognizer in attached {
                 titleView.removeGestureRecognizer(recognizer)
             }

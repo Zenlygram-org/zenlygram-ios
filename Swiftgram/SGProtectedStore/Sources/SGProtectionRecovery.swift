@@ -26,32 +26,19 @@ public struct SGProtectionRecovery: OptionSet, Hashable {
     /// Chat Lock credentials are gone while the non-secret mirror still names locked chats.
     public static let chatLockCredentialLost = SGProtectionRecovery(rawValue: 1 << 3)
 
-    /// Any vault-side recovery: the vault must not be operated (opened, mutated, used as a secret code).
+    /// Any vault-side recovery: the vault must not be operated (opened or mutated).
     public static let vaultAny: SGProtectionRecovery = [.vaultCredentialLost, .vaultMembershipLost, .vaultCredentialUnverifiable]
     public static let all: SGProtectionRecovery = [.vaultAny, .chatLockCredentialLost]
 }
 
-/// Shape of the vault credential, mirrored as a non-secret hint in the app-group defaults so the secret-code
-/// search gate can tell "this text cannot be the vault PIN" without reading the keychain (audit #27 / #89).
+/// Shape of the vault credential (PIN or text password), a non-secret hint in the app-group defaults.
+/// No surface reads it since the chat-list secret-code reveal was removed (5.6 round 4); `ChatPincodeManager`
+/// (security-reviewed, unchanged) still writes it and returns it from `vaultCodeShape()`, whose answer nothing
+/// uses. Removing both needs a reviewed change of `ChatPincodeManager`.
 public enum SGVaultCodeShape: Int {
     case unknown = 0
     /// 4-digit numeric PIN (`ChatLockPasswordType.pin`).
     case pin4 = 1
     /// Alphanumeric password of any length (`ChatLockPasswordType.text`).
     case text = 2
-}
-
-/// Audit batch 4 (round 2) — the window the secret-code search gate uses to decide whether a failed check is
-/// worth one `.vaultSearch` attempt while `SGProtectedStore.vaultCodeLengthHint` is still unknown.
-///
-/// It is a BILLING window only: a text outside it is still compared against the credential (so the reveal keeps
-/// working for a password of any length), it simply costs nothing when it does not match. That is what stops an
-/// owner's ordinary one-word searches from adding up to a lockout, without ever creating an unchecked text.
-public enum SGVaultCodeLength {
-    /// No length has been observed yet.
-    public static let unknown = 0
-    /// Shorter than this, a text password is not plausible (and the PIN shape is handled separately).
-    public static let minimumWhenUnknown = 4
-    /// Longer than this it is far more likely to be a sentence than a credential.
-    public static let maximumWhenUnknown = 16
 }

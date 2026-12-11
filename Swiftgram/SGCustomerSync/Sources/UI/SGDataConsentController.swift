@@ -30,18 +30,12 @@ enum SGDataConsentScreen {
         let tg = context.account.peerId.id._internalGetInt64Value()
         let sync = SGCustomerSync.shared
         let values = sync.operatorValues
-        #if DEBUG
-        let showsDebugReset = true
-        #else
-        let showsDebugReset = false
-        #endif
         let model = SGDataConsentViewModel(
             lang: lang,
             facts: SGCustomerFlows.facts(accountPeerId: accountPeerId, tg: tg) ?? SGDataConsentFacts(),
             operatorName: values.displayValue(.name) ?? "{{\(SGConsentOperatorValues.Field.name.placeholder)}}",
             operatorEmail: values.displayValue(.contactEmail) ?? "{{\(SGConsentOperatorValues.Field.contactEmail.placeholder)}}",
-            hasPrivacyPolicy: sync.privacyPolicyURL != nil,
-            showsDebugReset: showsDebugReset
+            hasPrivacyPolicy: sync.privacyPolicyURL != nil
         )
         let controller = SGDataConsentScreen.controller(title: "DataConsent.Title".i18n(lang), presentationData: presentationData) { legacyController in
             SGSwiftUIView<SGDataConsentView>(legacyController: legacyController, manageSafeArea: true, content: {
@@ -83,10 +77,14 @@ enum SGDataConsentScreen {
         model.actions.openURL = { url in
             SGCustomerFlows.open(url, context: context)
         }
-        model.actions.resetDebug = { [weak model] in
-            _ = sync.consentStore?.resetForDebug(tg: tg)
+        #if DEBUG
+        // A debug build only (the row and this action are compiled out of a release build): removes the account's
+        // consent keys on this device, as a purge does, so QA sees the prompt again.
+        model.actions.resetConsentOnDevice = { [weak model] in
+            _ = sync.consentStore?.purge(tg: tg)
             model?.refresh(accountPeerId: accountPeerId, tg: tg)
         }
+        #endif
         model.actions.appeared = {
             SGAnalytics.screen(.zgDataConsent, accountPeerId: accountPeerId)
         }
@@ -126,8 +124,8 @@ enum SGDataConsentScreen {
         }
     }
 
-    /// The deletion screen of Settings: the wall is held from the confirmation until Done (design 40 §11.4), and
-    /// Done closes the screen (a required build then shows the wall, state `none`).
+    /// The deletion screen of Settings: the consent prompt is held from the confirmation until Done (design 40
+    /// §11.4), and Done closes the screen.
     static func delete(context: AccountContext, lang: String, presentationData: PresentationData) -> ViewController {
         var close: (() -> Void)?
         let model = SGCustomerFlows.deleteModel(context: context, lang: lang, presenter: {
@@ -154,7 +152,7 @@ enum SGDataConsentScreen {
         let controller = LegacySwiftUIController(presentation: .navigation, theme: presentationData.theme, strings: presentationData.strings)
         controller.statusBar.statusBarStyle = presentationData.theme.rootController.statusBarStyle.style
         controller.title = title
-        let hosting = UIHostingController(rootView: content(controller), ignoreSafeArea: true)
+        let hosting = SGSafeAreaIgnoringHostingController(rootView: content(controller))
         hosting.overrideUserInterfaceStyle = presentationData.theme.overallDarkAppearance ? .dark : .light
         hosting.view.backgroundColor = UIColor.systemGroupedBackground
         controller.bind(controller: hosting)

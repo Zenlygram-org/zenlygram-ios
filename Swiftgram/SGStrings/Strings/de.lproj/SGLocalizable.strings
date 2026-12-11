@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Tabnamen anzeigen";
 
 "Settings.Folders.BottomTab" = "Ordner unten";
-"Settings.Folders.BottomTabStyle" = "Untere Ordner-Stil";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Verberge \"%@\"";
 "Settings.Folders.RememberLast" = "Letzten Ordner öffnen";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Benutze System DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Benutze System DNS um Timeout zu umgehen, wenn du keinen Zugriff auf Google DNS hast";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Du brauchst %@ nicht!";
 "Common.RestartRequired" = "Benötigt Neustart";
 "Common.RestartNow" = "Jetzt neustarten";
 "Common.OpenTelegram" = "Telegram öffnen";
-"Common.UseTelegramForPremium" = "Telegram Premium kann in Zenlygram nicht gekauft werden.";
 "Common.StarsUnavailable" = "Telegram Stars können in Zenlygram nicht gekauft werden.";
 
 
 "Auth.AccountBackupReminder" = "Stelle sicher, dass du eine weiter Möglichkeit hast auf den Account zuzugreifen. Behalte die SIM Karte im SMS zum Login empfangen zu können oder nutze weitere Apps/Geräte mit einer aktive Sitzung deines Accounts.";
 "Auth.UnofficialAppCodeTitle" = "Du kannst den Code nur mit der offiziellen App erhalten";
 
-"Settings.SmallReactions" = "Kleine Reaktionen";
 "Settings.HideReactions" = "Verberge Reaktionen";
 
 "ContextMenu.SaveToCloud" = "In Cloud speichern";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Erzwinge Geräte-Mikrofon";
 "Settings.forceBuiltInMic.Notice" = "Wenn aktiviert, verwendet die App nur das Geräte-Mikrofon, auch wenn Kopfhörer angeschlossen sind.";
-
-"Settings.hideChannelBottomButton" = "Kanalunteres Bedienfeld ausblenden";
 
 "Settings.CallConfirmation" = "Anrufbestätigung";
 "Settings.CallConfirmation.Notice" = "Zenlygram wird um Ihre Bestätigung bitten, bevor ein Anruf getätigt wird.";

@@ -511,7 +511,7 @@ objc_library(
 )
 
 # Zenlygram — the paywall's `pro` image (SGPayWallAssets) is bundled only with the purchase code.
-SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets", "//Swiftgram/SGAppBadgeAssets:SGAppBadgeAssets", "//Swiftgram/SGNY:SGNYAssets"] + select({
+SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets"] + select({
     ":paymentsSetting": ["//Swiftgram/SGPayWall:SGPayWallAssets"],
     "//conditions:default": [],
 })
@@ -2123,11 +2123,6 @@ plist_fragment(
     <array>
         <string>INSendMessageIntent</string>
         <string>RemindAboutChatIntent</string>
-    </array>
-    <key>UIAppFonts</key>
-    <array>
-        <string>AremacFS-Regular.otf</string>
-        <string>AremacFS-Semibold.otf</string>
     </array>
     <key>UIBackgroundModes</key>
     <array>

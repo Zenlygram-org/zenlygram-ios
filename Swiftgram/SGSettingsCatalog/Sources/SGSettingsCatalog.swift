@@ -168,9 +168,11 @@ public enum SGSettingsCatalog {
         case .secretVault:
             return [
                 "secretVaultEnabled",
-                "secretVaultUseSecretCode",
+                "secretVaultOpen",
                 "secretVaultChangePin",
                 "protectionRecovery",
+                // Its own block below the vault's: the vault does not drive it.
+                "hideCallsFromRecents",
             ]
         case .history:
             return [
@@ -291,8 +293,6 @@ public enum SGSettingsCatalog {
         case .colors:
             return [
                 "accountColorsSaturation",
-                "nyStyleSnow",
-                "nyStyleLightning",
             ]
         case .callsAdvanced:
             return [
@@ -302,7 +302,7 @@ public enum SGSettingsCatalog {
     }
 
     /// Rows that render on more than one screen: the "Restore protection" row is on the hub for Chat
-    /// Lock recovery and on the Secret Vault page for vault recovery (and as its paused row).
+    /// Lock recovery and on the Secret Vault page for vault recovery.
     public static let sharedRowKeys: Set<String> = ["protectionRecovery"]
 
     /// Every row key once: the hub rows, then the pages in hub order (a shared key keeps its first place).
@@ -335,11 +335,9 @@ public enum SGSettingsCatalog {
         "callRecordings",
         "callRecordingNotifyOtherParty",
         "callRecordingSendToSavedMessages",
-        "secretVaultUseSecretCode",
+        "secretVaultOpen",
         "secretVaultChangePin",
         "protectionRecovery",
-        "nyStyleSnow",
-        "nyStyleLightning",
         ]
         #if SG_PAYMENTS
         keys.formUnion(["proSubscription", "proRestorePurchases"])
@@ -352,7 +350,7 @@ public enum SGSettingsCatalog {
     /// page row's badge up from the page's built entries (`SGItemListUIEntry.isNew`), so a gated row
     /// cannot raise a pill while it is hidden.
     public static let newBadgeKeys: [SGSettingsPage: [String]] = [
-        .secretVault: ["secretVaultEnabled", "secretVaultUseSecretCode", "secretVaultChangePin"],
+        .secretVault: ["secretVaultEnabled", "secretVaultOpen", "secretVaultChangePin", "hideCallsFromRecents"],
         .history: ["showDeletedMessages", "editHistoryEnabled"],
         .callRecording: [],
         .chats: ["unlimitedPinnedChats", "unreadReminderEnabled"],

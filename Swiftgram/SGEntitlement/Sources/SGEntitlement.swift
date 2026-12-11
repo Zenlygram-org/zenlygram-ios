@@ -5,10 +5,13 @@ import SGProtectedStore
 
 /// Zenlygram — which Telegram accounts this install holds, and which of them is in front.
 ///
-/// The entitlement is per account, but three of the four features it gates keep their data per
-/// INSTALL (see `SGEntitlementCapability.isDeviceGlobal`), so the gate needs both.
+/// Each account holds its own linked session (binding, refresh token, JWS), so every build needs the
+/// whole set. In a build that sells, the entitlement is per account too, but three of the four
+/// features it gates keep their data per INSTALL (see `SGEntitlementCapability.isDeviceGlobal`), so
+/// that gate needs both the set and the primary.
 public struct SGEntitlementAccounts: Equatable {
-    /// The account whose subscription every account-scoped surface describes.
+    /// The account in front. In a build that sells, the one whose subscription every account-scoped
+    /// surface describes.
     public let primary: Int64?
     /// Every account signed in, `primary` included, de-duplicated and sorted.
     public let all: [Int64]
@@ -26,9 +29,19 @@ public struct SGEntitlementAccounts: Equatable {
     }
 }
 
-/// Zenlygram — the single predicate the whole app asks, and the state behind it.
+/// Zenlygram — the linked Telegram account's session with our server and, in a build that sells,
+/// the single predicate the whole app asks and the state behind it.
 ///
-/// Two invariants outrank every line in this file:
+/// A build that sells nothing (no `SG_PAYMENTS`, App Store Guideline 5.6) has no predicate: no gate,
+/// no decision, no mirror for the extensions, no push from the server. What it keeps here is the
+/// linked session — the bind, its rotation (`POST /entitlement/refresh`, which carries no push token),
+/// the logout — the signed app-update policy and what Tasks and the consent records need from the
+/// session. Nothing in it grants, withholds or changes a feature. Two answers of our server can still
+/// stop something in such a build, both disclosed: the app-update minimum (`SGAppUpdatePolicy`), and
+/// the Tasks server's refusal to sync a new list or task (`tasks_creation_not_permitted`; the draft
+/// stays on the device).
+///
+/// In a build that sells, two invariants outrank every line in this file:
 ///
 /// 1. **The server is never on the path to the user's own data.** Vault and Chat Lock PINs are local.
 ///    Opening, listing, un-hiding, unlocking, removing a PIN and reading / completing / deleting
@@ -62,9 +75,9 @@ public final class SGEntitlement {
     )
     #else
     // A build that sells nothing (`SG_PAYMENTS` off, App Store Guideline 5.6) has no Apple backend,
-    // no monetization policy, no StoreKit snapshot and no local grace to configure: this class then
-    // compiles without any of that code and decides everything from the cached token and the
-    // shipped set alone.
+    // no monetization policy, no StoreKit snapshot and no local grace to configure, and makes no
+    // decision at all: this class then compiles without any of that code and keeps only the linked
+    // session and the app-update policy.
     public static let shared = SGEntitlement(
         publicPolicy: SGEntitlementPublicPolicyConfiguration.shipped,
         isPublicPolicyRequested: SGEntitlementPublicPolicyConfiguration.isRequested,
@@ -74,18 +87,21 @@ public final class SGEntitlement {
 
     public static let isAppExtension: Bool = Bundle.main.bundlePath.hasSuffix(".appex")
 
-    /// Posted on the main queue whenever the evaluated state, the session material or the StoreKit
-    /// snapshot changed.
+    /// Posted on the main queue whenever the session material changed — and, in a build that sells,
+    /// the evaluated state or the StoreKit snapshot.
     public static let didChangeNotification = Notification.Name("SGEntitlementDidChange")
 
     /// Posted once per process, on the main queue, when the first idle window after launch has passed
     /// (`prewarm()`): background network work may start from then on (invariant I1).
     public static let didPassFirstIdleNotification = Notification.Name("SGEntitlementDidPassFirstIdle")
 
-    /// Posted by the main app after any change; extensions drop their caches on it.
+    #if SG_PAYMENTS
+    /// Posted by the main app after a change of the mirrored decision; extensions drop their caches
+    /// on it. A build that sells nothing mirrors nothing, so it neither posts nor observes it.
     public static var darwinNotificationName: String {
         return "\(SGProtectedKeychain.sharedAccessGroup).entitlement.changed"
     }
+    #endif
 
     #if SG_PAYMENTS
     static let storeKitSnapshotKey = "zg.ent.storekit.v1"
@@ -124,9 +140,9 @@ public final class SGEntitlement {
     /// Every Telegram account signed in on this install, primary included. Fed by the app; empty in
     /// an extension, where `activeAccount` alone is all there is.
     private var knownAccounts: [Int64] = []
+    #if SG_PAYMENTS
     private var cachedDeviceWide: SGEntitlementDeviceWideDecision?
     private var cachedDecision: SGEntitlementEvaluator.Decision?
-    #if SG_PAYMENTS
     private var cachedStoreKit: SGEntitlementStoreKitSnapshot?
     private var didLoadStoreKit = false
     private var cachedAppleProvenance = SGEntitlementAppleProvenanceState()
@@ -151,32 +167,40 @@ public final class SGEntitlement {
     /// no record exists (an extension on an install the app has never evaluated under paid).
     private var paidModeMarkValue: Date?
     private var didLoadPaidModeMark = false
-    #endif
     /// The one-shot that re-decides at the next horizon (`scheduleHorizon`).
     private var horizonWorkItem: DispatchWorkItem?
+    #endif
     /// The periodic policy refresh while the app is active (`SGEntitlementScheduler
     /// .policyRefreshInterval`): armed by `applicationDidBecomeActive`, cancelled by
     /// `applicationWillResignActive`. nil while the app is not active. Guarded by `lock`.
     private var policyRefreshTimer: DispatchSourceTimer?
     private var pinnedKeys: SGEntitlementPinnedKeys = .shipped
+    #if SG_PAYMENTS
     /// Whether this build can enforce at all. A build with no pinned key and no product ids has no
     /// grant path, so it must not gate anything. See `SGEntitlementEnforcement`.
     private var enforcement: SGEntitlementEnforcement = .shipped
+    #endif
     private var clientValue: SGEntitlementClient?
     private var deviceName: String = "iPhone"
+    #if SG_PAYMENTS
     /// The APNs token; which bindings have it is each binding's own receipt
     /// (`SGEntitlementSessionMaterial.pushTokenDigest`).
     private var pushToken: String?
+    #endif
     /// Set once the first idle window after launch has passed; an account switch refreshes only
     /// after it, so nothing about the entitlement reaches the network on the launch path (I1).
     private var didPassFirstIdle = false
+    #if SG_PAYMENTS
     /// Opened by the first `setAccounts`: a refresh push answered before the app has published its
     /// accounts waits for them (`handleSilentPush`).
     private let accountsReady = SGEntitlementReadinessGate()
     private var didSeeUnknownKid = false
     private var lastWrittenMirror: SGEntitlementMirror?
+    #endif
+    #if SG_PAYMENTS
     private var darwinToken: Int32 = 0
     private var isDarwinObserverRegistered = false
+    #endif
     private var observers: [NSObjectProtocol] = []
     /// `/bind/revoke` calls still in flight, keyed by an id of their own. `beginBind` waits for all of
     /// them: the server revokes the device BINDING the old token belongs to, and re-binding this
@@ -265,6 +289,7 @@ public final class SGEntitlement {
     /// Guarded by `lock`: the installed `CFBundleShortVersionString` the app-update decision
     /// compares — never the build number. Tests inject.
     private var installedAppVersion: String? = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    #if SG_PAYMENTS
     /// Guarded by `lock`: paid-mode tokens without account claims still to be asked about
     /// (`SGEntitlementAccountClaimsLedger`).
     private var accountClaims = SGEntitlementAccountClaimsLedger()
@@ -276,6 +301,7 @@ public final class SGEntitlement {
     private var inputGeneration: UInt64 = 0
     /// Guarded by `lock`. Tests only: runs between a recompute's evaluation and its commit.
     private var recomputeWillCommitHook: (() -> Void)?
+    #endif
     /// Whether this instance runs in an app extension: `isAppExtension` for `shared`, injected by
     /// tests. The customer-data facade, the attested bind and the hooks below answer for the main app
     /// only (this module is linked into the Notification Service Extension).
@@ -348,7 +374,8 @@ public final class SGEntitlement {
     }
     #else
     /// The same initialiser without the purchase inputs (the Apple backend, the paid-mode rule, the
-    /// monetization slot): a build that sells nothing has none. Keep the two bodies in step.
+    /// monetization slot) and without the extensions' mirror observer: a build that sells nothing has
+    /// none of them. Keep the two bodies in step.
     init(
         store: SGEntitlementStore = .shared,
         clock: SGEntitlementClock = .shared,
@@ -387,7 +414,6 @@ public final class SGEntitlement {
         self.isPublicPolicyRequested = isPublicPolicyRequested
         self.isAuthenticatedEntitlementConfigured = isAuthenticatedEntitlementConfigured
         self.defaults = UserDefaults(suiteName: SGProtectedKeychain.sharedAccessGroup)
-        self.registerDarwinObserver()
         if !SGEntitlement.isAppExtension {
             // Notification NAMES only — this module is linked into extensions, so `UIApplication.shared`
             // is never touched (the same discipline as SGProtectedStore).
@@ -599,6 +625,7 @@ public final class SGEntitlement {
         return self.deviceName
     }
 
+    #if SG_PAYMENTS
     /// Whether `accountPeerId`'s binding still needs the current APNs token, and that token.
     func pendingTelemetry(accountPeerId: Int64) -> SGEntitlementPushTelemetry {
         return self.pushTelemetry(material: self.store.session(accountPeerId: accountPeerId))
@@ -610,6 +637,7 @@ public final class SGEntitlement {
         self.lock.unlock()
         return SGEntitlementPushTelemetry(pushToken: pushToken, material: material)
     }
+    #endif
 
     private func currentPinnedKeys() -> SGEntitlementPinnedKeys {
         self.lock.lock()
@@ -637,6 +665,7 @@ public final class SGEntitlement {
         self.markFirstIdlePassed()
     }
 
+    #if SG_PAYMENTS
     /// Caller holds `lock`. Every input change that makes the cached decision stale goes through
     /// here, so `recompute` can tell that its inputs moved under it.
     private func invalidateCachedDecisionLocked() {
@@ -660,6 +689,7 @@ public final class SGEntitlement {
             self.lock.unlock()
         }
     }
+    #endif
 
     #if SG_PAYMENTS
     public var outbox: SGEntitlementOutbox {
@@ -677,9 +707,9 @@ public final class SGEntitlement {
 
     /// Tests only: point verification at a different key set.
     ///
-    /// Enforcement follows the keys: a test that installs a key set is testing the evaluation rule
-    /// and must not accidentally land in the unconfigured-build branch, and one that installs an
-    /// empty set is testing exactly that branch.
+    /// In a build that sells, enforcement follows the keys: a test that installs a key set is testing
+    /// the evaluation rule and must not accidentally land in the unconfigured-build branch, and one
+    /// that installs an empty set is testing exactly that branch.
     func overridePinnedKeys(_ keys: SGEntitlementPinnedKeys) {
         self.lock.lock()
         self.pinnedKeys = keys
@@ -688,17 +718,14 @@ public final class SGEntitlement {
             canVerifyTokens: !keys.isEmpty,
             knowsProducts: SGEntitlementEnforcement.shipped.knowsProducts
         )
-        #else
-        self.enforcement = SGEntitlementEnforcement(canVerifyTokens: !keys.isEmpty)
-        #endif
         self.invalidateCachedDecisionLocked()
-        #if SG_PAYMENTS
         // The stored policy is re-verified against the ring now in force.
         self.didLoadPolicy = false
         #endif
         self.lock.unlock()
     }
 
+    #if SG_PAYMENTS
     /// Tests only: force the enforcement decision independently of the key set.
     func overrideEnforcement(_ value: SGEntitlementEnforcement) {
         self.lock.lock()
@@ -706,6 +733,7 @@ public final class SGEntitlement {
         self.invalidateCachedDecisionLocked()
         self.lock.unlock()
     }
+    #endif
 
     #if SG_PAYMENTS
     #if DEBUG
@@ -774,6 +802,7 @@ public final class SGEntitlement {
 
     #endif
 
+    #if SG_PAYMENTS
     /// Tests only: the mirror this instance last wrote for the extensions (`writeMirror`); nil before
     /// its first write — no account known yet, or the grace record still unverified.
     var lastWrittenMirrorForTesting: SGEntitlementMirror? {
@@ -784,7 +813,6 @@ public final class SGEntitlement {
         return self.lastWrittenMirror
     }
 
-    #if SG_PAYMENTS
     /// Tests only: pin the policy state (built from a really signed policy).
     func overridePolicyState(_ state: SGEntitlementPolicyState) {
         self.lock.lock()
@@ -813,8 +841,11 @@ public final class SGEntitlement {
         self.lock.unlock()
     }
 
-    // MARK: - The predicate
+    // MARK: - The predicate (a build that sells only)
 
+    // A build that sells nothing has no predicate: no `can`, `gate`, `has`, `state` or `source`. None
+    // of its features asks anything before it runs (App Store Guideline 5.6).
+    #if SG_PAYMENTS
     /// Is this CREATE allowed right now?
     ///
     /// Every case of `SGEntitlementGatedAction` creates new material — new retained-history capture
@@ -931,7 +962,6 @@ public final class SGEntitlement {
         return self.currentDecision().source
     }
 
-    #if SG_PAYMENTS
     /// The mode the app acts on: the last verified monetization policy's, FREE until the owner
     /// deliberately enables paid mode — and always FREE in a public-policy-only build
     /// (`isPublicPolicyOnly`), which has no way to sell or verify anything, and in the app's own
@@ -1126,6 +1156,7 @@ public final class SGEntitlement {
 
     // MARK: - Static forwarders (the call shape feature code uses)
 
+    #if SG_PAYMENTS
     public static func can(_ action: SGEntitlementGatedAction) -> Bool {
         return SGEntitlement.shared.can(action)
     }
@@ -1141,6 +1172,7 @@ public final class SGEntitlement {
     public static func has(_ capability: SGEntitlementCapability) -> Bool {
         return SGEntitlement.shared.has(capability)
     }
+    #endif
 
     // MARK: - Accounts
 
@@ -1153,26 +1185,36 @@ public final class SGEntitlement {
 
     /// The primary account AND the full set signed in on this install.
     ///
-    /// The set matters because the device-global gates (`SGEntitlementCapability.isDeviceGlobal`)
-    /// are evaluated over all of it. It must be re-fed when the SET changes and not only when the
-    /// primary does — adding or removing an account moves the union without moving `primary`.
+    /// Every account holds a session of its own, refreshed in turn (`refreshTargets`). In a build that
+    /// sells, the set also matters because the device-global gates
+    /// (`SGEntitlementCapability.isDeviceGlobal`) are evaluated over all of it. It must be re-fed when
+    /// the SET changes and not only when the primary does — adding or removing an account moves the
+    /// set without moving `primary`.
     public func setAccounts(_ accounts: SGEntitlementAccounts) {
         self.lock.lock()
         let changed = self.activeAccount != accounts.primary || self.knownAccounts != accounts.all
         self.activeAccount = accounts.primary
         self.knownAccounts = accounts.all
+        #if SG_PAYMENTS
         if changed {
             self.invalidateCachedDecisionLocked()
         }
+        #endif
         let mayRefresh = self.didPassFirstIdle
         self.lock.unlock()
+        #if SG_PAYMENTS
         // Published, even if unchanged or empty: a push waiting for the accounts may read them now.
         self.accountsReady.open(queue: self.refreshQueue)
+        #endif
         if changed {
+            #if SG_PAYMENTS
             self.recomputeAndNotifyIfChanged()
-            // A switch to (or the arrival of) an account whose token is a day old asks the server
-            // now rather than at the next foreground — with the same staleness rule, and never
-            // before the first idle window after launch.
+            #else
+            self.postChange()
+            #endif
+            // A switch to (or the arrival of) an account whose session is due asks the server now
+            // rather than at the next foreground — with the same staleness rule, and never before
+            // the first idle window after launch.
             if mayRefresh {
                 self.refresh(trigger: .foreground)
             }
@@ -1238,15 +1280,17 @@ public final class SGEntitlement {
 
     // MARK: - Lifecycle
 
-    /// Computes the first decision off the main thread and schedules the first refresh AFTER the
-    /// first idle window. Call it from the app's post-launch idle hook, never from `application(_:
-    /// didFinishLaunchingWithOptions:)`'s critical path.
+    /// Schedules the first refresh AFTER the first idle window — and, in a build that sells,
+    /// computes the first decision off the main thread. Call it from the app's post-launch idle hook,
+    /// never from `application(_:didFinishLaunchingWithOptions:)`'s critical path.
     public func prewarm() {
         self.refreshQueue.async { [weak self] in
             guard let self else {
                 return
             }
+            #if SG_PAYMENTS
             self.recomputeAndNotifyIfChanged()
+            #endif
             self.refreshQueue.asyncAfter(deadline: .now() + SGEntitlementScheduler.firstIdleDelay) { [weak self] in
                 self?.markFirstIdlePassed()
                 #if SG_PAYMENTS
@@ -1254,7 +1298,9 @@ public final class SGEntitlement {
                 #endif
                 self?.scheduleAppUpdatePolicyRefresh()
                 self?.refresh(trigger: .firstIdleAfterLaunch)
+                #if SG_PAYMENTS
                 self?.requestDueAccountClaims()
+                #endif
             }
         }
     }
@@ -1274,7 +1320,9 @@ public final class SGEntitlement {
                 self.refreshMonetizationPolicy()
                 #endif
                 self.scheduleAppUpdatePolicyRefresh()
+                #if SG_PAYMENTS
                 self.requestDueAccountClaims()
+                #endif
             }
             self.refresh(trigger: .foreground)
         }
@@ -1610,19 +1658,20 @@ public final class SGEntitlement {
 
     // MARK: - App-update policy
 
-    /// How long after a lifecycle trigger's monetization GET its app-policy GET follows: a random
-    /// delay in this range, drawn per trigger (`appUpdatePolicyStaggerDelay`), so the two anonymous
-    /// GETs of every device never land on the origin in the same instant and the per-IP buckets see
-    /// one request at a time. Spec §1 / §4d.
+    /// How long after a lifecycle trigger its app-policy GET follows (in a build that sells, after that
+    /// trigger's monetization GET): a random delay in this range, drawn per trigger
+    /// (`appUpdatePolicyStaggerDelay`), so the anonymous GETs of every device never land on the origin
+    /// in the same instant and the per-IP buckets see one request at a time. Spec §1 / §4d.
     static let appUpdatePolicyStagger: ClosedRange<TimeInterval> = 5 ... 30
 
     static func appUpdatePolicyStaggerDelay() -> TimeInterval {
         return TimeInterval.random(in: SGEntitlement.appUpdatePolicyStagger)
     }
 
-    /// `refreshAppUpdatePolicy()` a random 5–30 s after the monetization refresh of the same trigger
-    /// (first idle, foreground, the periodic tick — never the silent push). A pile of pending
-    /// delays is harmless: each lands on the gate, which sends at most one request per 60 s.
+    /// `refreshAppUpdatePolicy()` a random 5–30 s after its trigger (first idle, foreground, the
+    /// periodic tick; in a build that sells, after that trigger's monetization refresh — never from the
+    /// silent push). A pile of pending delays is harmless: each lands on the gate, which sends at most
+    /// one request per 60 s.
     private func scheduleAppUpdatePolicyRefresh() {
         guard !SGEntitlement.isAppExtension else {
             return
@@ -1638,12 +1687,13 @@ public final class SGEntitlement {
     /// Asks `GET /v1/app-policy` for the current signed app-update policy — independent of any
     /// binding, never blocking the caller, at most one request in flight and at least 60 s between
     /// attempts on a gate of its own (`appUpdatePolicyGate`: it never consumes the monetization
-    /// gate or the purchase slot). Called a random 5–30 s after `refreshMonetizationPolicy()` at
-    /// the first idle window after launch, on every later foreground and on every periodic tick —
-    /// NEVER from the silent push (`handleSilentPush`), which is the entitlement's, and never in an
-    /// extension. A 429, a 503, an offline answer or an invalid token changes nothing: the accepted
-    /// policy stands, and a block that cannot be refreshed lifts itself after 30 days
-    /// (`SGAppUpdateDecision.blockValve`). An adopted policy re-decides and posts
+    /// gate or the purchase slot, which exist in a build that sells). Called a random 5–30 s after
+    /// the first idle window after launch, every later foreground and every periodic tick (in a build
+    /// that sells, after that trigger's `refreshMonetizationPolicy()`) — NEVER from a push (a build
+    /// that sells nothing handles none from our server; in a build that sells, the silent push is the
+    /// entitlement's), and never in an extension. A 429, a 503, an offline answer or an invalid token
+    /// changes nothing: the accepted policy stands, and a block that cannot be refreshed lifts itself
+    /// after 30 days (`SGAppUpdateDecision.blockValve`). An adopted policy re-decides and posts
     /// `SGAppUpdate.decisionDidChange` on the main queue.
     public func refreshAppUpdatePolicy() {
         guard !SGEntitlement.isAppExtension, let transport = self.appUpdatePolicyTransport() else {
@@ -1781,12 +1831,14 @@ public final class SGEntitlement {
         }
     }
 
+    // The server's push channel — the silent refresh hint and the APNs token it needs — and the
+    // StoreKit trigger: a build that sells only. A build that sells nothing gives our server no push
+    // token, so the server cannot push anything to it.
     #if SG_PAYMENTS
     /// `Transaction.updates` delivered something (called by `SGIAP`).
     public func storeKitTransactionsDidChange() {
         self.refresh(trigger: .storeKitUpdate)
     }
-    #endif
 
     /// The entitlement server's refresh hint arrived (`isRefreshPush`). It names no account, so
     /// every linked account on the install is refreshed, each under its own captured session.
@@ -1846,14 +1898,22 @@ public final class SGEntitlement {
         self.pushToken = token
         self.lock.unlock()
     }
+    #endif
 
-    /// Forget the cached decision and re-decide from the stored material.
+    /// Re-read the stored material (in a build that sells: forget the cached decision and re-decide
+    /// from it), and tell the observers.
     public func invalidate() {
+        #if SG_PAYMENTS
         self.lock.lock()
         self.invalidateCachedDecisionLocked()
         self.lock.unlock()
+        #endif
         self.store.invalidateCache()
+        #if SG_PAYMENTS
         self.recomputeAndNotifyIfChanged()
+        #else
+        self.postChange()
+        #endif
     }
 
     // MARK: - Adopting material
@@ -1863,7 +1923,8 @@ public final class SGEntitlement {
     /// A token that does not verify is DISCARDED and the previously stored one keeps governing:
     /// "never discard a known-good cached token because a NEW one failed to verify". An unknown `kid`
     /// is not a forgery signal — it is usually an old build meeting a rotated key — so it only raises
-    /// the "update the app" hint.
+    /// the "update the app" hint (a build that sells; a build that sells nothing keeps the token only
+    /// as the signed record of its session and decides nothing from it).
     ///
     /// `credential` is the session the response came from. The token is written only while that
     /// session's refresh token is STILL the account's stored one: a fetch, trial, attach or refresh
@@ -1884,7 +1945,9 @@ public final class SGEntitlement {
         case let .success(claims):
             let stored = self.store.updateSession(accountPeerId: accountPeerId, if: { $0.refreshToken == credential.refreshToken }, { material in
                 material.entitlement = jws
+                #if SG_PAYMENTS
                 material.until = claims.until
+                #endif
                 if material.accountId == nil {
                     material.accountId = claims.sub
                 }
@@ -1905,13 +1968,16 @@ public final class SGEntitlement {
                     state.observe(source, ownerAccountId: claims.sub, ownerAccountPeerId: accountPeerId, domain: SGEntitlement.appleTrustDomain, now: self.clock.effectiveNow())
                 }
             }
-            #endif
             self.lock.lock()
             self.didSeeUnknownKid = false
             self.invalidateCachedDecisionLocked()
             self.lock.unlock()
             self.recomputeAndNotifyIfChanged()
+            #else
+            self.postChange()
+            #endif
             return true
+        #if SG_PAYMENTS
         case let .failure(failure):
             if case .unknownKid = failure {
                 self.lock.lock()
@@ -1919,14 +1985,18 @@ public final class SGEntitlement {
                 self.lock.unlock()
             }
             return false
+        #else
+        case .failure:
+            return false
+        #endif
         }
     }
 
     /// Step 4 of the bind flow: persist ATOMICALLY, before dismissing any UI.
     ///
-    /// The refresh token, `account.id`, `device.id` and `until` land in one verified write.
-    /// `device.id` must be stored: every later verification checks the token's `dev` claim against
-    /// it, so a token minted for another binding is rejected.
+    /// The refresh token, `account.id` and `device.id` (in a build that sells, also `until`) land in
+    /// one verified write. `device.id` must be stored: every later verification checks the token's
+    /// `dev` claim against it, so a token minted for another binding is rejected.
     ///
     /// The JWS is NOT written here unless the slot is empty. `adopt` below is its only writer, and
     /// only after verification: a bind that arrives while the server signs with a `kid` this build
@@ -1955,8 +2025,9 @@ public final class SGEntitlement {
             return false
         }
         let stored = self.store.updateSession(accountPeerId: accountPeerId) { material in
-            // A new binding has received neither the APNs token (its next refresh carries it) nor the
-            // profile, and the server has not ended it (`SGEntitlementSessionMaterial.afterBind`).
+            // A new binding has not received the profile (nor, in a build that sells, the APNs token:
+            // its next refresh carries it), and the server has not ended it
+            // (`SGEntitlementSessionMaterial.afterBind`).
             material = material.afterBind(confirmation)
         }
         if case .success = stored {
@@ -2112,11 +2183,11 @@ public final class SGEntitlement {
     /// — and a later re-bind of the same account is never wiped by a slow revoke finishing behind it.
     /// `/bind/revoke` then runs in the background with the refresh token captured here, and it is
     /// best-effort: a failure leaves a server-side binding that the next bind or the LRU cap
-    /// replaces, never local material. The subscription is NOT cancelled — signing back in restores
-    /// it and the paid period is untouched; say so in the confirmation copy. Vault, Chat Lock, task
-    /// and edit-history data are never touched, and neither is the StoreKit outbox: an unfinished
-    /// paid transaction attributed to this account is still attached (unbound) and only then
-    /// finished.
+    /// replaces, never local material. Vault, Chat Lock, task and edit-history data are never
+    /// touched. In a build that sells, a logout does NOT cancel the subscription — signing back in
+    /// restores it and the paid period is untouched; say so in the confirmation copy — and does not
+    /// touch the StoreKit outbox: an unfinished paid transaction attributed to this account is still
+    /// attached (unbound) and only then finished.
     ///
     /// The final send: the bodies `preRevokeUploadsProvider` hands over (the account's un-acked
     /// consent withdrawals), captured synchronously before anything is removed, go to
@@ -2201,7 +2272,7 @@ public final class SGEntitlement {
     }
 
     /// Applies a failure's consequence to the LOCAL session material. Never touches the cached JWS
-    /// and never changes the capability set.
+    /// and, in a build that sells, never changes the capability set.
     ///
     /// `credential` is the session the failed request ran under, nil for an unauthenticated one (the
     /// bind flow's `/bind/start`). A failure of a session that is no longer the account's — logged
@@ -2235,8 +2306,8 @@ public final class SGEntitlement {
         }
         self.bindingLock.lock()
         if let credential {
-            // The session is gone; the ENTITLEMENT is not. The cached token keeps governing until
-            // `exp + grace_days`, and no user data is touched. Compared under the store's lock: a
+            // The session is gone; the stored token is not (in a build that sells it keeps governing
+            // until `exp + grace_days`), and no user data is touched. Compared under the store's lock: a
             // logout, a re-bind or a rotation that won the race means this failure is about material
             // that no longer exists, and nothing below happens.
             let current = self.store.updateSession(accountPeerId: credential.accountPeerId, if: { $0.refreshToken == credential.refreshToken }, { material in
@@ -2636,7 +2707,11 @@ public final class SGEntitlement {
     }
     #endif
 
-    // MARK: - Evaluation
+    // MARK: - Evaluation (a build that sells only)
+
+    // A build that sells nothing evaluates nothing: no decision, no device-wide union, no horizon
+    // timer and no mirror for the extensions.
+    #if SG_PAYMENTS
 
     private func currentDecision() -> SGEntitlementEvaluator.Decision {
         let now = self.clock.effectiveNow()
@@ -2682,7 +2757,6 @@ public final class SGEntitlement {
         let accounts = self.knownAccounts
         let keys = self.pinnedKeys
         let enforcement = self.enforcement
-        #if SG_PAYMENTS
         let monetization = self.effectiveMonetizationLocked()
         // The local grace's length, from the SAME accepted policy as the mode and under the same
         // lock: an adoption bumps `inputGeneration`, so a decision made under an older length is
@@ -2694,14 +2768,12 @@ public final class SGEntitlement {
         // Read with the ledger, under the same lock: the app and every extension load the same
         // stored bytes, so both fail closed together while they cannot be decoded.
         let isLedgerReadable = !self.isAppleProvenanceStoreReadOnly
-        #endif
         let previous = self.cachedDecision
         let previousDeviceWide = self.cachedDeviceWide
         let generation = self.inputGeneration
         let willCommit = self.recomputeWillCommitHook
         self.lock.unlock()
 
-        #if SG_PAYMENTS
         let graceLoad = self.localGrace(now: now, monetization: monetization, days: localGraceDays)
         let localGrace = graceLoad.grace
 
@@ -2749,35 +2821,6 @@ public final class SGEntitlement {
 
         let decision = decideWith(account, isLedgerReadable)
         let deviceWide = unionWith(decision, isLedgerReadable)
-        #else
-        // A build that sells nothing decides from each account's cached token alone: it has no paid
-        // mode, no purchase and no grace to add, and never asks the server for other claims — so
-        // every evaluated account is settled.
-        var settledAccounts: [Int64] = []
-        let decideWith: (Int64?) -> SGEntitlementEvaluator.Decision = { [store = self.store] peerId in
-            var cached: SGEntitlementCachedToken?
-            if let peerId {
-                let material = store.session(accountPeerId: peerId)
-                if let jws = material.entitlement {
-                    cached = SGEntitlementCachedToken(jws: jws, boundDeviceId: material.deviceId, boundAccountId: material.accountId, accountPeerId: peerId)
-                }
-                settledAccounts.append(peerId)
-            }
-            return SGEntitlementEvaluator.evaluate(cached: cached, pinnedKeys: keys, now: now, enforcement: enforcement)
-        }
-        let decision = decideWith(account)
-        // The union over every account on the install (`SGEntitlementCapability.isDeviceGlobal`),
-        // seeded with the active account's own decision and holding until the EARLIEST horizon
-        // among the accounts, so a genuine grant ending anywhere re-decides it.
-        var unionCapabilities = decision.state.capabilities
-        var unionValidUntil = decision.validUntil
-        for other in accounts where other != account {
-            let otherDecision = decideWith(other)
-            unionCapabilities.formUnion(otherDecision.state.capabilities)
-            unionValidUntil = min(unionValidUntil, otherDecision.validUntil)
-        }
-        let deviceWide = SGEntitlementDeviceWideDecision(capabilities: unionCapabilities, validUntil: unionValidUntil)
-        #endif
 
         willCommit?()
 
@@ -2795,11 +2838,9 @@ public final class SGEntitlement {
         for peerId in settledAccounts {
             self.accountClaims.noteSatisfied(accountPeerId: peerId)
         }
-        #if SG_PAYMENTS
         for request in missingAccountClaims {
             self.accountClaims.noteMissing(accountPeerId: request.accountPeerId, token: request.token)
         }
-        #endif
         self.lock.unlock()
 
         // The mirror is only overwritten once an account is actually known. Between
@@ -2811,7 +2852,6 @@ public final class SGEntitlement {
         // a granting grace is its own end at the accepted policy's length (`composeMirror`), so
         // the recompute an adoption triggers rewrites it: the extensions stop — or resume — on
         // the same second the app does.
-        #if SG_PAYMENTS
         if !SGEntitlement.isAppExtension, account != nil, graceLoad.isVerified {
             // The same decisions with the StoreKit fallback withheld, mirrored alongside for the
             // extensions to use if the shared ledger becomes unreadable after this write
@@ -2822,18 +2862,11 @@ public final class SGEntitlement {
             let withheldDeviceWide = storeKitCanGrant ? unionWith(withheldDecision, false) : deviceWide
             self.writeMirror(decision, localGrace: localGrace, deviceWide: deviceWide, withheldDecision: withheldDecision, withheldDeviceWide: withheldDeviceWide, now: now)
         }
-        #else
-        if !SGEntitlement.isAppExtension, account != nil {
-            self.writeMirror(decision, deviceWide: deviceWide)
-        }
-        #endif
         self.scheduleHorizon(min(decision.validUntil, deviceWide.validUntil), now: now)
         self.requestDueAccountClaims()
-        #if SG_PAYMENTS
         if let storeKit, storeKit.receipts == nil, storeKit.hasActiveSubscription, provenance.hasLiveTombstone(domain: SGEntitlement.appleTrustDomain, now: now) {
             self.requestStoreKitProvenance()
         }
-        #endif
         let unionMoved = previousDeviceWide.map { $0.capabilities != deviceWide.capabilities } ?? false
         if shouldNotify || previous?.state != decision.state || unionMoved {
             self.postChange()
@@ -2841,7 +2874,6 @@ public final class SGEntitlement {
         return (decision, committed: true)
     }
 
-    #if SG_PAYMENTS
     /// Asks `SGIAP` once per process to replace a quarantined legacy aggregate with identified receipts.
     private func requestStoreKitProvenance() {
         guard !SGEntitlement.isAppExtension else {
@@ -2858,7 +2890,6 @@ public final class SGEntitlement {
             NotificationCenter.default.post(name: SGEntitlement.storeKitProvenanceRequestedNotification, object: nil)
         }
     }
-    #endif
 
     /// Paid mode met a legacy token (no `account_ent` / `account_until`): ask the server at once for
     /// one that carries them (`SGEntitlementAccountClaimsLedger`). Never before the first idle
@@ -2964,7 +2995,6 @@ public final class SGEntitlement {
     /// A horizon further away than this is re-armed in steps; the next `recompute` re-measures.
     static let horizonMaxDelay: TimeInterval = 30 * 86400
 
-    #if SG_PAYMENTS
     private func writeMirror(_ decision: SGEntitlementEvaluator.Decision, localGrace: SGEntitlementLocalGrace?, deviceWide: SGEntitlementDeviceWideDecision, withheldDecision: SGEntitlementEvaluator.Decision, withheldDeviceWide: SGEntitlementDeviceWideDecision, now: Date) {
         let mirror = SGEntitlement.composeMirror(
             decision: decision,
@@ -2977,13 +3007,6 @@ public final class SGEntitlement {
         )
         self.commitMirror(mirror)
     }
-    #else
-    /// A build that sells nothing mirrors the one decision it makes: no grace horizon, no StoreKit
-    /// expiry and no withheld variant exist in it.
-    private func writeMirror(_ decision: SGEntitlementEvaluator.Decision, deviceWide: SGEntitlementDeviceWideDecision) {
-        self.commitMirror(SGEntitlement.composeMirror(decision: decision, ownUntil: nil, deviceWide: deviceWide, updatedAt: Int64(Date().timeIntervalSince1970)))
-    }
-    #endif
 
     /// Writes `mirror` for the extensions unless it is what this instance wrote last.
     private func commitMirror(_ mirror: SGEntitlementMirror) {
@@ -3008,7 +3031,6 @@ public final class SGEntitlement {
     /// the app itself does not give. When the union adds anything, `until` becomes the earliest
     /// horizon among the decisions that grant — conservative, and rewritten at that horizon by the
     /// `recompute` it triggers. Pure, so the rule is tested without the App Group.
-    #if SG_PAYMENTS
     /// `composeMirror` for the decisions as made, plus the same composition of the decisions made
     /// with the StoreKit fallback withheld (`SGEntitlementMirror.storeKitWithheld`).
     static func composeMirror(
@@ -3051,7 +3073,6 @@ public final class SGEntitlement {
         }
         return self.composeMirror(decision: decision, ownUntil: until, deviceWide: deviceWide, updatedAt: updatedAt)
     }
-    #endif
 
     /// The composition both builds share: the decision with its own horizon (`ownUntil`: the
     /// StoreKit expiry, the grace's end or the genuine grant's in a build that sells; nil for free
@@ -3097,6 +3118,7 @@ public final class SGEntitlement {
             updatedAt: updatedAt
         )
     }
+    #endif
 
     private func postChange() {
         DispatchQueue.main.async {
@@ -3104,6 +3126,7 @@ public final class SGEntitlement {
         }
     }
 
+    #if SG_PAYMENTS
     /// Extensions only. The main app is the writer: registering there would make it react to its own
     /// post, re-evaluate, write the mirror again and post again.
     private func registerDarwinObserver() {
@@ -3118,13 +3141,11 @@ public final class SGEntitlement {
             }
             self.lock.lock()
             self.invalidateCachedDecisionLocked()
-            #if SG_PAYMENTS
             // The app may have recorded a revocation or an owner: re-read it, like the session.
             self.didLoadAppleProvenance = false
             self.didLoadStoreKit = false
             // …and the monetization policy the app may have adopted.
             self.didLoadPolicy = false
-            #endif
             self.lock.unlock()
             self.store.invalidateCache()
             self.postChange()
@@ -3133,6 +3154,7 @@ public final class SGEntitlement {
             self.darwinToken = token
         }
     }
+    #endif
 
     // MARK: - Refresh
 
@@ -3140,9 +3162,11 @@ public final class SGEntitlement {
     /// blocks the caller, never runs on the launch critical path, and silently does nothing for an
     /// account that is not linked, while the budget is spent or a backoff is in force.
     ///
-    /// Every account, not only the one in front: the device-global gates answer over the union of
-    /// all of them, and a server-side change (an operator, a refund, a renewal) can concern any.
-    /// Each account decides on its own token's age (`SGEntitlementScheduler`).
+    /// Every account, not only the one in front: each keeps a session of its own alive, and in a
+    /// build that sells the device-global gates answer over the union of all of them, and a
+    /// server-side change (an operator, a refund, a renewal) can concern any. Each account decides on
+    /// its own token's age (`SGEntitlementScheduler`). A build that sells nothing only ever rotates a
+    /// session that is due (`SGEntitlementScheduler.sessionRotationAfter`).
     public func refresh(trigger: SGEntitlementRefreshTrigger) {
         guard !SGEntitlement.isAppExtension else {
             return
@@ -3175,8 +3199,8 @@ public final class SGEntitlement {
         return SGEntitlement.refreshTargets(active: self.activeAccount, known: self.knownAccounts)
     }
 
-    /// The `iat` of the account's stored token, when it verifies — the same claims the evaluator
-    /// would decide with.
+    /// The `iat` of the account's stored token, when it verifies — in a build that sells, the same
+    /// claims the evaluator would decide with.
     private func storedTokenIssuedAt(_ material: SGEntitlementSessionMaterial, accountPeerId: Int64) -> Date? {
         guard let jws = material.entitlement else {
             return nil
@@ -3187,6 +3211,7 @@ public final class SGEntitlement {
         return claims.issuedAtDate
     }
 
+    #if SG_PAYMENTS
     /// Runs on `refreshQueue`: decides for `account` and, when the scheduler says go, sends under
     /// the session captured here. `completion`, when given, receives how it ended — exactly once.
     private func startRefresh(trigger: SGEntitlementRefreshTrigger, accountPeerId account: Int64, admission: ((SGEntitlementScheduler.Decision) -> Void)? = nil, completion: ((SGEntitlementRefreshAttempt) -> Void)?) {
@@ -3260,8 +3285,65 @@ public final class SGEntitlement {
             return .failed
         }
     }
+    #else
+    /// Runs on `refreshQueue`: decides for `account` and, when the scheduler says rotate, rotates the
+    /// session captured here. `completion`, when given, receives how it ended — exactly once.
+    private func startRefresh(trigger: SGEntitlementRefreshTrigger, accountPeerId account: Int64, completion: ((SGEntitlementRefreshAttempt) -> Void)?) {
+        guard let client = self.client else {
+            completion?(.notAttempted)
+            return
+        }
+        let material = self.store.session(accountPeerId: account)
+        let decision = self.scheduler.decide(
+            trigger: trigger,
+            accountPeerId: account,
+            tokenIssuedAt: self.storedTokenIssuedAt(material, accountPeerId: account),
+            isLinked: material.isLinked
+        )
+        // The session this rotation runs under, captured once: sent, compared against when the
+        // successor is stored, and the only session a failure may act on.
+        guard decision == .rotate, let refreshToken = material.refreshToken else {
+            completion?(.notAttempted)
+            return
+        }
+        let credential = SGEntitlementSessionCredential(accountPeerId: account, refreshToken: refreshToken)
+        self.scheduler.willPerform(decision, accountPeerId: account)
+        let transport = SGEntitlementRefreshTransport.live(client)
+        Task {
+            let attempt = await self.performRefresh(credential: credential, transport: transport)
+            completion?(attempt)
+        }
+    }
+
+    /// Rotates `credential`'s session and applies the answer to that account ONLY: the successor is
+    /// stored only while that exact session is still the account's (`SGEntitlementClient
+    /// .persistRotation`), the session's new token is adopted under the successor (`adopt`), and a
+    /// failure only ever acts on the session it was sent under (`apply`) — never on whichever account
+    /// is in front by the time it returns. An answer that belongs to a session that has since changed
+    /// hands is `.notAdopted`, and backs nothing off: the server answered.
+    func performRefresh(credential: SGEntitlementSessionCredential, transport: SGEntitlementRefreshTransport) async -> SGEntitlementRefreshAttempt {
+        let account = credential.accountPeerId
+        switch await transport.rotate(credential) {
+        case let .rotated(value):
+            let adopted = self.adopt(entitlement: value.entitlement, credential: SGEntitlementSessionCredential(accountPeerId: account, refreshToken: value.refreshToken))
+            self.scheduler.didSucceed(accountPeerId: account)
+            return adopted ? .adopted : .notAdopted
+        case .sessionChanged:
+            self.scheduler.didSucceed(accountPeerId: account)
+            return .notAdopted
+        case .notPersisted:
+            self.scheduler.didFail(accountPeerId: account, retryAfter: nil)
+            return .failed
+        case let .failed(error):
+            self.apply(error, credential: credential)
+            self.scheduler.didFail(accountPeerId: account, retryAfter: error.retryAfter.map { TimeInterval($0) })
+            return .failed
+        }
+    }
+    #endif
 }
 
+#if SG_PAYMENTS
 /// Zenlygram — the union of every account's capabilities on this install, for the device-global
 /// gates (`SGEntitlementCapability.isDeviceGlobal`). Holds until the earliest horizon among them.
 struct SGEntitlementDeviceWideDecision: Equatable {
@@ -3273,7 +3355,6 @@ struct SGEntitlementDeviceWideDecision: Equatable {
     }
 }
 
-#if SG_PAYMENTS
 /// Zenlygram — what one evaluation learned about the install's local grace record
 /// (`SGEntitlement.resolveLocalGrace`).
 struct SGEntitlementLocalGraceLoad: Equatable {

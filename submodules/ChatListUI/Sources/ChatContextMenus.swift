@@ -495,14 +495,17 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                         })
                                     ]), in: .current)
                                 } else {
-                                    // MARK: Zenlygram — the Secret Vault's one CREATE path: hiding a NEW chat.
+                                    // MARK: Zenlygram — the Secret Vault's one CREATE path: hiding a NEW chat. A build
+                                    // that sells nothing has no gate here; in a build that sells this is the CREATE gate.
                                     // Opening the vault, listing it and un-hiding (the branch above) are never gated,
                                     // so a lapse can never strand a chat behind a vault the user may not open.
+                                    #if SG_PAYMENTS
                                     guard sgEntitlementGate(.createVaultEntry, context: context, present: { c in
                                         chatListController?.present(c, in: .window(.root), with: nil)
                                     }) else {
                                         return
                                     }
+                                    #endif
                                     // Nothing changed (the shared state is unreadable right now): no toast.
                                     guard SecretVaultManager.shared.addToVault([peerId], accountPeerId: fenixAccountPeerId) else {
                                         return

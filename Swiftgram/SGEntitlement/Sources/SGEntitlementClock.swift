@@ -22,12 +22,14 @@ public struct SGEntitlementClockMark: Codable, Equatable {
 ///
 /// Setting the clock **backwards** buys nothing (the monotonic branch dominates); setting it
 /// **forwards** only expires the token sooner. `systemUptime` stalls while the device sleeps, so the
-/// monotonic branch can only UNDER-count elapsed time — which errs toward the paying user, the
-/// correct direction (invariant I2).
+/// monotonic branch can only UNDER-count elapsed time — which, in a build that sells, errs toward
+/// the paying user, the correct direction (invariant I2). A build that sells nothing unlocks nothing
+/// by time: there the clock only times the account link and the session's and consent's records,
+/// and stamps the requests (`transmitTimestamp`).
 ///
-/// **And then stop.** This is a GPL client: anyone may clone it, flip one boolean and build an
-/// unlocked copy, legitimately. Anti-tamper past this point buys nothing but complexity and worse
-/// behaviour for honest users on bad clocks.
+/// **And then stop.** This is a GPL client: anyone may clone it and build it without the purchase
+/// code — a build that sells nothing has no lock at all — legitimately. Anti-tamper past this point
+/// buys nothing but complexity and worse behaviour for honest users on bad clocks.
 ///
 /// Two things this class keeps apart, and they must stay apart:
 /// - `effectiveNow()` is for EVALUATION only.
@@ -37,8 +39,9 @@ public struct SGEntitlementClockMark: Codable, Equatable {
 public final class SGEntitlementClock {
     public static let shared = SGEntitlementClock()
 
-    /// Non-secret; mirrored into the app group so the Notification Service Extension evaluates the
-    /// same way with no Keychain read and no network call.
+    /// Non-secret; mirrored into the app group for a process that cannot reach the Keychain right now
+    /// — in a build that sells, also so the Notification Service Extension evaluates the same way with
+    /// no Keychain read and no network call.
     static let mirrorMarkKey = "zg.ent.clock.mark"
     static let mirrorOffsetKey = "zg.ent.clock.offset"
 
@@ -128,8 +131,8 @@ public final class SGEntitlementClock {
             }
             // Materially BELOW the mark: the mark itself was wrong, and this is the correction.
             // Letting it through is what makes a bad server clock recoverable without erasing the
-            // device. It can only ever move evaluation time EARLIER, which grants access rather
-            // than withholding it — the side this whole feature errs on.
+            // device. It can only ever move evaluation time EARLIER, which in a build that sells
+            // grants access rather than withholding it — the side this whole feature errs on.
         }
 
         let mark = SGEntitlementClockMark(serverTime: serverTime, uptime: uptime, bootTime: Date().addingTimeInterval(-uptime))
@@ -187,8 +190,8 @@ public final class SGEntitlementClock {
         // The floor stops a BACKWARD device clock from buying time. The ceiling stops a FORWARD one
         // from taking it away: within the same boot the uptime projection is an independent, real
         // measurement of elapsed time, so a wall clock running far ahead of it is the thing that is
-        // wrong, not the projection. Without this, a user who set the date forward saw "Your
-        // subscription ended" while holding a perfectly valid token.
+        // wrong, not the projection. Without this, a user of a build that sells who set the date
+        // forward saw "Your subscription ended" while holding a perfectly valid token.
         //
         // Across a reboot there is no projection to check against — the device may genuinely have
         // been off for a week — so only the floor applies there.

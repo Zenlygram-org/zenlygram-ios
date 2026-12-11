@@ -203,9 +203,9 @@ public extension SGTasksL10n {
 
     var tasks_cloud_invitations_access_after: String {
         pick(
-            en: "You also see the notes, can mark the task done or not done, write a note and leave at any time. Only the sender changes, reassigns or deletes it. This access doesn't expire.",
-            uz: "Izohlarni ham koʻrasiz, vazifani bajarildi/bajarilmadi deb belgilashingiz, izoh yozishingiz va istalgan vaqtda chiqishingiz mumkin. Oʻzgartirish, boshqa masʼul tanlash va oʻchirish faqat yuboruvchida. Bu kirish huquqi muddatsiz.",
-            ru: "Видны и заметки; можно отмечать выполнение, написать заметку и выйти в любой момент. Изменяет, переназначает и удаляет только отправитель. Этот доступ бессрочный."
+            en: "You also see the notes, can mark the task done or not done and leave at any time. Only the sender changes, reassigns or deletes it. This access doesn't expire.",
+            uz: "Izohlarni ham koʻrasiz, vazifani bajarildi/bajarilmadi deb belgilashingiz va istalgan vaqtda chiqishingiz mumkin. Oʻzgartirish, boshqa masʼul tanlash va oʻchirish faqat yuboruvchida. Bu kirish huquqi muddatsiz.",
+            ru: "Видны и заметки; можно отмечать выполнение и выйти в любой момент. Изменяет, переназначает и удаляет только отправитель. Этот доступ бессрочный."
         )
     }
 
@@ -319,14 +319,6 @@ public extension SGTasksL10n {
             en: "Your access isn't active, so you can't change this task. Only the owner can invite you again.",
             uz: "Kirish huquqingiz faol emas, shuning uchun bu vazifani oʻzgartira olmaysiz. Sizni faqat egasi qayta taklif qila oladi.",
             ru: "Ваш доступ неактивен, поэтому изменить задачу нельзя. Пригласить вас снова может только владелец."
-        )
-    }
-
-    var tasks_cloud_access_recipientDoesNotExpire: String {
-        pick(
-            en: "Your access doesn't expire. It ends if the person who assigned it removes you, assigns it to someone else or deletes it, or if you leave.",
-            uz: "Kirish huquqingiz muddatsiz. Topshirgan odam sizni olib tashlasa, vazifani boshqa kishiga topshirsa yoki oʻchirsa yoxud siz chiqsangiz, u tugaydi.",
-            ru: "Ваш доступ бессрочный. Он прекратится, если тот, кто поручил задачу, снимет вас, поручит её другому или удалит её либо если вы выйдете."
         )
     }
 

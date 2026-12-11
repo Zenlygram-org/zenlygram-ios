@@ -2,13 +2,11 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
-    "//Swiftgram/SGAPIWebSettings:SGAPIWebSettings",
-    "//Swiftgram/SGAPIToken:SGAPIToken",
     "//Swiftgram/SGForeignUserBlock:SGForeignUserBlock",
     "//Swiftgram/SGChatLock:SGChatLock",
     "//Swiftgram/SGSecretVault:SGSecretVault",
-    # Zenlygram — the CREATE gate on the chat context menu (add to vault); the Chat Lock gate lives in
-    # SGChatLockFlows.
+    # Zenlygram — the CREATE gate on the chat context menu (add to vault) of a build that sells; the
+    # Chat Lock gate lives in SGChatLockFlows.
     "//Swiftgram/SGEntitlementUI:SGEntitlementUI",
     # Zenlygram — Chat Lock Center (wf14-chatlock spec §6 C6): the chat-list "Lock Chat" / "Remove Lock" run
     # the shared flows (gate, guided set-up, verify + master ladder, paired removal, toasts, `chat_lock.lock_set`
@@ -27,9 +25,14 @@ swift_library(
     srcs = glob([
         "Sources/**/*.swift",
     ]) + sgsrcs,
+    # Zenlygram — SG_PAYMENTS (//Telegram:paymentsSetting) compiles the Secret Vault's CREATE gate on the
+    # chat context menu; a build that sells nothing has no gate.
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = sgdeps + [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",

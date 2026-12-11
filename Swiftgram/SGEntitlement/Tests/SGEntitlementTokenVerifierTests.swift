@@ -19,8 +19,11 @@ final class SGEntitlementTokenVerifierTests: XCTestCase {
         }
         XCTAssertEqual(claims.iss, "zenlygram")
         XCTAssertEqual(claims.dev, "01JB8R")
+        #if SG_PAYMENTS
+        // Only a build that sells reads what the token grants (`SGEntitlementClaims`).
         XCTAssertEqual(Set(claims.ent), ["vault", "chatlock", "tasks", "edithistory"])
         XCTAssertEqual(claims.graceDays, 14)
+        #endif
     }
 
     func test_verify_rejectsATamperedPayload() {
@@ -112,8 +115,12 @@ final class SGEntitlementTokenVerifierTests: XCTestCase {
             XCTFail("a lapsed token is authentic, it simply grants nothing")
             return
         }
+        #if SG_PAYMENTS
         XCTAssertNil(claims.until)
         XCTAssertTrue(claims.ent.isEmpty)
+        #else
+        XCTAssertEqual(claims.sub, "01JB8Q", "a build that sells nothing reads the session's identity alone")
+        #endif
     }
 
     func test_pinnedKeys_fallBackToTheSingleKeySlotOnlyWhileTheMapIsEmpty() {

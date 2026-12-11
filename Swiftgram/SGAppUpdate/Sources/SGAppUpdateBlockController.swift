@@ -38,7 +38,7 @@ final class SGAppUpdateBlockController: LegacyController {
         self.isOpaqueWhenInOverlay = true
         self.blocksBackgroundWhenInOverlay = true
 
-        let hosting = UIHostingController(rootView: SGAppUpdateBlockRoot(model: model), ignoreSafeArea: true)
+        let hosting = SGSafeAreaIgnoringHostingController(rootView: SGAppUpdateBlockRoot(model: model))
         hosting.overrideUserInterfaceStyle = theme.overallDarkAppearance ? .dark : .light
         hosting.view.backgroundColor = UIColor.systemGroupedBackground
         hosting.view.accessibilityViewIsModal = true

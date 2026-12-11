@@ -8,12 +8,7 @@
 "Settings.Tabs.WideTabBar.Notice" = "Mantém a largura total da barra de abas quando algumas abas estão ocultas.";
 
 "Settings.Folders.BottomTab" = "Pastas embaixo";
-"Settings.Folders.BottomTabStyle" = "Estilos de Pastas Inferiores";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Ocultar \"%@\"";
 "Settings.Folders.RememberLast" = "Abrir última pasta";
@@ -97,12 +92,9 @@
 "ProxySettings.UseSystemDNS" = "Usar DNS do sistema";
 "ProxySettings.UseSystemDNS.Notice" = "Use o DNS do sistema para evitar tempo limite se você não tiver acesso ao DNS do Google";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Você **não precisa** de %@!";
 "Common.RestartRequired" = "Reinício necessário";
 "Common.RestartNow" = "Reiniciar agora";
 "Common.OpenTelegram" = "Abrir Telegram";
-"Common.UseTelegramForPremium" = "O Telegram Premium não está disponível para compra no Zenlygram.";
 "Common.StarsUnavailable" = "As Telegram Stars não estão disponíveis para compra no Zenlygram.";
 "Common.UpdateOS" = "Atualização do iOS necessária";
 "Common.KnowWhatYouDo" = "Por favor, mude estas configurações apenas se souber o que elas fazem.";
@@ -112,7 +104,6 @@
 "Auth.UnofficialAppCodeTitle" = "Você só pode obter o código com o aplicativo oficial";
 "Auth.UnofficialClientNotice" = "O Zenlygram é um cliente não oficial do Telegram.";
 
-"Settings.SmallReactions" = "Pequenas reações";
 "Settings.HideReactions" = "Esconder Reações";
 
 "ContextMenu.SaveToCloud" = "Salvar na Nuvem";
@@ -194,51 +185,11 @@
 "SessionBackup.RemoveFromApp.Title" = "Remover conta do App?";
 "SessionBackup.RemoveFromApp.Text" = "%@ sessão SERÁ REMOVIDA do Zenlygram! A sessão permanecerá ativa, para que você possa restaurá-la mais tarde.";
 
-"MessageFilter.Title" = "Filtro de Mensagens";
-"MessageFilter.SubTitle" = "Remova distrações e reduza a visibilidade de mensagens contendo palavras-chave abaixo.\nAs palavras-chave são sensíveis a maiúsculas e minúsculas.";
-"MessageFilter.Keywords.Title" = "Palavras-chave";
-"MessageFilter.InputPlaceholder" = "Insira a palavra-chave";
-
-"InputToolbar.Title" = "Painel de Formatação";
-
-"Notifications.MentionsAndReplies.Title" = "@Menções e Respostas";
-"Notifications.MentionsAndReplies.value.default" = "Padrão";
-"Notifications.MentionsAndReplies.value.silenced" = "Silenciado";
-"Notifications.MentionsAndReplies.value.disabled" = "Desativado";
-"Notifications.PinnedMessages.Title" = "Mensagens Fixadas";
-"Notifications.PinnedMessages.value.default" = "Padrão";
-"Notifications.PinnedMessages.value.silenced" = "Silenciado";
-"Notifications.PinnedMessages.value.disabled" = "Desativado";
-
-
-"PayWall.Text" = "Supercarregado com recursos Pro";
-
-"PayWall.SessionBackup.Title" = "Backup de Sessão";
-"PayWall.SessionBackup.Notice" = "Faça login em contas sem código, mesmo depois de reinstalar. Armazenamento seguro com Keychain no dispositivo.";
-
-"PayWall.MessageFilter.Title" = "Filtro de Mensagens";
-"PayWall.MessageFilter.Notice" = "Reduza a visibilidade de SPAM, promoções e mensagens irritantes.";
-"PayWall.MessageFilter.Description" = "Crie uma lista de palavras-chave que você não quer ver frequentemente e o Zenlygram reduzirá as distrações.";
-
-"PayWall.Notifications.Title" = "Desativar @menções e respostas";
-"PayWall.Notifications.Notice" = "Oculte ou silencie notificações não importantes.";
-"PayWall.Notifications.Description" = "Não há mais mensagens fixadas ou @menções quando você precisa de alguma coisa.";
-
-"PayWall.InputToolbar.Title" = "Painel de Formatação";
-"PayWall.InputToolbar.Notice" = "Economize tempo formatando as mensagens com apenas um único toque.";
-"PayWall.InputToolbar.Description" = "Aplique e limpe a formatação ou insira novas linhas como um profissional.";
-
-"PayWall.AppIcons.Title" = "Ícones de Aplicativos Exclusivos";
-"PayWall.AppIcons.Notice" = "Personalize a aparência do Zenlygram na sua tela inicial.";
 
 "PayWall.About.Title" = "Sobre o Zenlygram Pro";
 "PayWall.About.Notice" = "O Zenlygram é um cliente do Telegram de código aberto que respeita sua privacidade e não adiciona anúncios nem rastreamento próprios. Mantê-lo em dia com as atualizações mensais do Telegram exige tempo e hardware, e o Zenlygram Pro é o que paga esse trabalho.\n\nTodo o resto do Zenlygram continua gratuito.";
 
-"PayWall.ProSupport.Title" = "Problemas com pagamento?";
-"PayWall.ProSupport.Contact" = "Não se preocupe!";
-
 "PayWall.RestorePurchases" = "Restaurar Compras";
-"PayWall.Terms" = "Termos de Serviço";
 "PayWall.Privacy" = "Política de Privacidade";
 
 "PayWall.Button.OpenPro" = "Usar recursos Pro";
@@ -246,23 +197,7 @@
 "PayWall.Button.Restoring" = "Restaurando Compras...";
 "PayWall.Button.Validating" = "Confirmando…";
 "PayWall.Button.PaymentsUnavailable" = "Pagamentos indisponíveis";
-"PayWall.Button.BuyInAppStore" = "Inscrever-se na versão da App Store";
 "PayWall.Button.ContactingAppStore" = "Contatando App Store...";
-
-"Paywall.Error.Title" = "Erro";
-"PayWall.ValidationError" = "Erro de Validação";
-"PayWall.ValidationError.TryAgain" = "Algo deu errado durante a validação da compra. Sem problemas! Tente Restaurar Compras um pouco mais tarde.";
-"PayWall.ValidationError.Expired" = "Sua assinatura expirou. Inscreva-se novamente para recuperar o acesso aos recursos Pro.";
-
-"AppBadge.Title" = "Emblema do Aplicativo";
-"AppBadge.Notice" = "Personalizar Emblema do Aplicativo Exibido nas capturas de tela";
-
-"Settings.NY.Header" = "EFEITOS DE FERIADO";
-"Settings.NY.Style" = "Estilo";
-"Settings.NY.Style.default" = "Desativado";
-"Settings.NY.Style.snow" = "Neve";
-"Settings.NY.Style.lightning" = "Raio";
-"Settings.NY.Notice" = "Disponível por tempo limitado!";
 
 /* Zenlygram — Settings → Zenlygram is a hub and pages (settings IA, 2026-11): the hub's three block
    headers and the titles of the rows that open a page (also the page titles). Kept in step with en;
@@ -279,7 +214,7 @@
 "Settings.Hub.Privacy" = "Privacidade e perfis";
 "Settings.Hub.Translation" = "Tradução e voz";
 "Settings.Hub.Media" = "Mídia";
-"Settings.Hub.Colors" = "Cores e efeitos";
+"Settings.Hub.Colors" = "Cores da conta";
 "Settings.Hub.CallsAdvanced" = "Chamadas";
 "Settings.DeletedMessages.Header" = "MENSAGENS APAGADAS";
 "Settings.Reminders.Header" = "LEMBRETES";

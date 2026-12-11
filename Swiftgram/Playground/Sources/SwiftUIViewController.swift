@@ -78,7 +78,7 @@ public func mySwiftUIViewController(_ num: Int64) -> ViewController {
         containerViewLayout: legacyController.containerViewLayoutModel,
         content: { MySwiftUIView(wrapperController: legacyController, num: num) }
     )
-    let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
+    let controller = SGSafeAreaIgnoringHostingController(rootView: swiftUIView)
     legacyController.bind(controller: controller)
 
     return legacyController

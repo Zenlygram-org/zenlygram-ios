@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Mostrar noms de les pestanyes";
 
 "Settings.Folders.BottomTab" = "Carpetes a la part inferior";
-"Settings.Folders.BottomTabStyle" = "Bottom Folders Style";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Amaga \"%@\"";
 "Settings.Folders.RememberLast" = "Obrir l'última carpeta";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Utilitzar DNS del sistema";
 "ProxySettings.UseSystemDNS.Notice" = "Utilitzar DNS del sistema per evitar el temps d'espera si no tens accés a Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "No **necessites** %@!";
 "Common.RestartRequired" = "Reinici requerit";
 "Common.RestartNow" = "Reiniciar Ara";
 "Common.OpenTelegram" = "Obrir Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium no es pot comprar a Zenlygram.";
 "Common.StarsUnavailable" = "Les Telegram Stars no es poden comprar a Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Assegura't de tenir un mètode d'accés de reserva. Mantingues un SIM per a SMS o una sessió addicional registrada per evitar quedar bloquejat.";
 "Auth.UnofficialAppCodeTitle" = "Només pots obtenir el codi amb l'aplicació oficial";
 
-"Settings.SmallReactions" = "Petites reaccions";
 "Settings.HideReactions" = "Amaga les reaccions";
 
 "ContextMenu.SaveToCloud" = "Desar al Núvol";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Força el Micròfon del Dispositiu";
 "Settings.forceBuiltInMic.Notice" = "Si està habilitat, l'aplicació utilitzarà només el micròfon del dispositiu encara que estiguin connectats els auriculars.";
-
-"Settings.hideChannelBottomButton" = "Amaga el panell inferior del canal";
 
 "Settings.CallConfirmation" = "Confirmació de trucada";
 "Settings.CallConfirmation.Notice" = "Zenlygram et demanarà la teva confirmació abans de fer una trucada.";

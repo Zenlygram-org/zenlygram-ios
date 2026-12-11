@@ -4,11 +4,11 @@ import CryptoKit
 
 #if !SG_PAYMENTS // whole file: the rules of a build that sells nothing (the purchase suites run only with payments)
 
-/// Zenlygram — what the entitlement decides in a build that sells nothing (the purchase-code
-/// boundary, App Store Guideline 5.6). Such a build has no paid mode, no purchase and no grace: it
-/// compiles none of that code, so there is nothing for these tests to switch off — they pin what is
-/// left. The shipped set is always granted, whatever the cached token says; a linked account's
-/// genuine grant can only add to it; the purchase refusals, proofs and sources are not in the build.
+/// Zenlygram — what is left of the entitlement in a build that sells nothing (the purchase-code
+/// boundary, App Store Guideline 5.6). Such a build has no gate and makes no decision: it compiles
+/// no capability, no evaluator, no mirror and no purchase code, so there is nothing for these tests
+/// to switch off — they pin what is left. The token the server signs is read only as the record of
+/// the linked session (who, which binding, when); whatever else it says, nothing here reads it.
 ///
 /// Pure rules only: runs on the macOS host through `run-policy-core-tests.sh` (its second pass,
 /// without `SG_PAYMENTS`) and in the Bazel suite of a configuration that sells nothing.
@@ -16,7 +16,6 @@ final class SGEntitlementNoPurchaseCoreTests: XCTestCase {
     private let key = P256.Signing.PrivateKey()
     private let kid = "k2026a"
     private let iat: Int64 = 1_790_000_000
-    private let base: Set<String> = ["vault", "chatlock", "tasks", "edithistory"]
 
     private var pinned: SGEntitlementPinnedKeys {
         return SGEntitlementTestToken.pinned(self.key, kid: self.kid)
@@ -27,114 +26,50 @@ final class SGEntitlementNoPurchaseCoreTests: XCTestCase {
         SGEntitlementTokenVerifier.resetKeyCacheForTesting()
     }
 
-    private func at(_ offset: TimeInterval) -> Date {
-        return Date(timeIntervalSince1970: TimeInterval(self.iat) + offset)
+    /// A token as the server mints it, with every claim a build that sells would read: `"*"`, an
+    /// account grant, a horizon, a grace, a tier and an Apple provenance.
+    private func everythingToken(appleSource: Any) -> String {
+        var payload = SGEntitlementTestToken.claims(ent: ["*"], until: "2099-01-01T00:00:00Z", graceDays: 30, iat: self.iat, exp: self.iat + 72 * 3600, account: .explicit(ent: ["vault", "ai"], until: "2099-01-01T00:00:00Z"))
+        payload["tgid"] = 123_456_789
+        payload["apple_source"] = appleSource
+        return SGEntitlementTestToken.make(key: self.key, kid: self.kid, payload: payload)
     }
 
-    private func token(key: P256.Signing.PrivateKey? = nil, account: SGEntitlementTestToken.AccountClaims, until: String? = "2030-01-01T00:00:00Z") -> SGEntitlementCachedToken {
-        let jws = SGEntitlementTestToken.make(
-            key: key ?? self.key,
-            kid: self.kid,
-            payload: SGEntitlementTestToken.claims(until: until, iat: self.iat, exp: self.iat + 72 * 3600, account: account)
-        )
-        return SGEntitlementCachedToken(jws: jws, boundDeviceId: "01JB8R")
+    // MARK: - The token is the record of the session, nothing more
+
+    func test_theClaimsOfThisBuildAreTheSessionsIdentityAlone() throws {
+        let jws = self.everythingToken(appleSource: NSNull())
+        guard case let .success(claims) = SGEntitlementTokenVerifier.verify(jws, pinnedKeys: self.pinned, boundDeviceId: "01JB8R") else {
+            return XCTFail("an authentic token of this binding verifies")
+        }
+        XCTAssertEqual(claims.iss, "zenlygram")
+        XCTAssertEqual(claims.sub, "01JB8Q")
+        XCTAssertEqual(claims.dev, "01JB8R")
+        XCTAssertEqual(claims.tgid, 123_456_789)
+        XCTAssertEqual(claims.issuedAtDate, Date(timeIntervalSince1970: TimeInterval(self.iat)))
+        // What the type holds is all this build reads from a token: no capability, horizon, grace,
+        // tier, account grant or Apple provenance — whatever the server put in it.
+        let fields = Set(Mirror(reflecting: claims).children.compactMap { $0.label })
+        XCTAssertEqual(fields, ["iss", "sub", "tgid", "dev", "iat", "exp", "jti", "ver"])
     }
 
-    private func decide(_ cached: SGEntitlementCachedToken?, at offset: TimeInterval = 60, enforcement: SGEntitlementEnforcement = .enforcing) -> SGEntitlementEvaluator.Decision {
-        return SGEntitlementEvaluator.evaluate(cached: cached, pinnedKeys: self.pinned, now: self.at(offset), enforcement: enforcement)
-    }
-
-    // MARK: - The decision
-
-    func test_withNoTokenTheShippedSetIsGranted_withNoHorizon() {
-        let decision = self.decide(nil)
-        XCTAssertEqual(decision.state, .unlocked(capabilities: self.base))
-        XCTAssertEqual(decision.source, .freeAccess)
-        XCTAssertEqual(decision.validUntil, Date.distantFuture, "nothing here ever ends")
-        XCTAssertNil(decision.claims)
-        XCTAssertNil(decision.tokenFailure)
-    }
-
-    func test_aTokenThatDoesNotVerifyTakesNothingAway_andItsFailureIsStillReported() {
-        let forged = self.token(key: P256.Signing.PrivateKey(), account: .mirrorLegacy)
-        let decision = self.decide(forged)
-        XCTAssertEqual(decision.state, .unlocked(capabilities: self.base))
-        XCTAssertEqual(decision.source, .freeAccess)
-        XCTAssertEqual(decision.validUntil, Date.distantFuture)
-        XCTAssertEqual(decision.tokenFailure, .badSignature, "the failure still reaches the caller (an unknown kid still asks for an update)")
-        XCTAssertNil(decision.claims)
-    }
-
-    func test_aGenuineGrantOnlyAddsToTheShippedSet_untilItsOwnHorizon() {
-        let grant = self.token(account: .explicit(ent: ["vault", "ai"], until: "2030-01-01T00:00:00Z"))
-        let live = self.decide(grant)
-        XCTAssertEqual(live.state, .unlocked(capabilities: self.base.union(["ai"])))
-        XCTAssertFalse(live.state.has(.ai), "what the grant adds is still subject to what this build refuses")
-        XCTAssertEqual(live.source, .freeAccess)
-        XCTAssertNotNil(live.claims)
-        XCTAssertLessThan(live.validUntil, Date.distantFuture, "re-decided at the genuine grant's own horizon")
-
-        // Past the token's hard stop the grant adds nothing — and the shipped set is still there.
-        let stale = self.decide(grant, at: 400 * 86400)
-        XCTAssertEqual(stale.state, .unlocked(capabilities: self.base))
-        XCTAssertEqual(stale.validUntil, Date.distantFuture)
-        XCTAssertNotNil(stale.claims, "the claims of a token that verified are still reported")
-    }
-
-    func test_aLockedLapsedOrLegacyTokenNeverTakesAnythingAway() {
-        let cases: [(String, SGEntitlementCachedToken)] = [
-            ("a locked grant", self.token(account: .explicit(ent: [], until: nil))),
-            ("a grant that ended", self.token(account: .explicit(ent: ["vault"], until: "2020-01-01T00:00:00Z"))),
-            ("a grant of something else", self.token(account: .explicit(ent: ["ai"], until: nil))),
-            ("a legacy token without account claims", self.token(account: .omitted)),
-            ("a legacy token that says locked", self.token(account: .omitted, until: nil))
-        ]
-        for (name, cached) in cases {
-            let decision = self.decide(cached)
-            XCTAssertEqual(decision.state, .unlocked(capabilities: self.base), name)
-            XCTAssertEqual(decision.source, .freeAccess, name)
-            XCTAssertEqual(decision.validUntil, Date.distantFuture, name)
-            XCTAssertNotNil(decision.claims, name)
+    func test_aPurchaseClaimThisBuildDoesNotReadCannotMakeATokenMalformed() {
+        // A build that sells parses `apple_source` strictly; this one does not parse it at all.
+        let jws = self.everythingToken(appleSource: ["not": "a provenance"])
+        guard case .success = SGEntitlementTokenVerifier.verify(jws, pinnedKeys: self.pinned, boundDeviceId: "01JB8R") else {
+            return XCTFail("a claim this build never reads must not refuse the session's own token")
         }
     }
 
-    func test_everyGatedActionIsAllowedByEveryDecision() {
-        let tokens: [SGEntitlementCachedToken?] = [
-            nil,
-            self.token(key: P256.Signing.PrivateKey(), account: .mirrorLegacy),
-            self.token(account: .explicit(ent: [], until: nil)),
-            self.token(account: .explicit(ent: ["vault"], until: "2020-01-01T00:00:00Z")),
-            self.token(account: .omitted)
-        ]
-        let unconfigured = SGEntitlementEnforcement(canVerifyTokens: false)
-        let offsets: [TimeInterval] = [60, 30 * 86400, 400 * 86400]
-        let enforcements: [SGEntitlementEnforcement] = [.enforcing, unconfigured]
-        for cached in tokens {
-            for offset in offsets {
-                for enforcement in enforcements {
-                    let decision = self.decide(cached, at: offset, enforcement: enforcement)
-                    XCTAssertTrue(decision.state.isUnlocked)
-                    XCTAssertNil(decision.state.degradedReason, "nothing degrades in a build that sells nothing")
-                    for action in SGEntitlementGatedAction.allCases {
-                        XCTAssertTrue(decision.state.allows(action), action.rawValue)
-                    }
-                }
-            }
-        }
-    }
-
-    func test_aBuildWithoutKeysIsUnconfigured() {
-        let decision = self.decide(self.token(account: .mirrorLegacy), enforcement: SGEntitlementEnforcement(canVerifyTokens: false))
-        XCTAssertEqual(decision.state, .unlocked(capabilities: self.base))
-        XCTAssertEqual(decision.source, .unconfigured)
-        XCTAssertNil(decision.claims, "a build that cannot verify a token decides nothing from one")
+    func test_theSessionsIdentityChecksStillHold() {
+        let jws = self.everythingToken(appleSource: NSNull())
+        XCTAssertEqual(SGEntitlementTokenVerifier.verify(jws, pinnedKeys: self.pinned, boundDeviceId: "another-binding").failureValue, .foreignDevice)
+        XCTAssertEqual(SGEntitlementTokenVerifier.verify(jws, pinnedKeys: self.pinned, boundDeviceId: "01JB8R", boundAccountId: "another-account").failureValue, .foreignAccount)
+        let forged = SGEntitlementTestToken.make(key: P256.Signing.PrivateKey(), kid: self.kid, payload: SGEntitlementTestToken.claims(iat: self.iat))
+        XCTAssertEqual(SGEntitlementTokenVerifier.verify(forged, pinnedKeys: self.pinned, boundDeviceId: nil).failureValue, .badSignature)
     }
 
     // MARK: - What is not in the build
-
-    func test_theOnlySourcesAreTheTokenFreeAccessAndUnconfigured() {
-        XCTAssertEqual(Set(SGEntitlementSource.allCases.map { $0.rawValue }), ["none", "token", "unconfigured", "freeAccess"])
-    }
 
     func test_aPurchaseRefusalIsAnUnknownCodeHere_andNeverCostsTheSession() {
         let codes = [

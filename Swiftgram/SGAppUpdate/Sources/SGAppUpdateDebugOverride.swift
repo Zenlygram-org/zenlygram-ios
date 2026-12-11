@@ -1,14 +1,15 @@
 import Foundation
 import SGEntitlement
 
-// Zenlygram — compiled into NON-STORE builds only (update_policy_spec §4h "compiled only when
-// !isAppStoreBuild"): `SG_APP_UPDATE_DEBUG_OVERRIDE` is set by `debug_override.bzl` from the build
-// configuration's `is_appstore_build`. A store build has no override type, no read of the defaults
-// key and no Debug Settings row; the runtime `isAppStoreBuild` argument below stays as the belt.
+// Zenlygram — compiled into DEBUG builds of a NON-STORE configuration only (update_policy_spec §4h
+// "compiled only when !isAppStoreBuild"): `SG_APP_UPDATE_DEBUG_OVERRIDE` is set by `debug_override.bzl`
+// in the `dbg` / `fastbuild` compilation modes when the build configuration does not say
+// `is_appstore_build`. A release build and a store build have no override type, no defaults key and no
+// Debug Settings row; the runtime `isAppStoreBuild` argument below stays as the belt.
 #if SG_APP_UPDATE_DEBUG_OVERRIDE
 
-/// Zenlygram — the QA override of the app-update DECISION (update_policy_spec §4h), read by non-store
-/// builds only, from `SGSimpleSettings.shared.appUpdateDebugOverride`: the Debug Settings row writes
+/// Zenlygram — the QA override of the app-update DECISION (update_policy_spec §4h), read by debug
+/// non-store builds only, from `SGSimpleSettings.shared.appUpdateDebugOverride`: the Debug Settings row writes
 /// it, and `defaults write` sets it before launch (the key, the values and the reset are documented at
 /// that property).
 ///

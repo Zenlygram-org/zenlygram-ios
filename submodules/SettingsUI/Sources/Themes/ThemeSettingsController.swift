@@ -633,23 +633,6 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
                     controller?.replace(with: c)
                 }
                 pushControllerImpl?(controller)
-            // MARK: Swiftgram
-            // MARK: Zenlygram — app icons are OUT of the paid bundle (design §8.3 item 23). `SGStatus`
-            // is clamped to Pro, so this branch is unreachable and the icons are free; it is left in
-            // place rather than deleted so an upstream sync does not silently re-introduce the gate.
-            // Do NOT re-point it at `SGEntitlement`: Zenlygram Pro is Vault / Chat Lock / Tasks /
-            // Edit History (+ later AI), and nothing else.
-            // A build without SG_PAYMENTS has no paywall to present.
-            } else if icon.isSGPro && context.sharedContext.immediateSGStatus.status < 2 {
-                #if SG_PAYMENTS
-                if let payWallController = context.sharedContext.makeSGPayWallController(context: context) {
-                    presentControllerImpl?(payWallController, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
-                } else {
-                    presentControllerImpl?(context.sharedContext.makeSGUpdateIOSController(), nil)
-                }
-                #else
-                presentControllerImpl?(context.sharedContext.makeSGUpdateIOSController(), nil)
-                #endif
             } else {
                 currentAppIconName.set(icon.name)
                 context.sharedContext.applicationBindings.requestSetAlternateIconName(icon.isDefault ? nil : icon.name, { _ in
@@ -1115,8 +1098,7 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
             ApplicationSpecificSharedDataKeys.presentationThemeSettings,
             ApplicationSpecificSharedDataKeys.chatSettings,
             ApplicationSpecificSharedDataKeys.mediaDisplaySettings,
-            SharedDataKeys.chatThemes,
-            ApplicationSpecificSharedDataKeys.sgStatus // MARK: Swiftgram
+            SharedDataKeys.chatThemes
         ]),
         cloudThemes.get(),
         availableAppIcons,
@@ -1131,11 +1113,7 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
         let chatSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.chatSettings]?.get(ChatSettings.self) ?? ChatSettings.defaultSettings
         let mediaSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.mediaDisplaySettings]?.get(MediaDisplaySettings.self) ?? MediaDisplaySettings.defaultSettings
         
-        // MARK: Swiftgram
-        // MARK: Zenlygram — free (design §8.3 item 23): `SGStatus` clamps to Pro, so `isPremium` is
-        // always true here and no icon ever renders locked. Not the entitlement — see SGStatus.swift.
-        let sgStatus = sharedData.entries[ApplicationSpecificSharedDataKeys.sgStatus]?.get(SGStatus.self) ?? SGStatus.default
-        let isPremium = sgStatus.status > 1
+        let isPremium = peerView.peers[peerView.peerId]?.isPremium ?? false
         
         let themeReference: PresentationThemeReference
         if presentationData.autoNightModeTriggered {

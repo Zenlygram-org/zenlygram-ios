@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Show Tab Names";
 
 "Settings.Folders.BottomTab" = "Mappar längst ner";
-"Settings.Folders.BottomTabStyle" = "Stil på nedre mappar";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Dölj \"%@\"";
 "Settings.Folders.RememberLast" = "Öppna senaste mapp";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Använd system-DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Använd system-DNS för att kringgå timeout om du inte har tillgång till Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Du **behöver inte** %@!";
 "Common.RestartRequired" = "Omstart krävs";
 "Common.RestartNow" = "Starta om Nu";
 "Common.OpenTelegram" = "Öppna Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium kan inte köpas i Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars kan inte köpas i Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Se till att du har en backup-åtkomstmetod. Behåll ett SIM för SMS eller en extra session inloggad för att undvika att bli utelåst.";
 "Auth.UnofficialAppCodeTitle" = "Du kan endast få koden med den officiella appen";
 
-"Settings.SmallReactions" = "Små reaktioner";
 "Settings.HideReactions" = "Dölj Reaktioner";
 
 "ContextMenu.SaveToCloud" = "Spara till Molnet";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Tvinga enhetsmikrofonen";
 "Settings.forceBuiltInMic.Notice" = "Om aktiverat, kommer appen endast använda enhetens mikrofon även om hörlurar är anslutna.";
-
-"Settings.hideChannelBottomButton" = "Dölj kanalle bottenpanel";
 
 "Settings.CallConfirmation" = "Samtalsbekräftelse";
 "Settings.CallConfirmation.Notice" = "Zenlygram kommer att be om din bekräftelse innan ett samtal görs.";

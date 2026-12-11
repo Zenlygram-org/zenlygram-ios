@@ -28,8 +28,6 @@ struct SGDataConsentFacts: Equatable {
     var sending = false
     /// An un-acked withdraw is in the outbox.
     var hasPendingWithdraw = false
-    /// This device erased the account and the done text was not shown yet.
-    var deletedNotice = false
 
     var state: SGConsentState {
         return self.record?.state ?? SGConsentState.none
@@ -53,7 +51,7 @@ struct SGDataConsentFacts: Equatable {
         }
     }
 
-    /// Give consent is offered while there is no usable grant (optional builds; a refused or ended grant in either).
+    /// Give consent is offered while there is no usable grant (none, declined, withdrawn, a refused or ended grant).
     var canGrant: Bool {
         return self.state != .granted || self.grantRejection != nil || self.linkEnded
     }
@@ -157,7 +155,11 @@ final class SGDataConsentViewModel: ObservableObject {
         /// Retry of a withdrawal that did not reach the server.
         var retry: () -> Void = {}
         var openURL: (URL) -> Void = { _ in }
-        var resetDebug: () -> Void = {}
+        #if DEBUG
+        /// A debug build only: the last row, which forgets this account's consent on the device. Set → the row shows.
+        /// A release build has neither the row nor this action.
+        var resetConsentOnDevice: (() -> Void)?
+        #endif
         var appeared: () -> Void = {}
     }
 
@@ -167,19 +169,16 @@ final class SGDataConsentViewModel: ObservableObject {
     let operatorName: String
     let operatorEmail: String
     let hasPrivacyPolicy: Bool
-    /// DEBUG builds only (`DataConsent.ResetDebug`).
-    let showsDebugReset: Bool
     var actions = Actions()
     /// What the app keeps alive with this screen (observers).
     var lifetime: [AnyObject] = []
 
-    init(lang: String, facts: SGDataConsentFacts, operatorName: String, operatorEmail: String, hasPrivacyPolicy: Bool, showsDebugReset: Bool) {
+    init(lang: String, facts: SGDataConsentFacts, operatorName: String, operatorEmail: String, hasPrivacyPolicy: Bool) {
         self.lang = lang
         self.facts = facts
         self.operatorName = operatorName
         self.operatorEmail = operatorEmail
         self.hasPrivacyPolicy = hasPrivacyPolicy
-        self.showsDebugReset = showsDebugReset
     }
 
     var status: SGDataConsentStatus {
@@ -223,11 +222,15 @@ struct SGDataConsentView: View {
                 SGCustomerParagraph(text: c("DataConsent.Footer"), font: .footnote, color: .secondary, identifier: "zg.data.footer")
             }
             .padding(.horizontal, 16)
-            if self.model.showsDebugReset {
+            // A debug build only, in English in every language: QA's way back to the consent prompt. A release build
+            // compiles neither the row nor its caption (no string table holds one).
+            #if DEBUG
+            if let resetConsentOnDevice = self.model.actions.resetConsentOnDevice {
                 SGCustomerSection {
-                    SGCustomerRowButton(title: c("DataConsent.ResetDebug"), identifier: "zg.data.resetdebug", role: .destructive, action: self.model.actions.resetDebug)
+                    SGCustomerRowButton(title: "Reset consent on this device (debug build)", identifier: "zg.data.resetdebug", role: .destructive, action: resetConsentOnDevice)
                 }
             }
+            #endif
         }
         .onAppear(perform: self.model.actions.appeared)
     }

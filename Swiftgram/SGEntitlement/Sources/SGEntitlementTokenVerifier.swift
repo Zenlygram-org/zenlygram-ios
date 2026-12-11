@@ -22,9 +22,11 @@ public enum SGEntitlementTokenFailure: Error, Equatable, Hashable {
 
 /// Zenlygram — ES256 verification of the entitlement JWS against the pinned public keys.
 ///
-/// Verification answers "is this authentic". It deliberately does NOT look at `exp` or `until` —
-/// `SGEntitlementEvaluator` answers "what does it grant now". Keeping the two apart is what lets an
-/// expired token still feed the grace window and the clock high-water mark.
+/// Verification answers "is this authentic". It deliberately does NOT look at `exp` or `until`. In a
+/// build that sells, `SGEntitlementEvaluator` answers "what does it grant now", and keeping the two
+/// apart is what lets an expired token still feed the grace window and the clock high-water mark. A
+/// build that sells nothing asks nothing more of a token: an authentic one is the record of the linked
+/// session, and its `iat` dates the session for the weekly rotation and feeds the clock high-water mark.
 public enum SGEntitlementTokenVerifier {
     private static let cacheLock = NSLock()
     private static var keyCache: [String: P256.Signing.PublicKey] = [:]

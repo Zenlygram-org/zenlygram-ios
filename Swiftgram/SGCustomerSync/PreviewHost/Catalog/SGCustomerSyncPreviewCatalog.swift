@@ -8,30 +8,23 @@ import Foundation
 // what each case promises below. One list, so a scenario cannot exist in one and be missing from the other.
 
 public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
-    // The wall (required builds).
-    case wallNone
-    case wallReconsent
-    case wallOperatorChanged
-    case wallLinkEnded
-    case wallDeleted
-    case wallTextUnavailable
-    case wallSaveFailed
-    case wallWithdrawnSending
-    case wallWithdrawnDelivered
-    case wallWithdrawnPending
-    case wallWithdrawnUnlinked
-    case wallWithdrawnRemote
-    // The optional prompt.
+    // The consent prompt, one per notice (consent is optional: the prompt is the app's only consent screen).
     case promptNone
     case promptReconsent
-    // The consent text page, the decline page, the rights page, and the screens pushed inside the wall.
-    case wallText
-    case declinedOneAccount
-    case declinedTwoAccounts
-    case declinedWithdrawable
+    case promptOperatorChanged
+    case promptLinkEnded
+    case promptSaveFailed
+    case promptWithdrawnSending
+    case promptWithdrawnDelivered
+    case promptWithdrawnPending
+    case promptWithdrawnUnlinked
+    case promptWithdrawnRemote
+    // The consent text page, the rights page, and the screens pushed inside the prompt.
+    case promptText
     case rightsPage
-    case wallMyData
-    case wallDelete
+    case rightsWithdrawable
+    case promptMyData
+    case promptDelete
     // Settings → Zenlygram → Data & consent, one per status.
     case dataGranted
     case dataPending
@@ -49,7 +42,7 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     case withdrawUnsentFew
     case withdrawUnsentMany
     case withdrawUnsentUnknown
-    case withdrawOptional
+    case withdrawNothingUnsent
     case withdrawUnlinked
     // The deletion (Settings).
     case deleteLinked
@@ -65,7 +58,6 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     case myDataNotLinked
 
     public enum Screen: Equatable {
-        case wall
         case prompt
         case dataConsent
         case withdrawAlert
@@ -78,23 +70,21 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     public static let decisionDate = Date(timeIntervalSince1970: 1_790_000_000 - 2 * 86_400)
     /// The zone the consent screens show decision dates in (ui-strings §3).
     public static let decisionTimeZone = "Asia/Tashkent"
-    /// The wall's account line value (`Consent.Wall.Account`).
+    /// The prompt's account line value (`Consent.Wall.Account`).
     public static let accountLine = "Preview User"
     /// The Telegram id of the My data fixture.
     public static let telegramUserId: Int64 = 100_000_001
 
     public var screen: Screen {
         switch self {
-        case .wallNone, .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallTextUnavailable, .wallSaveFailed,
-             .wallWithdrawnSending, .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked, .wallWithdrawnRemote,
-             .wallText, .declinedOneAccount, .declinedTwoAccounts, .declinedWithdrawable, .rightsPage, .wallMyData, .wallDelete:
-            return .wall
-        case .promptNone, .promptReconsent:
+        case .promptNone, .promptReconsent, .promptOperatorChanged, .promptLinkEnded, .promptSaveFailed, .promptWithdrawnSending,
+             .promptWithdrawnDelivered, .promptWithdrawnPending, .promptWithdrawnUnlinked, .promptWithdrawnRemote,
+             .promptText, .rightsPage, .rightsWithdrawable, .promptMyData, .promptDelete:
             return .prompt
         case .dataGranted, .dataPending, .dataNone, .dataDeclined, .dataWithdrawn, .dataSending, .dataWithdrawPending,
              .dataWithdrawUnlinked, .dataReconsent, .dataLinkEnded, .dataRejected:
             return .dataConsent
-        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawOptional, .withdrawUnlinked:
+        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawNothingUnsent, .withdrawUnlinked:
             return .withdrawAlert
         case .deleteLinked, .deleteBilling, .deleteUnlinked, .deleteSending, .deleteFailed, .deleteRateLimited, .deleteDone:
             return .delete
@@ -103,11 +93,11 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
         }
     }
 
-    /// The consent page of the wall or the prompt is on screen (the age checkbox and the two buttons).
+    /// The consent page of the prompt is on screen (the age checkbox and the two buttons).
     public var showsDecision: Bool {
         switch self {
-        case .wallNone, .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallSaveFailed, .wallWithdrawnSending,
-             .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked, .wallWithdrawnRemote, .promptNone, .promptReconsent:
+        case .promptNone, .promptReconsent, .promptOperatorChanged, .promptLinkEnded, .promptSaveFailed, .promptWithdrawnSending,
+             .promptWithdrawnDelivered, .promptWithdrawnPending, .promptWithdrawnUnlinked, .promptWithdrawnRemote:
             return true
         default:
             return false
@@ -117,7 +107,7 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     /// The element every scenario shows once rendered (the withdraw confirmation is checked as an alert instead).
     public var rootIdentifier: String {
         switch self.screen {
-        case .wall, .prompt:
+        case .prompt:
             return "zg.consent.wall"
         case .dataConsent, .withdrawAlert:
             return "zg.data"
@@ -143,24 +133,19 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     private static let keptKey = "AccountDelete.KeptConsent"
     #endif
 
-    /// The optional prompt's summary (`sgConsentSummaryKey`): what agreeing keeps, never a condition of use; the same
-    /// key in every build.
-    public static let optionalSummaryKey = "Consent.Wall.Summary.Optional"
+    /// The prompt's summary: what agreeing keeps, never a condition of use; the same key in every build.
+    public static let summaryKey = "Consent.Wall.Summary.Optional"
 
-    // What differs by build. A host built with payments renders the screens of a build that sells (the required
-    // wall's summary, the decline text and the withdraw confirmation may name the subscription; the deletion screen
-    // has its billing paragraph). A host built without them (SG_PAYMENTS off) renders the only copy such a build has —
-    // what the App Store build shows — so the suite checks that copy, and that no billing paragraph is on the screen.
+    // What differs by build. A host built with payments renders the screens of a build that sells (the withdraw
+    // confirmation may name the subscription; the deletion screen has its billing paragraph). A host built without
+    // them (SG_PAYMENTS off) renders the only copy such a build has — what the App Store build shows — so the suite
+    // checks that copy, and that no billing paragraph is on the screen.
     #if SG_PAYMENTS
-    public static let requiredSummaryKey = "Consent.Wall.Summary"
-    public static let declinedTextKey = "Consent.Declined.Text"
     public static let withdrawConfirmTextKey = "DataConsent.Withdraw.Confirm.Text"
     /// Identifiers and captions only a build that sells shows.
     static let purchaseOnlyIdentifiers: [String] = []
     static let purchaseOnlyKeys: [String] = []
     #else
-    public static let requiredSummaryKey = "Consent.Wall.Summary.Free"
-    public static let declinedTextKey = "Consent.Declined.Text.Free"
     public static let withdrawConfirmTextKey = "DataConsent.Withdraw.Confirm.Text.Free"
     static let purchaseOnlyIdentifiers: [String] = ["zg.delete.billing", "zg.delete.manage"]
     static let purchaseOnlyKeys: [String] = ["AccountDelete.ManageSubscription"]
@@ -174,37 +159,27 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
     /// Every `zg.*` identifier the scenario shows in a build that sells.
     private var sellingPresentIdentifiers: [String] {
         switch self {
-        case .wallNone:
-            return ["zg.consent.wall"] + Self.consentPage + Self.decision
-        case .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallWithdrawnDelivered, .wallWithdrawnRemote:
-            return ["zg.consent.wall", "zg.consent.notice"] + Self.consentPage + Self.decision
-        case .wallSaveFailed:
-            return ["zg.consent.wall", "zg.consent.savefailed"] + Self.consentPage + Self.decision
-        case .wallTextUnavailable:
-            return ["zg.consent.wall", "zg.consent.textunavailable", "zg.consent.page", "zg.consent.title", "zg.consent.account", "zg.consent.rights"]
-        case .wallWithdrawnSending:
-            return ["zg.consent.wall", "zg.consent.notice", "zg.consent.withdraw.status"] + Self.consentPage + Self.decision
-        case .wallWithdrawnPending:
-            return ["zg.consent.wall", "zg.consent.notice", "zg.consent.withdraw.status", "zg.consent.withdraw.retry"] + Self.consentPage + Self.decision
-        case .wallWithdrawnUnlinked:
-            return ["zg.consent.wall", "zg.consent.notice", "zg.consent.withdraw.status", "zg.consent.withdraw.web"] + Self.consentPage + Self.decision
         case .promptNone:
             return ["zg.consent.wall", "zg.consent.close"] + Self.consentPage + Self.decision
-        case .promptReconsent:
+        case .promptReconsent, .promptOperatorChanged, .promptLinkEnded, .promptWithdrawnDelivered, .promptWithdrawnRemote:
             return ["zg.consent.wall", "zg.consent.close", "zg.consent.notice"] + Self.consentPage + Self.decision
-        case .wallText:
+        case .promptSaveFailed:
+            return ["zg.consent.wall", "zg.consent.close", "zg.consent.savefailed"] + Self.consentPage + Self.decision
+        case .promptWithdrawnSending:
+            return ["zg.consent.wall", "zg.consent.close", "zg.consent.notice", "zg.consent.withdraw.status"] + Self.consentPage + Self.decision
+        case .promptWithdrawnPending:
+            return ["zg.consent.wall", "zg.consent.close", "zg.consent.notice", "zg.consent.withdraw.status", "zg.consent.withdraw.retry"] + Self.consentPage + Self.decision
+        case .promptWithdrawnUnlinked:
+            return ["zg.consent.wall", "zg.consent.close", "zg.consent.notice", "zg.consent.withdraw.status", "zg.consent.withdraw.web"] + Self.consentPage + Self.decision
+        case .promptText:
             return Self.textPage
-        case .declinedOneAccount:
-            return ["zg.consent.wall", "zg.consent.declined", "zg.consent.declined.back", "zg.consent.declined.logout", "zg.consent.rights.delete", "zg.consent.rights.mydata", "zg.consent.rights.policy"]
-        case .declinedTwoAccounts:
-            return ["zg.consent.wall", "zg.consent.declined", "zg.consent.declined.back", "zg.consent.declined.logout", "zg.consent.declined.switch", "zg.consent.rights.delete", "zg.consent.rights.mydata", "zg.consent.rights.policy"]
-        case .declinedWithdrawable:
-            return ["zg.consent.wall", "zg.consent.declined", "zg.consent.declined.back", "zg.consent.declined.logout", "zg.consent.rights.delete", "zg.consent.rights.mydata", "zg.consent.rights.withdraw", "zg.consent.rights.policy"]
         case .rightsPage:
             return ["zg.consent.wall", "zg.consent.rights.page", "zg.consent.rights.back", "zg.consent.rights.mydata", "zg.consent.rights.delete", "zg.consent.rights.policy"]
-        case .wallMyData:
+        case .rightsWithdrawable:
+            return ["zg.consent.wall", "zg.consent.rights.page", "zg.consent.rights.back", "zg.consent.rights.mydata", "zg.consent.rights.withdraw", "zg.consent.rights.delete", "zg.consent.rights.policy"]
+        case .promptMyData:
             return ["zg.consent.wall", "zg.mydata", "zg.mydata.back", "zg.mydata.tgid", "zg.mydata.consent"]
-        case .wallDelete:
+        case .promptDelete:
             return ["zg.consent.wall", "zg.delete", "zg.delete.back", "zg.delete.billing", "zg.delete.manage", "zg.delete.action"]
         case .dataGranted, .dataPending:
             return Self.dataRows + ["zg.data.withdraw"]
@@ -216,7 +191,7 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
             return Self.dataRows + ["zg.data.grant", "zg.data.web"]
         case .dataReconsent, .dataLinkEnded, .dataRejected:
             return Self.dataRows + ["zg.data.grant", "zg.data.withdraw"]
-        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawOptional, .withdrawUnlinked:
+        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawNothingUnsent, .withdrawUnlinked:
             // The alert is modal: what is under it is not in the accessibility tree.
             return []
         case .deleteLinked, .deleteBilling:
@@ -248,39 +223,29 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
 
     private var sellingAbsentIdentifiers: [String] {
         switch self {
-        case .wallNone:
-            return ["zg.consent.notice", "zg.consent.close", "zg.consent.textunavailable", "zg.consent.savefailed", "zg.consent.withdraw.status"] + Self.consentPageAbsent
-        case .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallWithdrawnRemote:
-            return ["zg.consent.close", "zg.consent.textunavailable", "zg.consent.withdraw.status"] + Self.consentPageAbsent
-        case .wallWithdrawnDelivered:
-            return ["zg.consent.close", "zg.consent.withdraw.status", "zg.consent.withdraw.retry", "zg.consent.withdraw.web"] + Self.consentPageAbsent
-        case .wallWithdrawnSending:
-            return ["zg.consent.withdraw.retry", "zg.consent.withdraw.web"] + Self.consentPageAbsent
-        case .wallWithdrawnPending:
-            return ["zg.consent.withdraw.web"] + Self.consentPageAbsent
-        case .wallWithdrawnUnlinked:
-            return ["zg.consent.withdraw.retry"] + Self.consentPageAbsent
-        case .wallSaveFailed:
-            return ["zg.consent.close"] + Self.consentPageAbsent
-        case .wallTextUnavailable:
-            return ["zg.consent.agree", "zg.consent.decline", "zg.consent.age", "zg.consent.modenote", "zg.consent.close", "zg.consent.summary", "zg.consent.text"] + Self.consentPageAbsent
         case .promptNone:
-            return ["zg.consent.notice", "zg.consent.textunavailable"] + Self.consentPageAbsent
-        case .promptReconsent:
+            return ["zg.consent.notice", "zg.consent.textunavailable", "zg.consent.savefailed", "zg.consent.withdraw.status"] + Self.consentPageAbsent
+        case .promptReconsent, .promptOperatorChanged, .promptLinkEnded, .promptWithdrawnRemote:
+            return ["zg.consent.textunavailable", "zg.consent.withdraw.status"] + Self.consentPageAbsent
+        case .promptWithdrawnDelivered:
+            return ["zg.consent.withdraw.status", "zg.consent.withdraw.retry", "zg.consent.withdraw.web"] + Self.consentPageAbsent
+        case .promptWithdrawnSending:
+            return ["zg.consent.withdraw.retry", "zg.consent.withdraw.web"] + Self.consentPageAbsent
+        case .promptWithdrawnPending:
+            return ["zg.consent.withdraw.web"] + Self.consentPageAbsent
+        case .promptWithdrawnUnlinked:
+            return ["zg.consent.withdraw.retry"] + Self.consentPageAbsent
+        case .promptSaveFailed:
             return ["zg.consent.textunavailable"] + Self.consentPageAbsent
-        case .wallText:
-            return ["zg.consent.page", "zg.consent.summary", "zg.consent.text", "zg.consent.age", "zg.consent.agree", "zg.consent.decline", "zg.consent.modenote", "zg.consent.rights", "zg.consent.textunavailable"]
-        case .declinedOneAccount:
-            return ["zg.consent.declined.switch", "zg.consent.rights.withdraw", "zg.consent.agree"]
-        case .declinedTwoAccounts:
-            return ["zg.consent.rights.withdraw", "zg.consent.agree"]
-        case .declinedWithdrawable:
-            return ["zg.consent.declined.switch", "zg.consent.agree"]
+        case .promptText:
+            return ["zg.consent.page", "zg.consent.close", "zg.consent.summary", "zg.consent.text", "zg.consent.age", "zg.consent.agree", "zg.consent.decline", "zg.consent.modenote", "zg.consent.rights", "zg.consent.textunavailable"]
         case .rightsPage:
-            return ["zg.consent.rights.withdraw", "zg.consent.declined", "zg.consent.agree"]
-        case .wallMyData:
+            return ["zg.consent.rights.withdraw", "zg.consent.agree"]
+        case .rightsWithdrawable:
+            return ["zg.consent.agree"]
+        case .promptMyData:
             return ["zg.mydata.error", "zg.consent.agree"]
-        case .wallDelete:
+        case .promptDelete:
             return ["zg.delete.done", "zg.delete.notlinked", "zg.consent.agree"]
         case .dataGranted, .dataPending:
             return ["zg.data.grant", "zg.data.retry", "zg.data.web", "zg.data.resetdebug"]
@@ -292,7 +257,7 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
             return ["zg.data.withdraw", "zg.data.retry", "zg.data.resetdebug"]
         case .dataReconsent, .dataLinkEnded, .dataRejected:
             return ["zg.data.retry", "zg.data.web", "zg.data.resetdebug"]
-        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawOptional, .withdrawUnlinked:
+        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawNothingUnsent, .withdrawUnlinked:
             return []
         case .deleteLinked, .deleteBilling:
             return ["zg.delete.error", "zg.delete.notlinked", "zg.delete.done", "zg.delete.back", "zg.delete.sending"]
@@ -323,29 +288,23 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
 
     private var sellingPresentKeys: [String] {
         switch self {
-        case .wallNone, .wallReconsent, .wallOperatorChanged, .wallLinkEnded, .wallDeleted, .wallSaveFailed, .wallWithdrawnSending,
-             .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked, .wallWithdrawnRemote:
-            return ["Consent.Wall.Title", Self.requiredSummaryKey, "DataConsent.ReadText", "Consent.Wall.AgeHint", "Consent.Wall.ModeNote.Required", "Consent.Wall.Agree", "Consent.Wall.Decline", "Settings.Data.Header"]
-        case .wallTextUnavailable:
-            return ["Consent.Wall.Title", "Consent.Wall.TextUnavailable", "Settings.Data.Header"]
-        case .promptNone, .promptReconsent:
-            return ["Consent.Wall.Title", Self.optionalSummaryKey, "DataConsent.ReadText", "Consent.Wall.ModeNote.Optional", "Consent.Wall.Agree", "Consent.Wall.Decline"]
-        case .wallText:
-            return ["DataConsent.ReadText", "Consent.Wall.Language", "Consent.Declined.Back"]
-        case .declinedOneAccount, .declinedWithdrawable:
-            return ["Consent.Declined.Title", Self.declinedTextKey, "Consent.Declined.Back", "Consent.Declined.Delete", "Consent.Declined.Logout", "DataConsent.MyData", "Consent.Declined.PrivacyPolicy"]
-        case .declinedTwoAccounts:
-            return ["Consent.Declined.Title", "Consent.Declined.Back", "Consent.Declined.Delete", "Consent.Declined.Logout", "Consent.Declined.SwitchAccount"]
+        case .promptNone, .promptReconsent, .promptOperatorChanged, .promptLinkEnded, .promptSaveFailed, .promptWithdrawnSending,
+             .promptWithdrawnDelivered, .promptWithdrawnPending, .promptWithdrawnUnlinked, .promptWithdrawnRemote:
+            return ["Consent.Wall.Title", Self.summaryKey, "DataConsent.ReadText", "Consent.Wall.AgeHint", "Consent.Wall.ModeNote.Optional", "Consent.Wall.Agree", "Consent.Wall.Decline", "Settings.Data.Header"]
+        case .promptText:
+            return ["DataConsent.ReadText", "Consent.Wall.Language", "Consent.Wall.Back"]
         case .rightsPage:
-            return ["Settings.Data.Header", "DataConsent.MyData", "DataConsent.Delete", "Settings.Data.PrivacyPolicy", "Consent.Declined.Back"]
-        case .wallMyData, .myDataLoaded:
+            return ["Settings.Data.Header", "DataConsent.MyData", "DataConsent.Delete", "Settings.Data.PrivacyPolicy", "Consent.Wall.Back"]
+        case .rightsWithdrawable:
+            return ["Settings.Data.Header", "DataConsent.MyData", "DataConsent.Withdraw", "DataConsent.Delete", "Settings.Data.PrivacyPolicy", "Consent.Wall.Back"]
+        case .promptMyData, .myDataLoaded:
             return ["MyData.Section.Account", "MyData.Field.TelegramId", "MyData.Section.Consent", "MyData.Section.Profile", "MyData.Field.Phone", "MyData.Section.Devices", "MyData.Section.Events", "MyData.Section.Retention"]
-        case .wallDelete, .deleteLinked, .deleteBilling:
+        case .promptDelete, .deleteLinked, .deleteBilling:
             return ["AccountDelete.Deleted", Self.keptKey, "AccountDelete.Telegram", "AccountDelete.Timing", "AccountDelete.ManageSubscription", "AccountDelete.Confirm"]
         case .dataGranted, .dataPending, .dataNone, .dataDeclined, .dataWithdrawn, .dataSending, .dataWithdrawPending, .dataWithdrawUnlinked,
              .dataReconsent, .dataLinkEnded, .dataRejected:
             return ["DataConsent.ReadText", "DataConsent.MyData", "DataConsent.Delete", "DataConsent.Storage", "DataConsent.Footer"]
-        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawOptional, .withdrawUnlinked:
+        case .withdrawUnsentOne, .withdrawUnsentFew, .withdrawUnsentMany, .withdrawUnsentUnknown, .withdrawNothingUnsent, .withdrawUnlinked:
             // Checked on the alert itself (`withdrawal`).
             return []
         case .deleteUnlinked:
@@ -365,18 +324,16 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
         }
     }
 
-    /// The wall's notice line: its key, and whether it carries the decision date.
+    /// The prompt's notice line: its key, and whether it carries the decision date.
     public var noticeKey: (key: String, dated: Bool)? {
         switch self {
-        case .wallReconsent, .wallOperatorChanged, .promptReconsent:
+        case .promptReconsent, .promptOperatorChanged:
             return ("Consent.Wall.Notice.Reconsent", false)
-        case .wallLinkEnded:
+        case .promptLinkEnded:
             return ("Consent.Wall.Notice.LinkEnded", false)
-        case .wallDeleted:
-            return ("AccountDelete.Done.Title", false)
-        case .wallWithdrawnSending, .wallWithdrawnDelivered, .wallWithdrawnPending, .wallWithdrawnUnlinked:
+        case .promptWithdrawnSending, .promptWithdrawnDelivered, .promptWithdrawnPending, .promptWithdrawnUnlinked:
             return ("Consent.Wall.Notice.Withdrawn", true)
-        case .wallWithdrawnRemote:
+        case .promptWithdrawnRemote:
             return ("Consent.Wall.Notice.WithdrawnRemote", true)
         default:
             return nil
@@ -413,21 +370,21 @@ public enum SGCustomerSyncPreviewScenario: String, CaseIterable {
         }
     }
 
-    /// The withdraw confirmation's inputs: unsent Tasks changes (nil = unknown), the build's mode, a binding here.
-    public var withdrawal: (unsent: Int?, optional: Bool, linked: Bool)? {
+    /// The withdraw confirmation's inputs: unsent Tasks changes (nil = unknown), a binding here.
+    public var withdrawal: (unsent: Int?, linked: Bool)? {
         switch self {
         case .withdrawUnsentOne:
-            return (1, false, true)
+            return (1, true)
         case .withdrawUnsentFew:
-            return (3, false, true)
+            return (3, true)
         case .withdrawUnsentMany:
-            return (5, false, true)
+            return (5, true)
         case .withdrawUnsentUnknown:
-            return (nil, false, true)
-        case .withdrawOptional:
-            return (0, true, true)
+            return (nil, true)
+        case .withdrawNothingUnsent:
+            return (0, true)
         case .withdrawUnlinked:
-            return (0, false, false)
+            return (0, false)
         default:
             return nil
         }

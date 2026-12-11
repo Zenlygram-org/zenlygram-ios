@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Näytä välilehtien nimet";
 
 "Settings.Folders.BottomTab" = "Kansiot alhaalla";
-"Settings.Folders.BottomTabStyle" = "Alhaalla olevien kansioiden tyyli";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Piilota \"%@\"";
 "Settings.Folders.RememberLast" = "Avaa viimeisin kansio";
@@ -77,12 +72,9 @@
 "ProxySettings.UseSystemDNS" = "Käytä järjestelmän DNS:ää";
 "ProxySettings.UseSystemDNS.Notice" = "Käytä järjestelmän DNS:ää ohittaaksesi aikakatkaisun, jos sinulla ei ole pääsyä Google DNS:ään";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Et **tarvitse** %@!";
 "Common.RestartRequired" = "Uudelleenkäynnistys vaaditaan";
 "Common.RestartNow" = "Käynnistä uudelleen nyt";
 "Common.OpenTelegram" = "Avaa Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premiumia ei voi ostaa Zenlygramissa.";
 "Common.StarsUnavailable" = "Telegram Starsia ei voi ostaa Zenlygramissa.";
 "Common.UpdateOS" = "iOS päivitys vaaditaan";
 
@@ -90,7 +82,6 @@
 "Auth.AccountBackupReminder" = "Varmista, että sinulla on varmuuskopio pääsymenetelmästä. Pidä SIM tekstiviestejä varten tai ylimääräinen istunto kirjautuneena välttääksesi lukkiutumisen.";
 "Auth.UnofficialAppCodeTitle" = "Koodin voi saada vain virallisella sovelluksella";
 
-"Settings.SmallReactions" = "Pienet reaktiot";
 "Settings.HideReactions" = "Piilota reaktiot";
 
 "ContextMenu.SaveToCloud" = "Tallenna Pilveen";
@@ -170,45 +161,11 @@
 "SessionBackup.RemoveFromApp.Title" = "Poista tili sovelluksesta?";
 "SessionBackup.RemoveFromApp.Text" = "%@ istunto POISTETAAN Zenlygramista! Istunto pysyy aktiivisena, joten voit palauttaa sen myöhemmin.";
 
-"MessageFilter.Title" = "Viestisuoja";
-"MessageFilter.SubTitle" = "Poista häiriötekijät ja vähennä näkyvyyttä viesteistä, jotka sisältävät alla olevia avainsanoja.\nAvainsanat ovat erikoismerkkien suhteen herkkiä.";
-"MessageFilter.Keywords.Title" = "Avainsanat";
-"MessageFilter.InputPlaceholder" = "Syötä avainsana";
-
-"InputToolbar.Title" = "Muotoilupaneeli";
-
-"Notifications.MentionsAndReplies.Title" = "@Maininnat ja vastaukset";
-"Notifications.MentionsAndReplies.value.default" = "Oletus";
-"Notifications.MentionsAndReplies.value.silenced" = "Mykistetty";
-"Notifications.MentionsAndReplies.value.disabled" = "Ei käytössä";
-"Notifications.PinnedMessages.Title" = "Kiinnitetyt viestit";
-"Notifications.PinnedMessages.value.default" = "Oletus";
-"Notifications.PinnedMessages.value.silenced" = "Mykistetty";
-"Notifications.PinnedMessages.value.disabled" = "Ei käytössä";
-
-
-"PayWall.Text" = "Tehostettu Pro-ominaisuuksilla";
-
-"PayWall.SessionBackup.Title" = "Istunnon varmuuskopio";
-"PayWall.SessionBackup.Notice" = "Palauta istunnot salatusta paikallisesta Apple Keychain -varmuuskopiosta.";
-
-"PayWall.MessageFilter.Title" = "Viestisuodatin";
-"PayWall.MessageFilter.Notice" = "Vähennä roskapostin, mainosten ja ärsyttävien viestien näkyvyyttä.";
-
-"PayWall.Notifications.Title" = "Poista @maininnat ja vastaukset käytöstä";
-"PayWall.Notifications.Notice" = "Piilota tai mykistä ei-tärkeitä ilmoituksia.";
-
-"PayWall.InputToolbar.Title" = "Muotoilupaneeli";
-"PayWall.InputToolbar.Notice" = "Säästä aikaa valmistellessasi julkaisuja paneelilla juuri näppäimistösi yläpuolella.";
-
-"PayWall.AppIcons.Title" = "Ainutlaatuiset sovelluskuvakkeet";
-"PayWall.AppIcons.Notice" = "Mukauta Zenlygramin ulkoasu aloitusnäytölläsi.";
 
 "PayWall.About.Title" = "Tietoja Zenlygram Prosta";
 "PayWall.About.Notice" = "Zenlygram on avoimen lähdekoodin Telegram-sovellus, joka kunnioittaa yksityisyyttäsi eikä lisää omia mainoksia tai seurantaa. Sen pitäminen ajan tasalla Telegramin kuukausittaisten päivitysten kanssa vaatii aikaa ja laitteistoa, ja Zenlygram Pro kattaa tämän työn.\n\nKaikki muu Zenlygramissa pysyy ilmaisena.";
 
 "PayWall.RestorePurchases" = "Palauta ostot";
-"PayWall.Terms" = "Käyttöehdot";
 "PayWall.Privacy" = "Tietosuojakäytäntö";
 
 "PayWall.Button.OpenPro" = "Käytä Pro-ominaisuuksia";
@@ -217,7 +174,3 @@
 "PayWall.Button.Validating" = "Vahvistetaan…";
 "PayWall.Button.PaymentsUnavailable" = "Maksut eivät saatavilla";
 "PayWall.Button.ContactingAppStore" = "Otetaan yhteyttä App Storeen...";
-
-"Paywall.Error.Title" = "Virhe";
-"PayWall.ValidationError" = "Vahvistusvirhe";
-"PayWall.ValidationError.TryAgain" = "Ostovahvistuksessa tapahtui jokin virhe. Ei hätää! Yritä palauttaa ostot hieman myöhemmin.";

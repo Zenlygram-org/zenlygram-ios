@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Mostra nomi tab";
 
 "Settings.Folders.BottomTab" = "Cartelle in basso";
-"Settings.Folders.BottomTabStyle" = "Stile cartelle in basso";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Zenlygram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Nascondi \"%@\"";
 "Settings.Folders.RememberLast" = "Apri l'ultima cartella";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Usa DNS di sistema";
 "ProxySettings.UseSystemDNS.Notice" = "Usa DNS di sistema per bypassare il timeout se non hai accesso al DNS di Google";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "**Non hai bisogno** di %@!";
 "Common.RestartRequired" = "Riavvio richiesto";
 "Common.RestartNow" = "Riavvia Adesso";
 "Common.OpenTelegram" = "Apri Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium non è acquistabile in Zenlygram.";
 "Common.StarsUnavailable" = "Le Telegram Stars non sono acquistabili in Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Assicurati di avere un metodo di accesso di backup. Tieni una SIM per gli SMS o delle sessioni aperte su altri dispositivi per evitare di essere bloccato fuori.";
 "Auth.UnofficialAppCodeTitle" = "Puoi ottenere il codice solo con l'applicazione ufficiale";
 
-"Settings.SmallReactions" = "Reazioni piccole";
 "Settings.HideReactions" = "Nascondi Reazioni";
 
 "ContextMenu.SaveToCloud" = "Salva sul cloud";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Forza Microfono Dispositivo";
 "Settings.forceBuiltInMic.Notice" = "Se abilitato, l'app utilizzerà solo il microfono del dispositivo anche se sono collegate le cuffie.";
-
-"Settings.hideChannelBottomButton" = "Nascondi Pannello Inferiore del Canale";
 
 "Settings.CallConfirmation" = "Conferma di chiamata";
 "Settings.CallConfirmation.Notice" = "Zenlygram chiederà la tua conferma prima di effettuare una chiamata.";

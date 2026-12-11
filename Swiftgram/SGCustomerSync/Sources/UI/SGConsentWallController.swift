@@ -7,18 +7,19 @@ import TelegramPresentationData
 import SGSwiftUI
 import SGCustomerSyncCore
 
-/// Zenlygram — the data-consent wall of one account (design 40 §5.1): a global overlay of the account's own root
-/// `NavigationController`, hosting the SwiftUI wall (`SGConsentWallRoot`) the way `LegacySwiftUIController` hosts its
-/// views (that class is final, so this is a `LegacyController` of its own).
+/// Zenlygram — the data-consent prompt of one account (design 40 §5.1): a global overlay of the account's own root
+/// `NavigationController`, hosting the SwiftUI prompt (`SGConsentWallRoot`) the way `LegacySwiftUIController` hosts
+/// its views (that class is final, so this is a `LegacyController` of its own). The user closes it with the close
+/// glyph or "I don't agree" (a decline), or "I agree".
 ///
-/// - Opaque and full screen: what blocks the app is this view, not `blockInteraction` (global overlays ignore it).
+/// - Opaque and full screen: what covers the app is this view, not `blockInteraction` (global overlays ignore it).
 ///   VoiceOver stays inside it (the opaque-overlay flags hide what is under it; `accessibilityViewIsModal`).
-/// - It cannot be dismissed by anything but its presenter: `dismiss(completion:)` and `dismiss(animated:completion:)`
-///   are ignored unless `dismissForPresenter(token:)` armed them with the presenter's token. That defeats the generic
-///   "dismiss every global overlay" paths (`tg://sharestory?session=…`, `OpenResolvedUrl`); a container removed
-///   anyway is presented again by the presenter (`rootOverlaysChanged`).
-/// - The wall's own pages (decline, rights, My data, deletion) live inside it, so nothing of the app is presented
-///   above it; alerts go to the window.
+/// - Only its presenter takes it down: `dismiss(completion:)` and `dismiss(animated:completion:)` are ignored unless
+///   `dismissForPresenter(token:)` armed them with the presenter's token. That defeats the generic "dismiss every
+///   global overlay" paths (`tg://sharestory?session=…`, `OpenResolvedUrl`); a container removed anyway is not a
+///   decision, and the presenter clears its entry (`rootOverlaysChanged`).
+/// - The prompt's own pages (the consent text, the rights, My data, deletion) live inside it, so nothing of the app
+///   is presented above it; alerts go to the window.
 /// - The account root's safe insets reach the SwiftUI content through the model (the hosting view ignores the
 ///   safe area, as `SGSwiftUIView` content does).
 final class SGConsentWallController: LegacyController {
@@ -32,11 +33,11 @@ final class SGConsentWallController: LegacyController {
         super.init(presentation: .custom, theme: presentationData.theme, strings: presentationData.strings)
         self.statusBar.statusBarStyle = presentationData.theme.rootController.statusBarStyle.style
         // Opaque: the account root hides the accessibility elements of everything under a global overlay that says
-        // so (both iPad columns included), so VoiceOver cannot reach the app behind the wall.
+        // so (both iPad columns included), so VoiceOver cannot reach the app behind the prompt.
         self.isOpaqueWhenInOverlay = true
         self.blocksBackgroundWhenInOverlay = true
 
-        let hosting = UIHostingController(rootView: SGConsentWallRoot(model: model), ignoreSafeArea: true)
+        let hosting = SGSafeAreaIgnoringHostingController(rootView: SGConsentWallRoot(model: model))
         hosting.overrideUserInterfaceStyle = presentationData.theme.overallDarkAppearance ? .dark : .light
         hosting.view.backgroundColor = UIColor.systemGroupedBackground
         hosting.view.accessibilityViewIsModal = true

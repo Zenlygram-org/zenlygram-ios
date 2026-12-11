@@ -1,4 +1,3 @@
-import SGStrings
 import Foundation
 import Foundation
 import UIKit
@@ -1521,7 +1520,6 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
     let present: (ViewController) -> Void
     let push: (ViewController) -> Void
     let selectProduct: (String) -> Void
-    let buy: () -> Void
     let updateIsFocused: (Bool) -> Void
     let copyLink: (String) -> Void
     let shareLink: (String) -> Void
@@ -1541,7 +1539,6 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
         present: @escaping (ViewController) -> Void,
         push: @escaping (ViewController) -> Void,
         selectProduct: @escaping (String) -> Void,
-        buy: @escaping () -> Void,
         updateIsFocused: @escaping (Bool) -> Void,
         copyLink: @escaping (String) -> Void,
         shareLink: @escaping (String) -> Void
@@ -1560,7 +1557,6 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
         self.present = present
         self.push = push
         self.selectProduct = selectProduct
-        self.buy = buy
         self.updateIsFocused = updateIsFocused
         self.copyLink = copyLink
         self.shareLink = shareLink
@@ -2004,7 +2000,6 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
             let present = context.component.present
             let push = context.component.push
             let selectProduct = context.component.selectProduct
-            let buy = context.component.buy
             let updateIsFocused = context.component.updateIsFocused
             
             let layoutOptions = {
@@ -2253,29 +2248,14 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                             }
 
                             let isPremium = state?.isPremium == true
-                            var buttonText: String = "" // MARK: Swiftgram
-                            // Zenlygram — App Store builds don't sell Premium: the perk sheet only offers OK.
-                            if isPremium || GlobalExperimentalSettings.isAppStoreBuild {
-                                buttonText = strings.Common_OK
-                            } else {
-                                if state?.isAnnual == true {
-                                    buttonText = strings.Premium_SubscribeForAnnual(state?.price ?? "—").string
-                                } else if state?.isBiannual == true {
-                                    buttonText = strings.Premium_SubscribeForBiannual(state?.price ?? "—").string
-                                } else {
-                                    buttonText = strings.Premium_SubscribeFor(state?.price ?? "–").string
-                                }
-                                // MARK: Swiftgram
-                                buttonText = i18n("Common.OpenTelegram", strings.baseLanguageCode)
-                            }
+                            // Zenlygram — no build of this app sells Telegram Premium: the perk sheet only offers OK,
+                            // and OK only closes it.
+                            let buttonText = strings.Common_OK
                             
                             var dismissImpl: (() -> Void)?
                             let controller = PremiumLimitsListScreen(context: accountContext, subject: demoSubject, source: .intro(state?.price), order: state?.configuration.perks, buttonText: buttonText, isPremium: isPremium, forceDark: forceDark)
-                            controller.action = { [weak state] in
+                            controller.action = {
                                 dismissImpl?()
-                                if state?.isPremium == false && !GlobalExperimentalSettings.isAppStoreBuild {
-                                    buy()
-                                }
                             }
                             controller.disposed = {
                                 updateIsFocused(false)
@@ -2493,27 +2473,14 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
                                 }
                                 
                                 
-                                let buttonText: String
-                                // Zenlygram — App Store builds don't sell Premium: the perk sheet only offers OK.
-                                if isPremium || GlobalExperimentalSettings.isAppStoreBuild {
-                                    buttonText = strings.Common_OK
-                                } else {
-                                    if state?.isAnnual == true {
-                                        buttonText = strings.Premium_SubscribeForAnnual(state?.price ?? "—").string
-                                    } else if state?.isBiannual == true {
-                                        buttonText = strings.Premium_SubscribeForBiannual(state?.price ?? "—").string
-                                    } else {
-                                        buttonText = strings.Premium_SubscribeFor(state?.price ?? "–").string
-                                    }
-                                }
+                                // Zenlygram — no build of this app sells Telegram Premium: the perk sheet only offers OK,
+                                // and OK only closes it.
+                                let buttonText = strings.Common_OK
                                 
                                 var dismissImpl: (() -> Void)?
                                 let controller = PremiumLimitsListScreen(context: accountContext, subject: demoSubject, source: .intro(state?.price), order: state?.configuration.businessPerks, buttonText: buttonText, isPremium: isPremium, forceDark: forceDark)
-                                controller.action = { [weak state] in
+                                controller.action = {
                                     dismissImpl?()
-                                    if state?.isPremium == false && !GlobalExperimentalSettings.isAppStoreBuild {
-                                        buy()
-                                    }
                                 }
                                 controller.disposed = {
                                     updateIsFocused(false)
@@ -3165,13 +3132,11 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     
                     let hadProducts = strongSelf.products != nil
                     var products: [PremiumProduct] = []
+                    // Zenlygram — no build of this app sells Telegram Premium: a plan is listed only with a StoreKit
+                    // product (none ever loads here), never with Telegram's server/card price (3.1.1).
                     for option in promoConfiguration.premiumProductOptions {
                         if let product = availableProducts.first(where: { $0.id == option.storeProductId }), product.isSubscription {
                             products.append(PremiumProduct(option: option, storeProduct: product))
-                        } else if !GlobalExperimentalSettings.isAppStoreBuild {
-                            // Zenlygram — App Store builds never list a plan without a StoreKit product, so no
-                            // Telegram server/card price is ever shown (3.1.1).
-                            products.append(PremiumProduct(option: option, storeProduct: nil))
                         }
                     }
                                         
@@ -3264,13 +3229,9 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 return
             }
 
-            // MARK: Swiftgram
-            // Zenlygram — App Store builds never steer to buying Premium elsewhere (3.1.3); the purchase button is
-            // hidden there, so only a received gift code reaches this point.
-            if !GlobalExperimentalSettings.isAppStoreBuild, let context = self.screenContext.context {
-                let alertController = textAlertController(context: context, title: i18n("Common.OpenTelegram", presentationData.strings.baseLanguageCode), text: i18n("Common.UseTelegramForPremium", presentationData.strings.baseLanguageCode), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
-                self.present(alertController)
-            }
+            // MARK: Zenlygram — Telegram Premium is not sold in this app and nothing points to buying it
+            // elsewhere (3.1.1 / 3.1.3): only a received gift code is applied, above. Upstream's purchase
+            // flow stays commented out.
 
             /*
             guard let inAppPurchaseManager = self.screenContext.inAppPurchaseManager,
@@ -3729,9 +3690,6 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                         selectProduct: { [weak state] productId in
                             state?.selectProduct(productId)
                         },
-                        buy: { [weak state] in
-                            state?.buy()
-                        },
                         updateIsFocused: { [weak state] isFocused in
                             state?.updateIsFocused(isFocused)
                         },
@@ -3818,21 +3776,16 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 }
             }
             
+            // Zenlygram — no build of this app sells Telegram Premium (3.1.1 / 3.1.3), and `buy()` only applies a
+            // received gift code: the bottom button exists for an unused gift code alone, in every build. Of upstream's
+            // title chain below only the gift title is reachable; its sign-up, upgrade and subscribe titles never show.
             var buttonIsHidden = true
-            if !state.justBought {
-                if isUnusedGift {
-                    buttonIsHidden = false
-                } else if GlobalExperimentalSettings.isAppStoreBuild {
-                    // Zenlygram — no Premium purchase / upgrade CTA in App Store builds (3.1.1/3.1.3).
-                } else if state.canUpgrade {
-                    buttonIsHidden = false
-                } else if !(state.isPremium ?? false) {
-                    buttonIsHidden = false
-                }
+            if !state.justBought && isUnusedGift {
+                buttonIsHidden = false
             }
             
             if !buttonIsHidden {
-                var buttonTitle: String = "" // MARK: Swiftgram
+                let buttonTitle: String
                 var buttonSubtitle: String?
                 if case let .auth(price, days) = context.component.source {
                     buttonTitle = environment.strings.Premium_Week_SignUp(price).string
@@ -3847,8 +3800,13 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 } else if isUnusedGift {
                     buttonTitle = environment.strings.Premium_Gift_ApplyLink
                 } else if state.isPremium == true && state.canUpgrade {
-                    // MARK: Swiftgram
-                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode)
+                    if state.isAnnual {
+                        buttonTitle = environment.strings.Premium_UpgradeForAnnual(state.price ?? "—").string
+                    } else if state.isBiannual {
+                        buttonTitle = environment.strings.Premium_UpgradeForBiannual(state.price ?? "—").string
+                    } else {
+                        buttonTitle = environment.strings.Premium_UpgradeFor(state.price ?? "—").string
+                    }
                 } else {
                     if state.isAnnual {
                         buttonTitle = environment.strings.Premium_SubscribeForAnnual(state.price ?? "—").string
@@ -3857,8 +3815,6 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                     } else {
                         buttonTitle = environment.strings.Premium_SubscribeFor(state.price ?? "–").string
                     }
-                    // MARK: Swiftgram
-                    buttonTitle = i18n("Common.OpenTelegram", environment.strings.baseLanguageCode)
                 }
                 
                 let controller = environment.controller

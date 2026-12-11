@@ -13,7 +13,7 @@ import Foundation
 ///   (`SGConsentStore.normaliseAfterConsentStale`), so clearance is `[]` and auto-link stops until a
 ///   NEW grant — whose `decided_at` is later than the drop.
 /// - `reason: account_erased` (core sends it with the 401) is a completed erasure: the local erase
-///   of §11.4, with no network call, and the deleted notice.
+///   of §11.4, with no network call.
 /// - 409 `consent_stale` on `/bind/start` (automatic or manual) normalises the grant it carried the
 ///   same way.
 ///

@@ -27,8 +27,9 @@ import SGEntitlement
 // its Undo toast is committed first so the UI never offers an Undo the repository no longer honours).
 //
 // Gate policy: only creating (quick-add task, new list, re-creating a vanished task, import) passes
-// `sgEntitlementGate(.createTask)`. Editing, completing, sharing, answering invitations, leaving,
-// deleting and Undo are never gated.
+// `tasksCreateGate` — in a build that sells, `sgEntitlementGate(.createTask)`; a build that sells nothing
+// has no gate. Editing, completing, sharing, answering invitations, leaving, deleting and Undo are never
+// gated.
 //
 // R4 (design 30 §5.6): the state also carries the account's cut-over (the sync coordinator's) and the
 // consent hold of `phaseRefinement`; while the hold makes the board read-only, every change here
@@ -74,15 +75,6 @@ func tasksPushLinkAccountController(context: AccountContext, accountPeerId: Int6
     ))
 }
 
-extension SGTasksCloudRepository {
-    /// wf15 §8.3: the server has spoken wire 5 for this account (`server_wire` meta ≥ 5), read for the
-    /// owner's texts (the `_noNote` variants otherwise). A wire-4 build never sees it.
-    var isServerWire5Now: Bool {
-        return self.onQueue { (try? self.store.map { try Self.isServerWire5($0) }) ?? false }
-    }
-
-}
-
 /// The owner's state word (`tasks_assign_state_*`) for a Masʼul state (wf15 §4.3).
 func tasksAssigneeStateWord(_ state: TasksAssigneeDisplayState, l10n: SGTasksL10n) -> String {
     switch state {
@@ -94,8 +86,6 @@ func tasksAssigneeStateWord(_ state: TasksAssigneeDisplayState, l10n: SGTasksL10
         return l10n.tasks_assign_state_sent
     case .accepted:
         return l10n.tasks_assign_state_accepted
-    case .done:
-        return l10n.tasks_assign_state_done
     case .completed:
         return l10n.tasks_assign_state_completed
     case .declined:
@@ -119,7 +109,7 @@ func tasksAssigneeStateWord(_ state: TasksAssigneeDisplayState, l10n: SGTasksL10
 /// contact names (`TasksPeerNameResolver`), the mapped device rows with their owner-entered
 /// assignees (the legacy assignee offer of §7.2 and its `remaining`, `SGTasksLocalMarkers`), the
 /// durable sent set of §7.4 (`sgtasks.legacyAssignees.sent.<accountPeerId>`, cloud task ids,
-/// written before a Yuborish enqueues its request) and whether the server speaks wire 5.
+/// written before a Yuborish enqueues its request).
 final class TasksAssignmentCoordinator {
     let context: AccountContext
     let repository: SGTasksCloudRepository
@@ -184,10 +174,6 @@ final class TasksAssignmentCoordinator {
         SGTasksLocalMarkers.unmarkLegacySent(taskId.rawValue, defaults: self.markerDefaults, accountPeerId: self.accountPeerId)
     }
 
-    var serverSupportsNote: Bool {
-        return self.repository.isServerWire5Now
-    }
-
     /// Re-reads the device rows and the mappings (the slow half of the offer).
     func refreshDeviceAssignees() {
         self.legacyDeviceFacts = self.repository.legacyDeviceFacts()
@@ -248,7 +234,7 @@ final class TasksAssignmentCoordinator {
             return
         }
         let l10n = self.l10n
-        let text = self.serverSupportsNote ? l10n.tasks_assign_explainer_text : l10n.tasks_assign_explainer_text_noNote
+        let text = l10n.tasks_assign_explainer_text
         let explainerKey = self.explainerKey
         present(textAlertController(context: self.context, title: l10n.tasks_assign_explainer_title, text: text, actions: [
             TextAlertAction(type: .defaultAction, title: l10n.tasks_assign_explainer_ok, action: {
@@ -529,10 +515,9 @@ final class TasksCloudBoardPresenter {
         let offer = self.assignment.refreshLegacyOffer()
         let legacyDeviceAssignees = offer.deviceAssignees
         let legacySentTaskIds = self.assignment.legacySentTaskIds
-        let serverSupportsNote = self.assignment.serverSupportsNote
         self.updateState { state in
             state.update(cloud: cloud, isLinked: isLinked, now: Date(), isConsentWithdrawn: readOnly == .withdrawn)
-            state.updateAssignmentFacts(legacyDeviceAssignees: legacyDeviceAssignees, legacySentTaskIds: legacySentTaskIds, serverSupportsNote: serverSupportsNote)
+            state.updateAssignmentFacts(legacyDeviceAssignees: legacyDeviceAssignees, legacySentTaskIds: legacySentTaskIds)
         }
         // The names of every Masʼul on the board and of everyone who assigned a task to the user —
         // the accepted rows' owners and the provisional rows' senders (contacts only; the rest stay

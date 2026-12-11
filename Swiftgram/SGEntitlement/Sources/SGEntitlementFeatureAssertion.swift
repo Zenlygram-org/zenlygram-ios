@@ -1,5 +1,9 @@
 import Foundation
 
+// The only caller is Lenta's sign-in (`SGFeedEntitlementBridge`), and a Lenta build always sells
+// (//Telegram:paymentsSetting covers --enableLenta), so this exchange is compiled only with
+// `SG_PAYMENTS`. A build that sells nothing never asks the server for an assertion.
+#if SG_PAYMENTS
 /// Zenlygram — a one-time assertion that a separate first-party service accepts as proof of the
 /// Telegram account linked on this device.
 ///
@@ -54,3 +58,4 @@ extension SGEntitlement {
         }
     }
 }
+#endif

@@ -31,6 +31,11 @@ public protocol ChatListController: ViewController {
     
     func activateEdit()
     func openEmojiStatusSetup()
+
+    // MARK: Zenlygram — Secret Vault: the "Open Secret Vault" row of Settings ▸ Zenlygram ▸ Secret Vault, called on
+    // the root chat list (the Chats tab). Asks for the vault PIN over `host`, then shows the vault list above the
+    // Chats tab, as holding the "Chats" title does. Does nothing while the vault is off.
+    func sgOpenSecretVault(from host: ViewController)
 }
 
 public protocol CommunityViewScreen: ViewController {

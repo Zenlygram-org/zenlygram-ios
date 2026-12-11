@@ -9,15 +9,15 @@ import SGEntitlement
 import SGCustomerSyncCore
 
 extension SGCustomerSync {
-    /// The data-consent wall of the account in `context` (design 40 §5.1), called by `AuthorizedApplicationContext.init`
+    /// The data-consent prompt of the account in `context` (design 40 §5.1), called by `AuthorizedApplicationContext.init`
     /// right after the account's root controllers were added, before `isReady` is set. Synchronous and local only —
     /// the consent store, the session item and the bundled texts, never the network (I1, owner exception O1).
     ///
-    /// When the wall policy (§4.6) asks, the wall is presented as a global overlay of `rootController` (it dies with
-    /// that root on an account switch and covers both iPad columns) and its `ready` is returned, so the first visible
-    /// frame already holds it; otherwise `.single(true)`. From then on the account is re-evaluated on every change of
-    /// its consent, its binding, protected data and the app's activity: a required build presents and dismisses on
-    /// every change; an optional build prompts at most once per attach (a later change never prompts at once).
+    /// When the prompt policy (§4.6) asks and the timing allows (`SGOptionalPromptTiming`), the prompt is presented as
+    /// a global overlay of `rootController` (it dies with that root on an account switch and covers both iPad columns)
+    /// and its `ready` is returned, so the first visible frame already holds it; otherwise `.single(true)`. From then
+    /// on the account is re-evaluated on every change of its consent, its binding, protected data and the app's
+    /// activity; it is prompted at most once per attach (a later change never prompts at once).
     public func attachRoot(context: AccountContext, rootController: NavigationController) -> Signal<Bool, NoError> {
         assert(Thread.isMainThread)
         self.ensureLoaded()
@@ -27,8 +27,8 @@ extension SGCustomerSync {
         return self.consentWallPresenter.attach(context: context, rootController: rootController)
     }
 
-    /// While a hold exists the account's wall is not presented; it is when the last hold is disposed (design 40
-    /// §5.1 step 5). The Settings deletion screen holds it so its done state stays visible.
+    /// While a hold exists the account's prompt is not presented (design 40 §5.1 step 5). The Settings deletion screen
+    /// holds it from its confirmation until Done, so nothing covers its done state.
     public func holdWall(accountPeerId: Int64) -> Disposable {
         assert(Thread.isMainThread)
         guard self.isActive else {
@@ -75,7 +75,7 @@ extension SGCustomerSync {
     }
 }
 
-/// Zenlygram — presents, updates and takes down every account's consent wall (design 40 §5.1–5.2). Main queue.
+/// Zenlygram — presents, updates and takes down every account's consent prompt (design 40 §5.1–5.2). Main queue.
 ///
 /// Each attached account root has an entry `{account, root (weak), wall?, token, holds}`. A decision is made from
 /// local state only (`SGConsentWallPolicy.decide`) and a normalisation (`granted → needs_reconsent`) is persisted only
@@ -90,20 +90,16 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         var model: SGConsentWallViewModel?
         var wall: SGConsentWallController?
         var token = UUID()
-        /// Optional builds: this attach's one prompt was decided (shown, or not needed).
+        /// This attach's one prompt was decided (shown, or not needed).
         var promptDecided = false
-        /// Optional builds: Vazifalar was opened in this attach, so the account's FIRST prompt (state `none`) may be
-        /// shown (wf15 §6.2, D1); false at attach. The other prompts keep the attach timing (`SGOptionalPromptTiming`).
+        /// Vazifalar was opened in this attach, so the account's FIRST prompt (state `none`) may be shown (wf15 §6.2,
+        /// D1); false at attach. The other prompts keep the attach timing (`SGOptionalPromptTiming`).
         var promptArmed = false
         /// Give consent from Settings: the prompt stays until the user decides.
         var isForcedPrompt = false
-        /// The wall shows the deleted notice it found (the stored one is removed once shown, §4.4) until it goes.
-        var showsDeletedNotice = false
-        var deletedNoticeCleared = false
         /// `presentOverlay` is running (it reports overlay changes synchronously).
         var isPresenting = false
         let identity = MetaDisposable()
-        let accounts = MetaDisposable()
 
         init(accountPeerId: Int64, tg: Int64) {
             self.accountPeerId = accountPeerId
@@ -112,11 +108,10 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
 
         deinit {
             self.identity.dispose()
-            self.accounts.dispose()
         }
     }
 
-    /// The raiser of a root's in-call bar while a wall is up (the app-update block is the other one).
+    /// The raiser of a root's in-call bar while a prompt is up (the app-update block is the other one).
     static let inCallBarRaiser = "zg.consent.wall"
 
     private var entries: [Int64: Entry] = [:]
@@ -140,7 +135,7 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
             entry = existing
         } else {
             if let existing = self.entries[accountPeerId] {
-                // The account has a new root (it became primary again): the old root's wall goes with it.
+                // The account has a new root (it became primary again): the old root's prompt goes with it.
                 self.dismiss(existing)
             }
             entry = Entry(accountPeerId: accountPeerId, tg: context.account.peerId.id._internalGetInt64Value())
@@ -193,19 +188,15 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
     }
 
     /// The first open of Vazifalar (wf15 §6.2, D1 "bir marta"): from now on this attach may show the account's first
-    /// prompt (state `none`), which no longer goes up at attach in an optional build. Evaluates at once and returns
-    /// whether a prompt is now up. Required builds never call this (`SGCustomerSync.tasksPromptIfUndecided`); an account
-    /// whose root is not attached has nothing to arm. By account id so the app-side test can drive it.
+    /// prompt (state `none`), which does not go up at attach. Evaluates at once and returns whether a prompt is now up.
+    /// An account whose root is not attached has nothing to arm. By account id so the app-side test can drive it.
     func armFirstPrompt(accountPeerId: Int64) -> Bool {
         guard let entry = self.entries[accountPeerId], entry.rootController != nil else {
             return false
         }
         entry.promptArmed = true
         self.evaluate(entry)
-        guard entry.wall != nil, let model = entry.model, case .prompt = model.kind else {
-            return false
-        }
-        return true
+        return entry.wall != nil && entry.model != nil
     }
 
     // MARK: - SGConsentWallPresenting
@@ -221,7 +212,7 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         return self.entries[accountPeerId]?.wall
     }
 
-    /// The wall (or prompt) up on `rootController`, whichever account it belongs to (`callScreenPlacement`).
+    /// The prompt up on `rootController`, whichever account it belongs to (`callScreenPlacement`).
     func wallController(over rootController: NavigationController) -> ViewController? {
         for entry in self.entries.values where entry.rootController === rootController {
             if let wall = entry.wall {
@@ -231,22 +222,17 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         return nil
     }
 
-    /// The account root's global overlays changed: a wall taken down by anything but its presenter is presented again
-    /// (the same screen, a new token). A prompt that disappeared is not a decision and is not asked again.
+    /// The account root's global overlays changed: a prompt taken down by anything but its presenter is not a decision
+    /// and is not asked again in this attach; its entry is cleared.
     func rootOverlaysChanged(accountPeerId: Int64) {
-        guard let entry = self.entries[accountPeerId], !entry.isPresenting, let wall = entry.wall, let root = entry.rootController, let model = entry.model else {
+        guard let entry = self.entries[accountPeerId], !entry.isPresenting, let wall = entry.wall, let root = entry.rootController else {
             return
         }
         if root.globalOverlayControllers.contains(where: { $0 === wall }) {
             return
         }
         entry.wall = nil
-        switch model.kind {
-        case .wall, .textUnavailable:
-            self.present(entry, kind: model.kind, facts: SGCustomerFlows.facts(accountPeerId: entry.accountPeerId, tg: entry.tg))
-        case .prompt:
-            self.dismiss(entry)
-        }
+        self.dismiss(entry)
     }
 
     // MARK: - Deciding
@@ -293,7 +279,7 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
 
     private func evaluate(_ entry: Entry) {
         guard entry.rootController != nil else {
-            // The root is gone (logout, account switch): its wall went with it.
+            // The root is gone (logout, account switch): its prompt went with it.
             self.dismiss(entry)
             if self.entries[entry.accountPeerId] === entry {
                 self.entries[entry.accountPeerId] = nil
@@ -302,87 +288,63 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         }
         let sync = SGCustomerSync.shared
         let loaded = sync.loaded()
-        guard case .active = loaded.activation, let texts = loaded.texts, let mode = loaded.config.mode else {
+        guard case .active = loaded.activation, let texts = loaded.texts else {
             self.dismiss(entry)
             return
         }
         let facts = SGCustomerFlows.facts(accountPeerId: entry.accountPeerId, tg: entry.tg)
-        let decision = SGConsentWallPolicy.decide(SGCustomerFlows.wallInputs(facts: facts, mode: mode, texts: texts, operatorValues: loaded.config.operatorValues))
-        if let notice = decision.normalise, facts != nil, let store = sync.consentStore {
-            _ = store.markNeedsReconsent(tg: entry.tg, notice: notice)
+        let decision = SGConsentWallPolicy.decide(SGCustomerFlows.wallInputs(facts: facts, texts: texts, operatorValues: loaded.config.operatorValues))
+        if let normalise = decision.normalise, facts != nil, let store = sync.consentStore {
+            _ = store.markNeedsReconsent(tg: entry.tg, notice: normalise)
         }
 
-        var kind: SGConsentWallViewModel.Kind?
+        var notice: SGConsentWallNotice?
         switch decision.presentation {
         case .deferred:
             // Nothing can be read: nothing is decided, and what is on screen stays.
             return
         case .none:
-            kind = nil
-        case let .wall(notice):
-            kind = .wall(notice)
-        case let .prompt(notice):
-            kind = .prompt(notice)
-        case .textUnavailable:
-            kind = .textUnavailable
+            notice = nil
+        case let .prompt(asked):
+            notice = asked
         }
-        if mode == .optional {
-            // One prompt per attach (wf15 §6.2): the account's first prompt waits for the first open of Vazifalar
-            // (`armFirstPrompt`), every other prompt is shown at attach or at the first decision after `.deferred`,
-            // never later. A prompt already on screen is updated, not re-decided.
-            let timing = SGConsentWallPresenter.optionalPromptTiming(kind: kind, isWallUp: entry.wall != nil, armed: entry.promptArmed, decided: entry.promptDecided)
-            kind = timing.kind
-            entry.promptDecided = timing.decided
-        }
-        if kind == nil, entry.isForcedPrompt, let facts = facts {
-            kind = .prompt(SGConsentWallPresenter.forcedNotice(facts))
-        }
-        if case .wall(.none)? = kind, entry.showsDeletedNotice {
-            kind = .wall(.deleted)
+        // One prompt per attach (wf15 §6.2): the account's first prompt waits for the first open of Vazifalar
+        // (`armFirstPrompt`), every other prompt is shown at attach or at the first decision after `.deferred`, never
+        // later. A prompt already on screen is updated, not re-decided.
+        let timing = SGConsentWallPresenter.optionalPromptTiming(notice: notice, isWallUp: entry.wall != nil, armed: entry.promptArmed, decided: entry.promptDecided)
+        notice = timing.notice
+        entry.promptDecided = timing.decided
+        if notice == nil, entry.isForcedPrompt, let facts = facts {
+            notice = SGConsentWallPresenter.forcedNotice(facts)
         }
 
-        guard let shown = kind else {
+        guard let shown = notice else {
             self.dismiss(entry)
             return
         }
         if entry.wall != nil, let model = entry.model {
             SGConsentWallPresenter.apply(shown, facts: facts, to: model)
         } else if (self.holds[entry.accountPeerId] ?? 0) == 0 {
-            self.present(entry, kind: shown, facts: facts)
-        }
-        if shown == .wall(.deleted), entry.wall != nil {
-            entry.showsDeletedNotice = true
-            if !entry.deletedNoticeCleared {
-                // "Removed when shown" (design 40 §4.4); this wall keeps showing it while it is up.
-                entry.deletedNoticeCleared = true
-                _ = sync.consentStore?.clearDeletedNotice(tg: entry.tg)
-            }
+            self.present(entry, notice: shown, facts: facts)
         }
     }
 
-    /// An optional build's prompt timing over the policy's answer (`SGOptionalPromptTiming`, wf15 §6.2): the kind to
-    /// show now (nil = nothing, or the prompt waits) and the entry's `promptDecided` after this evaluation. A wall or
-    /// prompt already up keeps its kind (the model is updated in place) and counts as decided. `.prompt(.none)` is the
+    /// The prompt's timing over the policy's answer (`SGOptionalPromptTiming`, wf15 §6.2): the notice of the prompt to
+    /// show now (nil = nothing, or the prompt waits) and the entry's `promptDecided` after this evaluation. A prompt
+    /// already up keeps showing (the model is updated in place) and counts as decided. A prompt with no notice is the
     /// account's first prompt (the policy asks it for state `none` only, row 8).
-    static func optionalPromptTiming(kind: SGConsentWallViewModel.Kind?, isWallUp: Bool, armed: Bool, decided: Bool) -> (kind: SGConsentWallViewModel.Kind?, decided: Bool) {
+    static func optionalPromptTiming(notice: SGConsentWallNotice?, isWallUp: Bool, armed: Bool, decided: Bool) -> (notice: SGConsentWallNotice?, decided: Bool) {
         guard !isWallUp else {
-            return (kind, true)
+            return (notice, true)
         }
         let ask: SGOptionalPromptTiming.Ask
-        switch kind {
-        case .prompt(.none)?:
-            ask = .firstPrompt
-        case .prompt?:
-            ask = .otherPrompt
-        case .wall?, .textUnavailable?, nil:
-            // Not asked of an optional build by the policy; nothing to time.
+        if let asked = notice {
+            ask = asked == SGConsentWallNotice.none ? .firstPrompt : .otherPrompt
+        } else {
             ask = .nothing
         }
         let outcome = SGOptionalPromptTiming.decide(ask: ask, armed: armed, decided: decided)
-        if case .prompt? = kind, !outcome.shows {
-            return (nil, outcome.decided)
-        }
-        return (kind, outcome.decided)
+        return (outcome.shows ? notice : nil, outcome.decided)
     }
 
     /// The prompt Give consent asks for, with the notice of the state it is asked from.
@@ -410,14 +372,14 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
 
     // MARK: - Showing
 
-    private func present(_ entry: Entry, kind: SGConsentWallViewModel.Kind, facts: SGDataConsentFacts?) {
+    private func present(_ entry: Entry, notice: SGConsentWallNotice, facts: SGDataConsentFacts?) {
         defer { self.syncInCallBar(on: entry.rootController) }
-        guard let context = entry.context, let root = entry.rootController, let model = entry.model ?? self.makeModel(entry, context: context, kind: kind) else {
+        guard let context = entry.context, let root = entry.rootController, let model = entry.model ?? self.makeModel(entry, context: context, notice: notice) else {
             SGCustomerLog.log(.wallBuildFailed)
             return
         }
         entry.model = model
-        SGConsentWallPresenter.apply(kind, facts: facts, to: model)
+        SGConsentWallPresenter.apply(notice, facts: facts, to: model)
         let token = UUID()
         entry.token = token
         let wall = SGConsentWallController(model: model, token: token, presentationData: context.sharedContext.currentPresentationData.with { $0 })
@@ -426,25 +388,25 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         root.presentOverlay(controller: wall, inGlobal: true, blockInteraction: false)
         entry.isPresenting = false
 
-        // Telegram's call screens stay above the wall (design 40 §5.1). A call under way when the wall goes up (answered
-        // before the first unlock, or a withdrawal or an ended link during the call) is shown again: the screen the wall
+        // Telegram's call screens stay above the prompt (design 40 §5.1). A call under way when the prompt goes up
+        // (answered before the first unlock, or an ended link during the call) is shown again: the screen the prompt
         // now covers moves above it, a minimised one comes back above it (`callScreenPlacement`). Minimising a 1:1 or
-        // group call later shows the wall with Telegram's in-call bar above it (`syncInCallBar`), and a tap on the bar
-        // brings the call screen back above the wall; a live stream's bar does nothing while the wall is up.
+        // group call later shows the prompt with Telegram's in-call bar above it (`syncInCallBar`), and a tap on the bar
+        // brings the call screen back above the prompt; a live stream's bar does nothing while the prompt is up.
         let isWindowRoot = (context.sharedContext.mainWindow?.viewController as? NavigationController) === root
         if SGConsentWallPresenter.raisesCallScreen(isForcedPrompt: entry.isForcedPrompt, hasActiveCall: context.sharedContext.callManager?.hasActiveCall ?? false, isWindowRoot: isWindowRoot) {
             context.sharedContext.navigateToCurrentCall()
         }
     }
 
-    /// A wall that goes up on the main window's root during a call brings the call screen back above it. Not for the
-    /// prompt the user opened from Settings (it can be dismissed), and not for a root the window does not show yet
-    /// (`attachRoot` runs before AppDelegate installs it; a call is shown on the window's root).
+    /// A prompt that goes up on the main window's root during a call brings the call screen back above it. Not for the
+    /// prompt the user opened from Settings, and not for a root the window does not show yet (`attachRoot` runs before
+    /// AppDelegate installs it; a call is shown on the window's root).
     static func raisesCallScreen(isForcedPrompt: Bool, hasActiveCall: Bool, isWindowRoot: Bool) -> Bool {
         return hasActiveCall && isWindowRoot && !isForcedPrompt
     }
 
-    /// While a wall or prompt is up on `root`, Telegram's in-call bar is drawn above it, so a minimised call stays
+    /// While a prompt is up on `root`, Telegram's in-call bar is drawn above it, so a minimised call stays
     /// one tap away (design 40 §5.1); once the last one on that root is gone, the bar is back at Telegram's place.
     /// Every exit of `present` and `dismiss` calls it.
     private func syncInCallBar(on root: NavigationController?) {
@@ -458,11 +420,8 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
     private func dismiss(_ entry: Entry) {
         defer { self.syncInCallBar(on: entry.rootController) }
         entry.isForcedPrompt = false
-        entry.showsDeletedNotice = false
-        entry.deletedNoticeCleared = false
         entry.model = nil
         entry.identity.set(nil)
-        entry.accounts.set(nil)
         guard let wall = entry.wall else {
             return
         }
@@ -470,9 +429,9 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         wall.dismissForPresenter(token: entry.token)
     }
 
-    private static func apply(_ kind: SGConsentWallViewModel.Kind, facts: SGDataConsentFacts?, to model: SGConsentWallViewModel) {
-        if model.kind != kind {
-            model.kind = kind
+    private static func apply(_ notice: SGConsentWallNotice, facts: SGDataConsentFacts?, to model: SGConsentWallViewModel) {
+        if model.notice != notice {
+            model.notice = notice
         }
         let decidedAt = facts?.decidedAt
         if model.decidedAt != decidedAt {
@@ -488,12 +447,12 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
         }
     }
 
-    /// The wall's screen state: the bundled CURRENT text in all three locales (the language control switches between
+    /// The prompt's screen state: the bundled CURRENT text in all three locales (the language control switches between
     /// them at once), opened in the app language's text locale.
-    private func makeModel(_ entry: Entry, context: AccountContext, kind: SGConsentWallViewModel.Kind) -> SGConsentWallViewModel? {
+    private func makeModel(_ entry: Entry, context: AccountContext, notice: SGConsentWallNotice) -> SGConsentWallViewModel? {
         let sync = SGCustomerSync.shared
         let loaded = sync.loaded()
-        guard let texts = loaded.texts, let mode = loaded.config.mode else {
+        guard let texts = loaded.texts else {
             return nil
         }
         var rendered: [SGConsentLocale: SGConsentRenderedText] = [:]
@@ -501,26 +460,13 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
             rendered[locale] = texts.render(version: texts.currentVersion, locale: locale, operatorValues: loaded.config.operatorValues)
         }
         let languageCode = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
-        let model = SGConsentWallViewModel(kind: kind, mode: mode, texts: rendered, locale: SGConsentLocale.forWall(languageCode: languageCode), privacyPolicyURL: sync.privacyPolicyURL)
-        // A build that cannot sell through the App Store has no subscription to name (a build constant).
-        #if SG_PAYMENTS
-        model.namesSubscription = SGEntitlement.shared.isAppleBackendEnabled
-        #endif
+        let model = SGConsentWallViewModel(notice: notice, texts: rendered, locale: SGConsentLocale.forWall(languageCode: languageCode), privacyPolicyURL: sync.privacyPolicyURL)
         self.wire(model, entry: entry)
 
         // The account line appears when the local read finishes (nothing is sent).
         entry.identity.set((sync.wallIdentity(context: context)
         |> deliverOnMainQueue).startStrict(next: { [weak model] line in
             model?.accountLine = line
-        }))
-        let accountId = context.account.id
-        entry.accounts.set((context.sharedContext.activeAccountsWithInfo
-        |> map { value -> Int in
-            return value.accounts.filter { $0.account.id != accountId }.count
-        }
-        |> distinctUntilChanged
-        |> deliverOnMainQueue).startStrict(next: { [weak model] count in
-            model?.otherAccounts = count
         }))
         return model
     }
@@ -535,7 +481,6 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
             if SGCustomerFlows.grant(tg: tg, text: text) {
                 model.saveFailed = false
                 entry.isForcedPrompt = false
-                entry.showsDeletedNotice = false
                 self.evaluate(entry)
             } else {
                 model.saveFailed = true
@@ -553,18 +498,6 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
             case .failure:
                 model.saveFailed = true
             }
-        }
-        model.actions.logout = { [weak entry, weak model] in
-            guard let entry = entry, let context = entry.context, let model = model else {
-                return
-            }
-            SGCustomerFlows.confirmLogout(context: context, tg: tg, lang: model.lang, isLastAccount: model.otherAccounts == 0, presenter: entry.wall)
-        }
-        model.actions.switchAccount = { [weak entry, weak model] in
-            guard let entry = entry, let context = entry.context, let model = model else {
-                return
-            }
-            SGCustomerFlows.chooseAccount(context: context, lang: model.lang, presenter: entry.wall)
         }
         model.actions.withdraw = { [weak entry, weak model] in
             guard let entry = entry, let context = entry.context, let model = model else {
@@ -596,11 +529,11 @@ final class SGConsentWallPresenter: SGConsentWallPresenting {
             return SGCustomerFlows.deleteModel(context: context, lang: lang, presenter: { [weak entry] in
                 return entry?.wall
             }, holdsWall: false, finished: { [weak self, weak entry] in
-                // Inside the wall, Done returns to the consent page (design 40 §11.4).
+                // Inside the prompt, Done returns to the consent page (design 40 §11.4). The prompt stays up while the
+                // erase lands: the erased account reads as `none`, and a prompt that is up keeps showing.
                 guard let self = self, let entry = entry else {
                     return
                 }
-                entry.showsDeletedNotice = false
                 entry.model?.showConsent()
                 self.evaluate(entry)
             })

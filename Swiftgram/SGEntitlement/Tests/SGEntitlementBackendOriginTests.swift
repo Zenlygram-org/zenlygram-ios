@@ -40,6 +40,15 @@ final class SGEntitlementBackendOriginTests: XCTestCase {
         XCTAssertEqual(value.baseURL.absoluteString, "https://api.zenlygram.org/v1")
     }
 
+    /// What a build ships: `SGConfig.defaultApiUrl` is empty, so a configuration without `api_url` has no
+    /// backend, and the empty default refuses no real host (Make refuses upstream Swiftgram's in every build).
+    func test_theEmptyShippedDefaultRefusesAnEmptyApiUrlAndNoRealHost() throws {
+        XCTAssertNil(SGEntitlementBackendOrigin(apiUrl: "", upstreamDefaultApiUrl: ""))
+        XCTAssertNil(SGEntitlementBackendOrigin(apiUrl: "/", upstreamDefaultApiUrl: ""))
+        let value = try XCTUnwrap(SGEntitlementBackendOrigin(apiUrl: "https://api.zenlygram.org", upstreamDefaultApiUrl: ""))
+        XCTAssertEqual(value.baseURL.absoluteString, "https://api.zenlygram.org/v1")
+    }
+
     func test_trailingSlashesAndLetterCaseNormalize() throws {
         for raw in ["https://api.zenlygram.org/", "https://api.zenlygram.org///", "HTTPS://API.Zenlygram.ORG", "https://API.ZENLYGRAM.ORG/"] {
             let value = try XCTUnwrap(self.origin(raw), raw)

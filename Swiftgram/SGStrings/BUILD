@@ -30,7 +30,8 @@ filegroup(
 # //Telegram:paymentsSetting ships every SGLocalizable.strings without the keys only purchase code reads
 # (paywall, trial, restore, subscription status), listed in payments-only-keys.txt, and without comments. The list is derived
 # from the sources by scripts/payments-strings.py (`list` regenerates it, `check` fails when it is stale
-# or when shipped code names a removed key); the filter below only drops those keys and the comments.
+# or when shipped code names a removed key, `orphans` fails on a key no code of the build that ships it
+# reads); the filter below only drops those keys and the comments.
 SG_LOCALIZABLE_FILES = glob(["Strings/*.lproj/SGLocalizable.strings"])
 
 [genrule(

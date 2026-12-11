@@ -5,7 +5,6 @@ import SGSwiftUI
 import TelegramPresentationData
 import LegacyUI
 import Display
-import BuildConfig
 import SGConfig
 import SGCustomerSyncCore
 import SGEntitlement
@@ -106,7 +105,7 @@ public func sgPayWallController(
             )
         }
     )
-    let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
+    let controller = SGSafeAreaIgnoringHostingController(rootView: swiftUIView)
     legacyController.bind(controller: controller)
 
     return legacyController
@@ -140,20 +139,6 @@ let sgPayWallPrivacyPolicyURL: String? = {
         return nil
     }
     return value
-}()
-
-/// Zenlygram — this build runs the customer-data pipeline in `required` consent mode: an account is
-/// then linked automatically after its consent, which the Link row says instead of "optional"
-/// (`SGPayWallFunnel.linkNoticeKey`). The build config is read only while the pipeline is active, so
-/// the test-only preview never reads it.
-func sgPayWallConsentRequired() -> Bool {
-    return SGPayWallFunnel.consentRequired(pipelineActive: SGCustomerDataGate.shared.isPipelineActive, sgConfigJSON: {
-        sgPayWallBuildSGConfigJSON
-    })
-}
-
-private let sgPayWallBuildSGConfigJSON: String? = {
-    return BuildConfig(baseAppBundleId: Bundle.main.bundleIdentifier ?? "").sgConfig
 }()
 
 struct SGPayWallFeatureDetails: View {
@@ -415,7 +400,6 @@ struct SGPayWallView: View {
     @State private var accountWasInvalidated = false
     /// `zg.paywall` + `pro.screen_view` are recorded once per presentation, not on every re-appear.
     @State private var didRecordScreenView = false
-    @State private var consentRequired = false
 
     private let entitlementPub = NotificationCenter.default.publisher(for: SGEntitlement.didChangeNotification, object: nil)
     private let iapPub = NotificationCenter.default.publisher(for: .SGIAPStateDidChangeNotification, object: nil)
@@ -548,7 +532,6 @@ struct SGPayWallView: View {
             entitlementState = SGEntitlement.shared.state
             degradedMessage = SGEntitlement.shared.degradedMessage
             graceUntilText = sgPayWallGraceUntilText(lang: lang)
-            consentRequired = sgPayWallConsentRequired()
             if !didRecordScreenView {
                 didRecordScreenView = true
                 SGAnalytics.screen(.zgPaywall, accountPeerId: accountPeerId)
@@ -708,7 +691,7 @@ struct SGPayWallView: View {
                 SGPayWallActionRow(
                     symbol: "link",
                     title: "LinkAccount.Title".i18n(lang),
-                    detail: SGPayWallFunnel.linkNoticeKey(consentRequired: consentRequired).i18n(lang),
+                    detail: SGPayWallFunnel.linkNoticeKey.i18n(lang),
                     action: {
                         presentLinkTelegramAccount()
                     }

@@ -1,5 +1,8 @@
 // MARK: Swiftgram
+// Zenlygram — the debug menu (SGDebugUI) is linked into a debug build only (Swiftgram/SGDebugUI/debug_ui.bzl).
+#if DEBUG
 import SGDebugUI
+#endif
 import SGSimpleSettings
 import SGSettingsUI
 import SGStrings

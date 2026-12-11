@@ -65,25 +65,28 @@ private func apply(_ transition: Transition, to from: [Entry]) -> [Entry] {
     return result
 }
 
-// The vault block as `SGControllerEntries` lays it out: the master toggle at 2, then either the usable
-// branch (toggle 3, disclosure 4, notice 5), the recovery branch (disclosure 3, notice 4) or the plain
-// notice at 3. The Chat Lock row follows at 6.
+// The Secret Vault page as `sgPageEntries(.secretVault)` lays it out: the header at 1 and the vault switch at 2;
+// while the vault is usable "Open Secret Vault" at 3 and "Change Vault PIN" at 4; the vault notice at 5 in every
+// state but recovery; the recovery block (notice 6, "Restore protection" 7) only while the vault waits for
+// recovery; and the "Hide Calls from Phone Recents" block (header 8, switch 9, notice 10) in every state.
 private func vaultBlock(usable: Bool, needsRecovery: Bool) -> [Entry] {
     var entries: [Entry] = [
-        .header(id: 1, section: .privacy, text: "HIDDEN CHATS", badge: nil),
+        .header(id: 1, section: .privacy, text: "SECRET VAULT", badge: nil),
         .iconToggle(id: 2, section: .privacy, settingName: "secretVaultEnabled", value: usable, title: "Secret Vault", description: nil, iconName: "eye.slash.fill", iconColor: .purple, isNew: false, enabled: true),
     ]
     if usable {
-        entries.append(.iconToggle(id: 3, section: .privacy, settingName: "secretVaultUseSecretCode", value: false, title: "Use secret code", description: nil, iconName: "character.cursor.ibeam", iconColor: .teal, isNew: false, enabled: true))
+        entries.append(.iconDisclosure(id: 3, section: .privacy, link: "secretVaultOpen", title: "Open Secret Vault", value: "", iconName: "lock.open.fill", iconColor: .purple, isNew: false))
         entries.append(.iconDisclosure(id: 4, section: .privacy, link: "secretVaultChangePin", title: "Change PIN", value: "", iconName: "key.fill", iconColor: .gray, isNew: false))
-        entries.append(.notice(id: 5, section: .privacy, text: "Secret code notice"))
-    } else if needsRecovery {
-        entries.append(.iconDisclosure(id: 3, section: .privacy, link: "protectionRecovery", title: "Use secret code", value: "Paused", iconName: "character.cursor.ibeam", iconColor: .gray, isNew: false))
-        entries.append(.notice(id: 4, section: .privacy, text: "Paused notice"))
-    } else {
-        entries.append(.notice(id: 3, section: .privacy, text: "Vault notice"))
     }
-    entries.append(.iconDisclosure(id: 6, section: .privacy, link: "chatLock", title: "Chat Lock", value: "Off", iconName: "lock.shield.fill", iconColor: .blue, isNew: false))
+    if needsRecovery {
+        entries.append(.notice(id: 6, section: .privacy, text: "Recovery notice"))
+        entries.append(.iconDisclosure(id: 7, section: .privacy, link: "protectionRecovery", title: "Restore protection", value: "Needs setup", iconName: "exclamationmark.shield.fill", iconColor: .orange, isNew: false))
+    } else {
+        entries.append(.notice(id: 5, section: .privacy, text: "Vault notice"))
+    }
+    entries.append(.header(id: 8, section: .other, text: "CALLS", badge: nil))
+    entries.append(.iconToggle(id: 9, section: .other, settingName: "hideCallsFromRecents", value: false, title: "Hide Calls from Phone Recents", description: nil, iconName: "phone.fill", iconColor: .green, isNew: false, enabled: true))
+    entries.append(.notice(id: 10, section: .other, text: "Recents notice"))
     return entries
 }
 
@@ -114,26 +117,27 @@ final class SGItemListUIEntryIdentityTests: XCTestCase {
         assertNoCrossKindUpdates(from: off, to: recovery)
     }
 
-    func testDisablingVaultReplacesTheSecretCodeRowInsteadOfReusingIt() {
+    func testDisablingVaultRemovesTheOpenAndChangePinRowsAndKeepsTheNotice() {
         let from = vaultBlock(usable: true, needsRecovery: false)
         let to = vaultBlock(usable: false, needsRecovery: false)
         let transition = diff(from, to)
-        // The secret-code switch (old index 2) goes away and the vault notice comes in as a new row.
-        XCTAssertTrue(transition.deletes.contains(2))
-        XCTAssertTrue(transition.inserts.contains(where: { nodeClass($0.1) == "ItemListTextItemNode" && $0.0 == 2 }))
+        // "Open Secret Vault" and "Change PIN" (old indices 2 and 3) go away; the vault notice keeps its id and
+        // its node, so nothing new comes in.
+        XCTAssertEqual(transition.deletes.sorted(), [2, 3])
+        XCTAssertTrue(transition.inserts.isEmpty)
     }
 
     func testSameKindChangeStillUpdatesInPlace() {
-        // The fix must not turn every change into delete + insert: the vault switch flipping and the
-        // Chat Lock value changing ("Off" -> "On", the stale-label report) are ordinary updates.
+        // The fix must not turn every change into delete + insert: the vault switch flipping and the Phone
+        // Recents switch flipping are ordinary updates.
         var from = vaultBlock(usable: false, needsRecovery: false)
         var to = from
         to[1] = .iconToggle(id: 2, section: .privacy, settingName: "secretVaultEnabled", value: true, title: "Secret Vault", description: nil, iconName: "eye.slash.fill", iconColor: .purple, isNew: false, enabled: true)
-        to[3] = .iconDisclosure(id: 6, section: .privacy, link: "chatLock", title: "Chat Lock", value: "On", iconName: "lock.shield.fill", iconColor: .blue, isNew: false)
+        to[4] = .iconToggle(id: 9, section: .other, settingName: "hideCallsFromRecents", value: true, title: "Hide Calls from Phone Recents", description: nil, iconName: "phone.fill", iconColor: .green, isNew: false, enabled: true)
         let transition = diff(from, to)
         XCTAssertTrue(transition.deletes.isEmpty)
         XCTAssertTrue(transition.inserts.isEmpty)
-        XCTAssertEqual(transition.updates.map { $0.2 }.sorted(), [1, 3])
+        XCTAssertEqual(transition.updates.map { $0.2 }.sorted(), [1, 4])
         XCTAssertEqual(apply(transition, to: from), to)
         from = to
         XCTAssertTrue(diff(from, to).updates.isEmpty, "an unchanged list produces no work")

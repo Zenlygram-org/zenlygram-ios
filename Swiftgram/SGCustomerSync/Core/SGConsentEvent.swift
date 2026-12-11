@@ -6,7 +6,9 @@ public enum SGConsentAction: String, Equatable {
     case withdraw
 }
 
-/// Zenlygram — the build's consent mode (`sg_config.consent_mode`, contract §6.1).
+/// Zenlygram — the `consent_mode` a consent event and record carry (contract §6.1). This app has one consent mode and
+/// records `optional` only; `required` is the contract's other value, which a record or outbox event an earlier build
+/// stored may carry, so it still reads.
 public enum SGConsentMode: String, CaseIterable, Equatable {
     case required
     case optional
@@ -16,7 +18,7 @@ public enum SGConsentMode: String, CaseIterable, Equatable {
 public enum SGConsentState: String, CaseIterable, Equatable {
     case none
     case granted
-    /// Optional builds only; a decline is never uploaded.
+    /// "I don't agree" or the prompt's close glyph; a decline is never uploaded.
     case declined
     case withdrawn
     /// Withdrawn on another device (learned from the server).

@@ -9,7 +9,9 @@ import SGAutoAccept
 import SGTasks
 import SGChatLock
 import SGSecretVault
+#if SG_PAYMENTS
 import SGKeychainBackupManager
+#endif
 import SGCallRecording
 import SGCallRecordingDelivery
 import SGEntitlement
@@ -34,12 +36,16 @@ import SGEntitlement
 ///    emission): wipe Tasks, turn auto-accept off, turn the local-retention features off, and reset
 ///    the Secret Vault and Chat Lock (switch, PINs, locks), so the next account signed in on this
 ///    device inherits neither a vault PIN it doesn't know nor locks on peers it shares with the old one.
-///    Session Backups are NOT touched here — surviving a logout is the whole point of that feature.
+///    In a build that sells (SG_PAYMENTS: Accounts Backup is a screen of SGProUI, which only such a build
+///    links) Session Backups are NOT touched here — surviving a logout is the whole point of that
+///    feature; a build that sells nothing has no Session Backup store at all.
 public enum SGAccountCleanup {
     private static var started = false
     private static let disposable = MetaDisposable()
     private static var previousAccountPeerIds: Set<Int64>?
+    #if SG_PAYMENTS
     private static var accessibilitySweepRetryObserver: NSObjectProtocol?
+    #endif
     private static var recordingCleanupPending = false
     private static var recordingCleanupRetryObservers: [NSObjectProtocol] = []
 
@@ -89,6 +95,7 @@ public enum SGAccountCleanup {
             SGUnreadReminderManager.removeOrphanedReminders(activeAccountPeerIds: current)
             SGSimpleSettings.shared.removeLegacyRetentionState(exceptAccountIds: current)
             SecretVaultManager.shared.forgetAccounts(notIn: Set(current.map { EnginePeer.Id($0) }))
+            #if SG_PAYMENTS
             // Audit #72: sessions written by an older build may still be `WhenUnlocked`, which DOES
             // ride an encrypted iTunes/Finder backup and Quick Start — contradicting the device-only
             // promise the Session Backup notice and the paywall make to everyone. Heal them once per
@@ -102,6 +109,7 @@ public enum SGAccountCleanup {
             if !protectedDataAvailable {
                 self.scheduleAccessibilitySweepRetry()
             }
+            #endif
             return
         }
         self.previousAccountPeerIds = current
@@ -188,15 +196,15 @@ public enum SGAccountCleanup {
             SGCallRecordingGate.sendToSavedMessages = false
             // Zenlygram — every account's state of the optional feature (device-level items stay).
             SGFeatureStorageCleanup.shared.removeAllAccounts(beforeRemoval: self.beforeAccountRemoval)
-            // Audit #43: the Session Backup is deliberately NOT cleared here. Reaching zero accounts
-            // is exactly the flow the feature exists for — an ordinary logout of the only account,
-            // "Remove account from App" (which deletes the account record and so lands in this very
-            // branch while promising the session stays restorable), and the advertised "log out of
-            // everything, sign back into one account with a code, restore the rest". The sessions
-            // stay active on Telegram, and restoring always needs one account signed in first, so
-            // wiping them here would only force an SMS/e-mail code for every account. The keys are
-            // protected by the Session Backup screen's device-owner gate instead, and clearing them
-            // stays an explicit, confirmed action on that screen ("Delete All").
+            // Audit #43 (a build that sells; see the type comment): the Session Backup is deliberately
+            // NOT cleared here. Reaching zero accounts is exactly the flow the feature exists for — an
+            // ordinary logout of the only account, "Remove account from App" (which deletes the account
+            // record and so lands in this very branch while promising the session stays restorable),
+            // and the advertised "log out of everything, sign back into one account with a code, restore
+            // the rest". The sessions stay active on Telegram, and restoring always needs one account
+            // signed in first, so wiping them here would only force an SMS/e-mail code for every
+            // account. The keys are protected by the Session Backup screen's device-owner gate instead,
+            // and clearing them stays an explicit, confirmed action on that screen ("Delete All").
             // Nothing is left to recover, so a pending restore/recovery state from a previous
             // device migration must not greet the next account (Batch 4 recovery bits).
             ChatPincodeManager.shared.clearProtectionRecovery()
@@ -223,6 +231,7 @@ public enum SGAccountCleanup {
         self.recordingCleanupPending = !deliveryCleared || removal != .completed
     }
 
+    #if SG_PAYMENTS
     /// The launch reconciliation above runs once per process, so an app launched into the background
     /// on a locked device would leave the audit-#72 sweep to the next launch (or to the user opening
     /// the Accounts Backup screen). Give it one more chance on the first unlock of this process.
@@ -238,4 +247,5 @@ public enum SGAccountCleanup {
             }
         })
     }
+    #endif
 }

@@ -319,8 +319,6 @@ public enum SGCustomerCoordinatorCore {
         case writeAutoLink(tg: Int64, SGAutoLinkRecord?)
         /// `setJSONObject(_, for: .autoLinkInstall)`.
         case writeAutoLinkInstall(SGAutoLinkInstallRecord)
-        /// `SGConsentStore.setDeletedNotice(tg:at:)`.
-        case writeDeletedNotice(tg: Int64, at: Date)
         /// `SGConsentStore.purge(tg:)`.
         case purgeConsent(tg: Int64)
         // The queue, SGEntitlement and Tasks.
@@ -1215,7 +1213,6 @@ private struct Reduction {
         self.emit(.purgeConsent(tg: tg))
         self.emit(.writeAutoLink(tg: tg, nil))
         self.emit(.writeDeletion(tg: tg, nil))
-        self.emit(.writeDeletedNotice(tg: tg, at: self.now))
         self.emit(.deletionReport(account: account, .deleted))
         self.emit(.log(.accountErasedLocally))
         value.published = []

@@ -124,26 +124,7 @@ enum SGPayWallFunnel {
 
     // MARK: - The Link row's notice
 
-    /// The Link row's detail line: in `required` consent mode an account is linked automatically
-    /// after its consent, so "optional" would be untrue there.
-    static func linkNoticeKey(consentRequired: Bool) -> String {
-        return consentRequired ? "PayWall.LinkAccount.Notice.Required" : "PayWall.LinkAccount.Notice"
-    }
-
-    /// Whether this build runs the customer-data pipeline in `required` consent mode, read like
-    /// `SGCustomerSyncConfig.consentKeys` reads `sg_config.consent_mode`: absent or mistyped is
-    /// `required`; a string other than the two values leaves the pipeline failed (no automatic
-    /// link), so it is not `required` here. `sgConfigJSON` is only read when the pipeline is active.
-    static func consentRequired(pipelineActive: Bool, sgConfigJSON: () -> String?) -> Bool {
-        guard pipelineActive else {
-            return false
-        }
-        guard let text = sgConfigJSON(), let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [])) as? [String: Any] else {
-            return true
-        }
-        guard let mode = object["consent_mode"] as? String else {
-            return true
-        }
-        return mode == "required"
-    }
+    /// The Link row's detail line: linking is optional. Consent is optional too (the app has one consent
+    /// mode): an account that agrees is linked automatically, any other can link with a code.
+    static let linkNoticeKey = "PayWall.LinkAccount.Notice"
 }

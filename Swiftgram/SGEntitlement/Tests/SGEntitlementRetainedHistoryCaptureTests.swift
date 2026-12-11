@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: only a build that sells decides whether new history may be captured
+
 /// Zenlygram — retained message history under the monetization policy
 /// (`x-client-state.saved_history`): what was already retained stays readable and removable in
 /// every mode, and only NEW capture is a paid create. Pure rules only — runs on the macOS host
@@ -32,18 +34,10 @@ final class SGEntitlementRetainedHistoryCaptureTests: XCTestCase {
         return SGEntitlementCachedToken(jws: jws, boundDeviceId: "01JB8R")
     }
 
-    #if SG_PAYMENTS
     private func captureAllowed(_ mode: SGEntitlementPolicyMode, cached: SGEntitlementCachedToken? = nil, localGrace: SGEntitlementLocalGrace? = nil, enforcement: SGEntitlementEnforcement = .enforcing, now: Date) -> Bool {
         let decision = SGEntitlementEvaluator.evaluate(cached: cached, storeKit: nil, pinnedKeys: self.pinned, now: now, enforcement: enforcement, localGrace: localGrace, monetization: mode)
         return decision.state.allows(.createRetainedHistoryRecord)
     }
-    #else
-    /// A build that sells nothing has no mode and no grace: one decision, from the token alone.
-    private func captureAllowed(cached: SGEntitlementCachedToken? = nil, enforcement: SGEntitlementEnforcement = .enforcing, now: Date) -> Bool {
-        let decision = SGEntitlementEvaluator.evaluate(cached: cached, pinnedKeys: self.pinned, now: now, enforcement: enforcement)
-        return decision.state.allows(.createRetainedHistoryRecord)
-    }
-    #endif
 
     // MARK: - The action
 
@@ -56,7 +50,6 @@ final class SGEntitlementRetainedHistoryCaptureTests: XCTestCase {
 
     // MARK: - Per mode
 
-    #if SG_PAYMENTS
     func test_free_capturesNewHistory_forEveryInstall() {
         XCTAssertTrue(self.captureAllowed(.free, now: self.at(60)), "never bound")
         XCTAssertTrue(self.captureAllowed(.free, localGrace: SGEntitlementLocalGrace(firstLaunchAt: self.at(-30 * 86400)), now: self.at(0)), "past the local grace")
@@ -85,19 +78,6 @@ final class SGEntitlementRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertTrue(self.captureAllowed(.paid, enforcement: unconfigured, now: self.at(60)))
         XCTAssertTrue(self.captureAllowed(.free, enforcement: unconfigured, now: self.at(60)))
     }
-    #else
-    /// A build that sells nothing never stops new capture: whatever the cached token says — none, a
-    /// grant without the capability, a lapsed one, one long past its horizon — and unconfigured too.
-    func test_aBuildThatSellsNothing_capturesNewHistory_forEveryInstall() {
-        XCTAssertTrue(self.captureAllowed(now: self.at(60)), "never bound")
-        XCTAssertTrue(self.captureAllowed(cached: self.token(account: .explicit(ent: [], until: nil)), now: self.at(60)), "a token that grants nothing")
-        XCTAssertTrue(self.captureAllowed(cached: self.token(account: .explicit(ent: ["vault", "tasks"], until: "2030-01-01T00:00:00Z")), now: self.at(60)), "a grant without edithistory")
-        let grant = self.token(account: .explicit(ent: ["edithistory"], until: "2030-01-01T00:00:00Z"))
-        XCTAssertTrue(self.captureAllowed(cached: grant, now: self.at(60)))
-        XCTAssertTrue(self.captureAllowed(cached: grant, now: self.at(400 * 86400)), "past exp + grace: nothing lapses in this build")
-        XCTAssertTrue(self.captureAllowed(enforcement: SGEntitlementEnforcement(canVerifyTokens: false), now: self.at(60)))
-    }
-    #endif
 
     // MARK: - The app-group flag the Postbox replay reads
 
@@ -111,3 +91,5 @@ final class SGEntitlementRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertNil(SGEntitlementRetainedHistoryCapture.blockedFlag(captureAllowed: false, isDecisionKnown: false), "an unknown decision leaves the stored flag alone")
     }
 }
+
+#endif

@@ -30,8 +30,9 @@ import UndoUI
 // device board shown here is always writable (the storage fence still answers a write the cut-over
 // forbids with a note, never an error alert); the only read-only device view is Eski vazifalar.
 //
-// Pro policy: only CREATING (a task or a list) passes `sgEntitlementGate(.createTask)`. Reading,
-// editing, completing, deleting and undoing a delete are never gated.
+// Create policy: only CREATING (a task or a list) passes `tasksCreateGate` — in a build that sells,
+// `sgEntitlementGate(.createTask)`; a build that sells nothing has no gate. Reading, editing, completing,
+// deleting and undoing a delete are never gated.
 
 /// The Tasks screen. One factory for both entries: the bottom tab bar (tab root, no Back) and
 /// Swiftgram Settings ▸ Tasks (pushed; the navigation bar draws the system Back button).
@@ -738,9 +739,8 @@ final class TasksBoardController: ViewController {
 
     /// D1 (§6.2): at the first open of Vazifalar the account's one consent prompt is asked through
     /// the installed hook — once per account per process, never once it was presented from here
-    /// (`consentPromptedKey`), and not while a D4 sheet is about to show. In required mode the hook
-    /// answers false without a prompt (the wall at launch decided); in optional mode it presents the
-    /// first prompt only if the account never decided and this attach showed none.
+    /// (`consentPromptedKey`), and not while a D4 sheet is about to show. The hook presents the first
+    /// prompt only if the account never decided and this attach showed none.
     private func promptForConsentIfNeeded() {
         guard !TasksBoardController.consentPromptAsked.contains(self.accountPeerId) else {
             return

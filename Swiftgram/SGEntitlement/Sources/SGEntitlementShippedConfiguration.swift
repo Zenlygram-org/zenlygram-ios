@@ -17,20 +17,15 @@ extension SGEntitlementPinnedKeys {
     }()
 }
 
+#if SG_PAYMENTS
 extension SGEntitlementEnforcement {
     /// What this build ships. `SG_CONFIG` is a build constant, so this is read once.
-    public static let shipped: SGEntitlementEnforcement = {
-        #if SG_PAYMENTS
-        return SGEntitlementEnforcement(
-            canVerifyTokens: !SGEntitlementPinnedKeys.shipped.isEmpty,
-            knowsProducts: !SG_CONFIG.iaps.isEmpty
-        )
-        #else
-        // A build that sells nothing knows no product: only its pinned keys make it enforcing.
-        return SGEntitlementEnforcement(canVerifyTokens: !SGEntitlementPinnedKeys.shipped.isEmpty)
-        #endif
-    }()
+    public static let shipped = SGEntitlementEnforcement(
+        canVerifyTokens: !SGEntitlementPinnedKeys.shipped.isEmpty,
+        knowsProducts: !SG_CONFIG.iaps.isEmpty
+    )
 }
+#endif
 
 extension SGEntitlementPublicPolicyConfiguration {
     /// The explicit public policy this build ships (`public_policy_url` + `public_policy_keys`), or

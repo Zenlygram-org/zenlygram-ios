@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Show Tab Names";
 
 "Settings.Folders.BottomTab" = "Φάκελοι στο κάτω μέρος";
-"Settings.Folders.BottomTabStyle" = "Ύφος Κάτω Φακέλων";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Απόκρυψη \"%@\"";
 "Settings.Folders.RememberLast" = "Άνοιγμα Τελευταίου Φακέλου";
@@ -38,8 +33,8 @@
 "Stories.Warning.Author" = "Συγγραφέας";
 "Stories.Warning.ViewStory" = "Προβολή Ιστορίας?";
 /* Author will be able to see that you viewed their Story */
-"Stories.Warning.Notice" = "%@ ΘΑ ΠΡΕΠΕΙ ΝΑ ΒΛΕΠΕ ότι έχετε δει την Ιστορία τους.";
-"Stories.Warning.NoticeStealth" = "%@ δεν θα είναι σε θέση να δείτε ότι έχετε δει την Ιστορία τους.";
+"Stories.Warning.Notice" = "%@ ΘΑ ΜΠΟΡΕΙ ΝΑ ΔΕΙ ότι έχετε δει την Ιστορία τους.";
+"Stories.Warning.NoticeStealth" = "%@ δεν θα μπορεί να δει ότι έχετε δει την Ιστορία τους.";
 
 "Settings.Photo.Quality.Notice" = "Ποιότητα των ανεβασμένων φωτογραφιών και ιστοριών.";
 "Settings.Photo.SendLarge" = "Αποστολή Μεγάλων Φωτογραφιών";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Χρήση συστήματος DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Χρησιμοποιήστε το σύστημα DNS για να παρακάμψετε το χρονικό όριο αν δεν έχετε πρόσβαση στο Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Du **brauchst kein** %@!";
 "Common.RestartRequired" = "Απαιτείται επανεκκίνηση";
 "Common.RestartNow" = "Επανεκκίνηση Τώρα";
 "Common.OpenTelegram" = "Άνοιγμα Telegram";
-"Common.UseTelegramForPremium" = "Το Telegram Premium δεν είναι διαθέσιμο για αγορά στο Zenlygram.";
 "Common.StarsUnavailable" = "Τα Telegram Stars δεν είναι διαθέσιμα για αγορά στο Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Βεβαιωθείτε ότι έχετε μια μέθοδο πρόσβασης αντιγράφων ασφαλείας. Κρατήστε μια SIM για SMS ή μια πρόσθετη συνεδρία συνδεδεμένη για να αποφύγετε να κλειδωθεί.";
 "Auth.UnofficialAppCodeTitle" = "Μπορείτε να πάρετε τον κωδικό μόνο με επίσημη εφαρμογή";
 
-"Settings.SmallReactions" = "Μικρές Αντιδράσεις";
 "Settings.HideReactions" = "Απόκρυψη Αντιδράσεων";
 
 "ContextMenu.SaveToCloud" = "Αποθήκευση στο σύννεφο";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Εξαναγκασμός Μικροφώνου Συσκευής";
 "Settings.forceBuiltInMic.Notice" = "Εάν ενεργοποιηθεί, η εφαρμογή θα χρησιμοποιεί μόνο το μικρόφωνο της συσκευής ακόμα και αν είναι συνδεδεμένα ακουστικά.";
-
-"Settings.hideChannelBottomButton" = "Απόκρυψη Καναλιού Κάτω Πάνελ";
 
 "Settings.CallConfirmation" = "Επιβεβαίωση Κλήσης";
 "Settings.CallConfirmation.Notice" = "Η Zenlygram θα ζητήσει την επιβεβαίωσή σας πριν πραγματοποιήσει μια κλήση.";

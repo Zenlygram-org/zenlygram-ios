@@ -390,9 +390,12 @@ public final class ShareController: ViewController {
     
     public convenience init(context: AccountContext, subject: ShareControllerSubject, presetText: String? = nil, preferredAction: ShareControllerPreferredAction = .default, showInChat: ((Message) -> Void)? = nil, fromForeignApp: Bool = false, segmentedValues: [ShareControllerSegmentedValue]? = nil, externalShare: Bool = true, immediateExternalShare: Bool = false, immediateExternalShareOverridingSGBehaviour: Bool? = nil, switchableAccounts: [AccountWithInfo] = [], immediatePeerId: PeerId? = nil, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, forceTheme: PresentationTheme? = nil, forcedActionTitle: String? = nil, shareAsLink: Bool = false, collectibleItemInfo: TelegramCollectibleItemInfo? = nil) {
         var immediateExternalShare = immediateExternalShare
+        // Zenlygram — the debug menu's "Force System Share Sheet" (SGDebugUI): a debug build only.
+        #if DEBUG
         if SGSimpleSettings.shared.forceSystemSharing {
             immediateExternalShare = true
         }
+        #endif
         if let immediateExternalShareOverridingSGBehaviour = immediateExternalShareOverridingSGBehaviour {
             immediateExternalShare = immediateExternalShareOverridingSGBehaviour
         }

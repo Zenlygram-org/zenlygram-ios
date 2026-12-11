@@ -3,22 +3,25 @@ import CryptoKit
 @testable import SGEntitlement
 import SGProtectedStore
 
-#if !SG_PAYMENTS // whole file: the coordinator and the mirror of a build that sells nothing
+#if !SG_PAYMENTS // whole file: the coordinator and the session refresh of a build that sells nothing
 
-/// Zenlygram — the live coordinator (`SGEntitlement`) and the extensions' mirror in a build that
-/// sells nothing (the purchase-code boundary, App Store Guideline 5.6). Nothing is ever withheld:
-/// with no account, with an account that has no token, and with one whose token grants nothing,
-/// every gated action is allowed; the mirror says the same to the extensions, whatever another kind
-/// of build left behind; and none of the purchase items — the monetization slot, the StoreKit
-/// snapshot, the Apple ledger, the attach outbox, the two grace records — is ever written.
+/// Zenlygram — the live coordinator (`SGEntitlement`) in a build that sells nothing (the
+/// purchase-code boundary, App Store Guideline 5.6). It has no gate, no decision, no mirror for the
+/// extensions and no push channel. What it does is keep a linked session alive: it rotates the
+/// session (`POST /entitlement/refresh` with the app and OS version, never a push token) once the
+/// session is a week old, and keeps the token the server signs only as the record of that session.
+/// None of the purchase items — the monetization slot, the StoreKit snapshot, the Apple ledger, the
+/// attach outbox, the two grace records — is ever written.
 final class SGEntitlementNoPurchaseTests: XCTestCase {
     private let key = P256.Signing.PrivateKey()
     private let kid = "k2026a"
     private let account: Int64 = 777_000_111
     private let other: Int64 = 777_000_222
-    private let base: Set<String> = ["vault", "chatlock", "tasks", "edithistory"]
+    private let origin = "api.nopurchase.zenlygram.invalid"
+    private let refreshToken = String(repeating: "r", count: 64)
     private var suite: String!
     private var store: SGEntitlementStore!
+    private var identity: SGEntitlementDeviceIdentity!
 
     private var pinned: SGEntitlementPinnedKeys {
         return SGEntitlementTestToken.pinned(self.key, kid: self.kid)
@@ -27,44 +30,55 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
     override func setUp() {
         super.setUp()
         SGEntitlementTokenVerifier.resetKeyCacheForTesting()
+        SGEntitlementPathStubProtocol.reset()
         self.suite = "SGEntitlementNoPurchaseTests.\(UUID().uuidString)"
         self.store = SGEntitlementOwnedStore.make(suiteName: self.suite)
+        self.identity = SGEntitlementDeviceIdentity(store: self.store)
     }
 
     override func tearDown() {
+        SGEntitlementPathStubProtocol.reset()
         for name in [self.suite!, self.suite + ".scheduler", self.suite + ".policy"] {
             UserDefaults(suiteName: name)?.removePersistentDomain(forName: name)
         }
+        self.identity = nil
         self.store = nil
         super.tearDown()
     }
 
-    private func makeEntitlement() -> SGEntitlement {
+    private func makeEntitlement(withClient: Bool = false) -> SGEntitlement {
         let entitlement = SGEntitlement(
             store: self.store,
+            identity: self.identity,
             scheduler: SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.suite + ".scheduler")),
             policyStore: SGEntitlementPolicyStore(defaults: UserDefaults(suiteName: self.suite + ".policy")),
             isAuthenticatedEntitlementConfigured: true
         )
         entitlement.overridePinnedKeys(self.pinned)
-        entitlement.overrideEnforcement(.enforcing)
+        if withClient {
+            var configuration = SGEntitlementClient.Configuration(baseURL: URL(string: "https://\(self.origin)/v1")!, appVersion: "12.9.2", osVersion: "27.0")
+            configuration.protocolClasses = [SGEntitlementPathStubProtocol.self]
+            entitlement.installClientForTesting(SGEntitlementClient(configuration: configuration, store: self.store, identity: self.identity))
+        }
         return entitlement
     }
 
-    /// A token as the server mints it for this account's binding, on the evaluation clock.
-    private func token(account: SGEntitlementTestToken.AccountClaims, key: P256.Signing.PrivateKey? = nil) -> String {
+    /// A token as the server mints it for this account's binding — with every claim a build that
+    /// sells would read (`"*"`, an account grant, a horizon) — on the evaluation clock.
+    private func token(key: P256.Signing.PrivateKey? = nil) -> String {
         let iat = Int64(SGEntitlementClock.shared.effectiveNow().timeIntervalSince1970)
         return SGEntitlementTestToken.make(
             key: key ?? self.key,
             kid: self.kid,
-            payload: SGEntitlementTestToken.claims(until: "2099-01-01T00:00:00Z", iat: iat, exp: iat + 72 * 3600, account: account)
+            payload: SGEntitlementTestToken.claims(ent: ["*"], until: "2099-01-01T00:00:00Z", iat: iat, exp: iat + 72 * 3600, account: .explicit(ent: ["vault", "ai"], until: "2099-01-01T00:00:00Z"))
         )
     }
 
     /// Stores the account's session through the store's own write-and-read-back path.
-    private func link(_ accountPeerId: Int64, token: String, file: StaticString = #filePath, line: UInt = #line) {
+    private func link(_ accountPeerId: Int64, token: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        let refreshToken = self.refreshToken
         let stored = self.store.updateSession(accountPeerId: accountPeerId) { material in
-            material.refreshToken = String(repeating: "r", count: 64)
+            material.refreshToken = refreshToken
             material.entitlement = token
             material.accountId = "01JB8Q"
             material.deviceId = "01JB8R"
@@ -74,101 +88,112 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
         }
     }
 
-    private func assertEverythingAllowed(_ entitlement: SGEntitlement, _ message: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(entitlement.state.isUnlocked, message, file: file, line: line)
-        for action in SGEntitlementGatedAction.allCases {
-            XCTAssertTrue(entitlement.can(action), "\(message): \(action.rawValue)", file: file, line: line)
-            XCTAssertEqual(entitlement.gate(action), .allowed, "\(message): \(action.rawValue)", file: file, line: line)
-        }
-        for action in SGEntitlementUnrestrictedAction.allCases {
-            XCTAssertTrue(entitlement.can(action), "\(message): \(action.rawValue)", file: file, line: line)
-        }
-        for capability in SGEntitlementCapability.base {
-            XCTAssertTrue(entitlement.has(capability), "\(message): \(capability.rawValue)", file: file, line: line)
-        }
-        XCTAssertEqual(entitlement.retainedHistoryCaptureBlockedFlag == true, false, "\(message): capture is never blocked", file: file, line: line)
+    private var credential: SGEntitlementSessionCredential {
+        return SGEntitlementSessionCredential(accountPeerId: self.account, refreshToken: self.refreshToken)
     }
 
-    // MARK: - The coordinator
+    /// The keys of the session item as the store writes it. In this build the material has no
+    /// `until` and no `pushTokenDigest` field at all.
+    private func storedKeys(_ material: SGEntitlementSessionMaterial) throws -> Set<String> {
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(material)) as? [String: Any])
+        return Set(object.keys)
+    }
 
-    func test_nothingIsEverWithheld_withOrWithoutAnAccountOrAToken() {
+    // MARK: - The token is the record of the session
+
+    func test_adoptingTheServersTokenStoresTheSessionRecordAndReadsNothingElse() {
         let entitlement = self.makeEntitlement()
-        self.assertEverythingAllowed(entitlement, "no account known yet")
-        XCTAssertEqual(entitlement.source, .freeAccess)
+        self.link(self.account)
+        let changed = XCTNSNotificationExpectation(name: SGEntitlement.didChangeNotification)
+        changed.assertForOverFulfill = false
 
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account]))
-        self.assertEverythingAllowed(entitlement, "an account that never linked")
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base))
+        let jws = self.token()
+        XCTAssertTrue(entitlement.adopt(entitlement: jws, credential: self.credential))
+        self.wait(for: [changed], timeout: 5)
+        let stored = self.store.session(accountPeerId: self.account)
+        XCTAssertEqual(stored.entitlement, jws, "the verified token is the session's record")
+        XCTAssertEqual(try self.storedKeys(stored), ["accountId", "deviceId", "entitlement", "refreshToken", "updatedAt"], "the session's record alone: the subscription horizon a token carries is not read or stored in this build")
+        XCTAssertTrue(entitlement.isLinked(accountPeerId: self.account))
 
-        self.link(self.account, token: self.token(account: .explicit(ent: [], until: nil)))
-        entitlement.invalidate()
-        self.assertEverythingAllowed(entitlement, "a linked account whose token grants nothing")
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base))
-
-        self.link(self.account, token: self.token(account: .mirrorLegacy, key: P256.Signing.PrivateKey()))
-        entitlement.invalidate()
-        self.assertEverythingAllowed(entitlement, "a token that does not verify")
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base))
-        XCTAssertEqual(entitlement.source, .freeAccess)
+        // A token that does not verify is never stored.
+        XCTAssertFalse(entitlement.adopt(entitlement: self.token(key: P256.Signing.PrivateKey()), credential: self.credential))
+        XCTAssertEqual(self.store.session(accountPeerId: self.account).entitlement, jws)
     }
 
-    func test_aGenuineGrantAddsItsCapabilities_andAnotherAccountsGrantReachesTheDeviceWideOnes() {
-        let entitlement = self.makeEntitlement()
-        self.link(self.account, token: self.token(account: .explicit(ent: ["vault", "ai"], until: "2099-01-01T00:00:00Z")))
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account, self.other]))
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base.union(["ai"])), "the genuine grant adds to the shipped set")
-        XCTAssertEqual(entitlement.source, .freeAccess)
-        self.assertEverythingAllowed(entitlement, "with a genuine grant")
+    // MARK: - The refresh is a session rotation, without a push token
 
-        // The other account in front: its own decision is the shipped set, and nothing is lost.
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.other, all: [self.account, self.other]))
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base))
-        self.assertEverythingAllowed(entitlement, "an unlinked account in front of a linked one")
-    }
+    func test_theRefreshIsASessionRotationThatCarriesNoPushToken() async throws {
+        let entitlement = self.makeEntitlement(withClient: true)
+        self.link(self.account)
+        let successor = self.token()
+        SGEntitlementPathStubProtocol.reset(["/v1/entitlement/refresh": [
+            .json(200, ["entitlement": successor, "refresh_token": "rotated-session", "expires_at": "2030-01-01T00:00:00Z", "until": "2099-01-01T00:00:00Z"])
+        ]])
+        let client = try XCTUnwrap(entitlement.client)
 
-    func test_theMirrorTellsTheExtensionsTheSame_withNoHorizonAndNoPurchaseField() throws {
-        let entitlement = self.makeEntitlement()
-        XCTAssertNil(entitlement.lastWrittenMirrorForTesting, "nothing is mirrored before an account is known")
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account]))
-        _ = entitlement.state
-        let mirror = try XCTUnwrap(entitlement.lastWrittenMirrorForTesting)
-        XCTAssertEqual(Set(mirror.capabilities), self.base)
-        XCTAssertEqual(mirror.source, SGEntitlementSource.freeAccess.rawValue)
-        XCTAssertNil(mirror.until, "free access has no horizon")
-        XCTAssertNil(mirror.exp)
-        XCTAssertNil(mirror.degradedReason)
-        XCTAssertEqual(mirror.state(now: Date.distantFuture), .unlocked(capabilities: self.base), "…so an extension never ends it on its own")
-
-        let encoded = try JSONEncoder().encode(mirror)
-        let fields = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
-        XCTAssertEqual(Set(fields.keys), ["v", "capabilities", "graceDays", "source", "updatedAt"], "the mirror carries no purchase field")
-    }
-
-    func test_aMirrorAnotherKindOfBuildLeftBehindNeverLocksAnExtension() throws {
-        // What a selling build may have written: a lapsed token decision, a closed local grace, a
-        // degraded one, a StoreKit one with its withheld variant. This build reads each as its
-        // capabilities and the shipped set at least — never as a refusal.
-        let left: [String] = [
-            "{\"v\":1,\"capabilities\":[\"vault\",\"tasks\"],\"until\":1000,\"exp\":1000,\"graceDays\":14,\"source\":\"token\",\"updatedAt\":1}",
-            "{\"v\":1,\"capabilities\":[\"vault\",\"chatlock\",\"tasks\",\"edithistory\"],\"until\":1000,\"graceDays\":14,\"source\":\"localGrace\",\"updatedAt\":1}",
-            "{\"v\":1,\"capabilities\":[],\"graceDays\":14,\"source\":\"none\",\"degradedReason\":\"lapsed\",\"updatedAt\":1}",
-            "{\"v\":1,\"capabilities\":[\"vault\"],\"graceDays\":14,\"source\":\"storeKit\",\"updatedAt\":1,\"storeKitWithheld\":{\"capabilities\":[],\"graceDays\":14,\"source\":\"none\",\"degradedReason\":\"noToken\"}}"
-        ]
-        for json in left {
-            let mirror = try JSONDecoder().decode(SGEntitlementMirror.self, from: Data(json.utf8))
-            let state = mirror.state(now: Date())
-            XCTAssertTrue(state.isUnlocked, json)
-            XCTAssertTrue(self.base.isSubset(of: state.capabilities), json)
-            XCTAssertEqual(SGEntitlementMirrorStore.evaluate(mirror: mirror, now: Date()), state)
-            XCTAssertEqual(SGEntitlementMirrorStore.retainedHistoryCaptureBlockedFlag(mirror: mirror, now: Date(), enforcement: .enforcing), false, json)
+        guard case let .success(answer) = await client.refreshEntitlement(credential: self.credential) else {
+            return XCTFail("the rotation is answered and persisted")
         }
-        // No mirror yet is "unknown": the stored capture flag is left alone, exactly as before.
-        XCTAssertEqual(SGEntitlementMirrorStore.evaluate(mirror: nil, now: Date()), .degraded(reason: .noToken))
-        XCTAssertNil(SGEntitlementMirrorStore.retainedHistoryCaptureBlockedFlag(mirror: nil, now: Date(), enforcement: .enforcing))
-        XCTAssertEqual(SGEntitlementMirrorStore.retainedHistoryCaptureBlockedFlag(mirror: nil, now: Date(), enforcement: SGEntitlementEnforcement(canVerifyTokens: false)), false)
+        XCTAssertEqual(answer.refreshToken, "rotated-session")
+        XCTAssertEqual(answer.entitlement, successor)
+        let stored = self.store.session(accountPeerId: self.account)
+        XCTAssertEqual(stored.refreshToken, "rotated-session", "the successor is stored before it is handed back")
+        XCTAssertEqual(try self.storedKeys(stored), ["accountId", "deviceId", "refreshToken", "updatedAt"], "no push token was delivered, so no receipt exists, and no horizon is stored")
+
+        let sent = SGEntitlementPathStubProtocol.recorded
+        XCTAssertEqual(sent.map { $0.path }, ["/v1/entitlement/refresh"], "one rotation, and never a GET of the entitlement")
+        XCTAssertEqual(sent.first?.request.httpMethod, "POST")
+        let body = try XCTUnwrap(sent.first?.body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        XCTAssertEqual(Set(body.keys), ["app_version", "os_version"], "the body carries the app and OS version and no push token")
     }
 
-    // MARK: - The lifecycle both builds share
+    func test_aRotationIsAdoptedUnderTheSuccessor() async {
+        let entitlement = self.makeEntitlement()
+        self.link(self.account)
+        let token = self.token()
+        let store = self.store!
+        let transport = SGEntitlementRefreshTransport(rotate: { credential in
+            let answer = SGEntitlementRefreshResult(entitlement: token, refreshToken: "rotated-session", expiresAt: nil)
+            return SGEntitlementClient.persistRotation(answer, presented: credential, store: store)
+        })
+        let attempt = await entitlement.performRefresh(credential: self.credential, transport: transport)
+        XCTAssertEqual(attempt, .adopted)
+        let stored = self.store.session(accountPeerId: self.account)
+        XCTAssertEqual(stored.refreshToken, "rotated-session")
+        XCTAssertEqual(stored.entitlement, token)
+    }
+
+    func test_aLogoutDuringTheRotationResurrectsNothing() async {
+        let entitlement = self.makeEntitlement()
+        self.link(self.account)
+        let token = self.token()
+        let store = self.store!
+        let account = self.account
+        let transport = SGEntitlementRefreshTransport(rotate: { credential in
+            store.clearSession(accountPeerId: account)
+            let answer = SGEntitlementRefreshResult(entitlement: token, refreshToken: "rotated-session", expiresAt: nil)
+            return SGEntitlementClient.persistRotation(answer, presented: credential, store: store)
+        })
+        let attempt = await entitlement.performRefresh(credential: self.credential, transport: transport)
+        XCTAssertEqual(attempt, .notAdopted)
+        XCTAssertTrue(self.store.session(accountPeerId: self.account).isEmpty, "a logged-out account must not be resurrected")
+    }
+
+    func test_aFailedRotationKeepsTheSession() async {
+        let entitlement = self.makeEntitlement()
+        let token = self.token()
+        self.link(self.account, token: token)
+        let before = self.store.session(accountPeerId: self.account)
+        let transport = SGEntitlementRefreshTransport(rotate: { _ in
+            return .failed(SGEntitlementRequestError(failure: .offline(.timeout)))
+        })
+        let attempt = await entitlement.performRefresh(credential: self.credential, transport: transport)
+        XCTAssertEqual(attempt, .failed)
+        XCTAssertEqual(self.store.session(accountPeerId: self.account).refreshToken, before.refreshToken)
+        XCTAssertEqual(self.store.session(accountPeerId: self.account).entitlement, token)
+    }
+
+    // MARK: - The lifecycle
 
     func test_theRefreshTimerRunsWhileTheAppIsActiveAndStopsWithTheForeground() {
         let entitlement = self.makeEntitlement()
@@ -181,61 +206,20 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
         XCTAssertFalse(entitlement.isPolicyRefreshTimerScheduled, "the timer stops with the foreground")
     }
 
-    func test_aChangedDecisionPostsDidChange() {
+    func test_aChangedAccountSetOrSessionPostsDidChange() {
         let entitlement = self.makeEntitlement()
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account]))
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base), "premise")
-
-        let changed = XCTNSNotificationExpectation(name: SGEntitlement.didChangeNotification)
-        changed.assertForOverFulfill = false
-        changed.handler = { _ in
-            return entitlement.state.capabilities.contains("ai")
-        }
-        self.link(self.account, token: self.token(account: .explicit(ent: ["vault", "ai"], until: "2099-01-01T00:00:00Z")))
-        entitlement.invalidate()
-        self.wait(for: [changed], timeout: 5)
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base.union(["ai"])))
-        XCTAssertFalse(entitlement.has(.ai), "a capability this build refuses stays refused, whatever the token grants")
-    }
-
-    /// A recompute caught between its evaluation and its commit while an input changes must never
-    /// leave its stale decision in the cache (`recomputeOnce`'s generation guard).
-    func test_aDecisionComputedBeforeTheAccountChangedNeverSticks() {
-        let entitlement = self.makeEntitlement()
-        self.link(self.account, token: self.token(account: .explicit(ent: ["vault", "ai"], until: "2099-01-01T00:00:00Z")))
+        let accounts = XCTNSNotificationExpectation(name: SGEntitlement.didChangeNotification)
+        accounts.assertForOverFulfill = false
         entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account, self.other]))
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base.union(["ai"])), "premise: the linked account in front")
+        self.wait(for: [accounts], timeout: 5)
+        XCTAssertEqual(entitlement.activeAccountPeerId, self.account)
 
-        let entered = DispatchSemaphore(value: 0)
-        let release = DispatchSemaphore(value: 0)
-        let hookLock = NSLock()
-        var isFirst = true
-        entitlement.recomputeWillCommitForTesting = {
-            hookLock.lock()
-            let first = isFirst
-            isFirst = false
-            hookLock.unlock()
-            if first {
-                entered.signal()
-                release.wait()
-            }
-        }
-        let staleFinished = self.expectation(description: "the stale recompute returned")
-        DispatchQueue.global().async {
-            entitlement.invalidate()
-            staleFinished.fulfill()
-        }
-        XCTAssertEqual(entered.wait(timeout: .now() + 5), .success, "premise: a recompute is between evaluation and commit")
-
-        // While it waits, the unlinked account comes to the front.
-        entitlement.setAccounts(SGEntitlementAccounts(primary: self.other, all: [self.account, self.other]))
-        release.signal()
-        self.wait(for: [staleFinished], timeout: 5)
-        entitlement.recomputeWillCommitForTesting = nil
-
-        XCTAssertEqual(entitlement.activeAccountPeerId, self.other)
-        XCTAssertEqual(entitlement.state, .unlocked(capabilities: self.base), "the decision made for the account that was in front must not be the cached one")
-        XCTAssertEqual(entitlement.lastWrittenMirrorForTesting.map { Set($0.capabilities) }, self.base, "and the extensions are told the same")
+        let session = XCTNSNotificationExpectation(name: SGEntitlement.didChangeNotification)
+        session.assertForOverFulfill = false
+        self.link(self.account)
+        entitlement.invalidate()
+        self.wait(for: [session], timeout: 5)
+        XCTAssertTrue(entitlement.isLinked(accountPeerId: self.account))
     }
 
     // MARK: - What is never stored
@@ -243,18 +227,15 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
     func test_noPurchaseItemIsEverWritten() {
         let entitlement = self.makeEntitlement()
         entitlement.setAccounts(SGEntitlementAccounts(primary: self.account, all: [self.account, self.other]))
-        self.link(self.account, token: self.token(account: .explicit(ent: ["vault"], until: "2099-01-01T00:00:00Z")))
-        entitlement.invalidate()
+        self.link(self.account, token: self.token())
         for _ in 0 ..< 3 {
-            _ = entitlement.state
-            _ = entitlement.gate(.createTask)
             entitlement.invalidate()
         }
         entitlement.markFirstIdlePassedForTesting()
         entitlement.policyRefreshTimerDidFire()
 
         // The store's keychainless fallback keeps every item it writes in the owned suite: only the
-        // session is there — no attach outbox and neither grace record.
+        // session (and the device key) is there — no attach outbox and neither grace record.
         let stored = Set((UserDefaults(suiteName: self.suite)?.dictionaryRepresentation() ?? [:]).keys.filter { $0.hasPrefix(SGEntitlementStore.fallbackKeyPrefix) })
         for key in stored {
             XCTAssertFalse(key.contains("grace."), key)
@@ -276,12 +257,12 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
         XCTAssertEqual(Set(SGEntitlementDeviceProofMode.allCases.map { $0.canonicalPath }), ["/v1/bind/poll", "/v1/bind/attest"])
     }
 
-    func test_theOnlyRefreshTriggersNeedNoPurchase() {
-        // Compiles only while the trigger list has no App Store transaction trigger.
-        let triggers: [SGEntitlementRefreshTrigger] = [.firstIdleAfterLaunch, .foreground, .silentPush, .unauthorized(.unauthenticated), .userInitiated, .accountClaimsMissing]
+    func test_theOnlyRefreshTriggersAreTheSessionsOwn() {
+        // Compiles only while the trigger list has no push, purchase or server-hint trigger.
+        let triggers: [SGEntitlementRefreshTrigger] = [.firstIdleAfterLaunch, .foreground, .unauthorized(.unauthenticated)]
         for trigger in triggers {
             switch trigger {
-            case .firstIdleAfterLaunch, .foreground, .silentPush, .unauthorized, .userInitiated, .accountClaimsMissing:
+            case .firstIdleAfterLaunch, .foreground, .unauthorized:
                 break
             }
         }
@@ -291,6 +272,111 @@ final class SGEntitlementNoPurchaseTests: XCTestCase {
         XCTAssertEqual(SGEntitlementPolicyStore.defaultBaseKey, SGEntitlementPolicyStore.appUpdateDefaultsKey)
         XCTAssertEqual(SGEntitlementPolicyStore(defaults: nil).key, "zg.app.policy.v1")
         XCTAssertEqual(SGEntitlementPolicyStore(defaults: nil).scoped(toOrigin: "https://zenlygram.org").key, "zg.app.policy.v1@https://zenlygram.org")
+    }
+}
+
+/// Zenlygram — when a build that sells nothing rotates a linked session: on first idle or foreground
+/// once the session is `sessionRotationAfter` old (its newest token's `iat`, or its last rotation in
+/// this process), once per 401 cause, and never past the in-flight check, the 60 s collapse, the
+/// device-wide POST budget or a backoff. There is nothing else to decide: no fetch, no hint.
+final class SGEntitlementSessionRotationSchedulerTests: XCTestCase {
+    private let a: Int64 = 1001
+    private let b: Int64 = 1002
+    private let now = Date(timeIntervalSince1970: 1_790_100_000)
+    private var suiteName = ""
+    private var scheduler: SGEntitlementScheduler!
+
+    override func setUp() {
+        super.setUp()
+        self.suiteName = "SGEntitlementSessionRotationSchedulerTests.\(UUID().uuidString)"
+        self.scheduler = SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.suiteName))
+    }
+
+    override func tearDown() {
+        UserDefaults(suiteName: self.suiteName)?.removePersistentDomain(forName: self.suiteName)
+        self.scheduler = nil
+        super.tearDown()
+    }
+
+    private var due: Date {
+        return self.now.addingTimeInterval(-SGEntitlementScheduler.sessionRotationAfter - 3600)
+    }
+
+    private func decide(_ trigger: SGEntitlementRefreshTrigger, _ account: Int64, issuedAt: Date?, isLinked: Bool = true, at time: Date? = nil) -> SGEntitlementScheduler.Decision {
+        return self.scheduler.decide(trigger: trigger, accountPeerId: account, tokenIssuedAt: issuedAt, isLinked: isLinked, now: time ?? self.now)
+    }
+
+    func test_aSessionIsRotatedOnlyOnceItIsAWeekOld() {
+        XCTAssertEqual(SGEntitlementScheduler.sessionRotationAfter, 7 * 86400)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.now.addingTimeInterval(-86400)), .skip, "a day-old session is not rotated")
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.now.addingTimeInterval(-6 * 86400)), .skip)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due), .rotate)
+    }
+
+    func test_aTokenThatDoesNotVerifyIsRotatedOnceAndThenWaitsForItsOwnRotation() {
+        // No verifiable `iat` (an unknown key, say): one rotation, then the rotation itself counts.
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: nil), .rotate)
+        self.scheduler.willPerform(.rotate, accountPeerId: self.a, now: self.now)
+        self.scheduler.didSucceed(accountPeerId: self.a, now: self.now)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: nil, at: self.now.addingTimeInterval(120)), .skip)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: nil, at: self.now.addingTimeInterval(SGEntitlementScheduler.sessionRotationAfter + 120)), .rotate)
+    }
+
+    func test_aFailedRotationIsTriedAgainAtTheNextForeground() {
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due), .rotate)
+        self.scheduler.willPerform(.rotate, accountPeerId: self.a, now: self.now)
+        self.scheduler.didFail(accountPeerId: self.a, retryAfter: 1, now: self.now)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due, at: self.now.addingTimeInterval(120)), .rotate, "a failure is not a rotation")
+    }
+
+    func test_theLaunchPassIsOnceAndSkipsAFreshSession() {
+        XCTAssertEqual(self.decide(.firstIdleAfterLaunch, self.a, issuedAt: self.now.addingTimeInterval(-3600)), .skip)
+        XCTAssertEqual(self.decide(.firstIdleAfterLaunch, self.b, issuedAt: self.due), .rotate)
+        self.scheduler.willPerform(.rotate, accountPeerId: self.b, now: self.now)
+        self.scheduler.didSucceed(accountPeerId: self.b, now: self.now)
+        XCTAssertEqual(self.decide(.firstIdleAfterLaunch, self.b, issuedAt: self.due, at: self.now.addingTimeInterval(120)), .skip, "the launch pass is once")
+    }
+
+    func test_aFourOhOneRotatesOncePerCause_andTheLatchIsPerAccount() {
+        let fresh = self.now.addingTimeInterval(-60)
+        XCTAssertEqual(self.decide(.unauthorized(.nonceReplayed), self.a, issuedAt: fresh), .rotate, "a 401 does not wait for the session's age")
+        XCTAssertEqual(self.decide(.unauthorized(.nonceReplayed), self.a, issuedAt: fresh, at: self.now.addingTimeInterval(120)), .skip, "once per cause")
+        XCTAssertEqual(self.decide(.unauthorized(.nonceReplayed), self.b, issuedAt: fresh), .rotate, "A's latch is not B's")
+        self.scheduler.resetCauses(accountPeerId: self.a)
+        XCTAssertEqual(self.decide(.unauthorized(.nonceReplayed), self.a, issuedAt: fresh, at: self.now.addingTimeInterval(120)), .rotate)
+    }
+
+    func test_inFlightAndTheSixtySecondCollapseArePerAccount() {
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due), .rotate)
+        self.scheduler.willPerform(.rotate, accountPeerId: self.a, now: self.now)
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due, at: self.now.addingTimeInterval(10)), .skip, "A itself is in flight")
+        XCTAssertEqual(self.decide(.foreground, self.b, issuedAt: self.due, at: self.now.addingTimeInterval(10)), .rotate, "B is not")
+        self.scheduler.didFail(accountPeerId: self.a, retryAfter: nil, now: self.now)
+        self.scheduler.didSucceed(accountPeerId: self.b, now: self.now)
+        XCTAssertEqual(self.decide(.unauthorized(.clockSkew), self.a, issuedAt: self.due, at: self.now.addingTimeInterval(30)), .skip, "inside A's 60 s collapse")
+    }
+
+    func test_theBackoffAndThePostBudgetAreDeviceWide() {
+        self.scheduler.willPerform(.rotate, accountPeerId: self.a, now: self.now)
+        self.scheduler.didFail(accountPeerId: self.a, retryAfter: 600, now: self.now)
+        guard case let .wait(delay) = self.decide(.foreground, self.b, issuedAt: self.due, at: self.now.addingTimeInterval(1)) else {
+            return XCTFail("a 429 for one account holds every account on this device")
+        }
+        XCTAssertGreaterThan(delay, 590)
+
+        let spent = SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.suiteName + ".budget"))
+        defer {
+            UserDefaults(suiteName: self.suiteName + ".budget")?.removePersistentDomain(forName: self.suiteName + ".budget")
+        }
+        for index in 0 ..< SGEntitlementScheduler.postBudgetPerHour {
+            spent.willPerform(.rotate, accountPeerId: Int64(index), now: self.now.addingTimeInterval(TimeInterval(index)))
+        }
+        XCTAssertEqual(spent.decide(trigger: .foreground, accountPeerId: self.b, tokenIssuedAt: self.due, isLinked: true, now: self.now.addingTimeInterval(120)), .skip, "no POST budget left this hour")
+    }
+
+    func test_anUnlinkedAccountIsNeverRefreshed() {
+        XCTAssertEqual(self.decide(.foreground, self.a, issuedAt: self.due, isLinked: false), .skip)
+        XCTAssertEqual(self.decide(.unauthorized(.invalidToken), self.a, issuedAt: nil, isLinked: false), .skip)
     }
 }
 

@@ -133,8 +133,14 @@ final class SGEntitlementOriginIsolationTests: XCTestCase {
         // bytes, so "nothing bare is ever read, written or deleted" covers it in this build too.
         let legacyOutboxData = Data("[{\"legacy\":\"outbox\"}]".utf8)
         #endif
+        #if SG_PAYMENTS
+        let legacySession = SGEntitlementSessionMaterial(refreshToken: String(repeating: "c", count: 64), entitlement: "legacy.com.jws", accountId: "01LEGACYCOM", deviceId: "01LEGACYDEV", until: "2030-01-01T00:00:00Z", pushTokenDigest: "legacy-receipt")
+        #else
+        // A build that sells nothing has no `until` / `pushTokenDigest` fields; the session itself is the same.
+        let legacySession = SGEntitlementSessionMaterial(refreshToken: String(repeating: "c", count: 64), entitlement: "legacy.com.jws", accountId: "01LEGACYCOM", deviceId: "01LEGACYDEV")
+        #endif
         self.legacy = [
-            self.legacySessionAccount: self.encoded(SGEntitlementSessionMaterial(refreshToken: String(repeating: "c", count: 64), entitlement: "legacy.com.jws", accountId: "01LEGACYCOM", deviceId: "01LEGACYDEV", until: "2030-01-01T00:00:00Z", pushTokenDigest: "legacy-receipt")),
+            self.legacySessionAccount: self.encoded(legacySession),
             "device.id.v1": Data(String(repeating: "d", count: 64).utf8),
             "device.enclave.v1": Data("legacy-enclave-blob".utf8),
             "device.softkey.v1": Data(repeating: 0x5A, count: 32),

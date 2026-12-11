@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Show Tab Names";
 
 "Settings.Folders.BottomTab" = "Mappen onderaan";
-"Settings.Folders.BottomTabStyle" = "Onderste mappenstijl";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Verberg \"%@\"";
 "Settings.Folders.RememberLast" = "Laatste map openen";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Gebruik systeem DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Gebruik systeem DNS om time-out te omzeilen als je geen toegang hebt tot Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Je hebt **geen %@ nodig**!";
 "Common.RestartRequired" = "Herstart vereist";
 "Common.RestartNow" = "Nu herstarten";
 "Common.OpenTelegram" = "Open Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium kan niet worden gekocht in Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars kunnen niet worden gekocht in Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Zorg ervoor dat je een back-up toegangsmethode hebt. Houd een SIM voor SMS of een extra sessie ingelogd om buitensluiting te voorkomen.";
 "Auth.UnofficialAppCodeTitle" = "Je kunt de code alleen krijgen met de officiële app";
 
-"Settings.SmallReactions" = "Kleine reacties";
 "Settings.HideReactions" = "Verberg Reacties";
 
 "ContextMenu.SaveToCloud" = "Opslaan in de Cloud";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Forceer Apparaatmicrofoon";
 "Settings.forceBuiltInMic.Notice" = "Indien ingeschakeld, zal de app alleen de apparaatmicrofoon gebruiken, zelfs als er hoofdtelefoons zijn aangesloten.";
-
-"Settings.hideChannelBottomButton" = "Verberg Kanaal Onderste Paneel";
 
 "Settings.CallConfirmation" = "Belbevestiging";
 "Settings.CallConfirmation.Notice" = "Zenlygram zal om uw bevestiging vragen voordat er een oproep wordt gedaan.";

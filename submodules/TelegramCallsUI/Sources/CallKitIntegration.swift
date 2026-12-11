@@ -1,5 +1,6 @@
 import SGAppGroupIdentifier
 import SGProtectedStore
+import SGSimpleSettings
 import Foundation
 import UIKit
 import CallKit
@@ -22,7 +23,13 @@ public final class CallKitIntegration {
         return false
         #else
         if #available(iOSApplicationExtension 10.0, iOS 10.0, *) {
+            // Zenlygram — the debug menu's "[OLD] Fix empty notifications" (SGDebugUI) also turns CallKit off: a debug
+            // build only. A release build reads no such switch.
+            #if DEBUG
             return Locale.current.regionCode?.lowercased() != "cn" && !(UserDefaults(suiteName: sgAppGroupIdentifier())?.bool(forKey: "legacyNotificationsFix") ?? false)
+            #else
+            return Locale.current.regionCode?.lowercased() != "cn"
+            #endif
         } else {
             return false
         }
@@ -174,8 +181,9 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         }
     }
     
-    // SG: Secret Vault — observers that keep includesCallsInRecents in step with the vault state.
-    private var sgVaultObservers: [NSObjectProtocol] = []
+    // SG: Zenlygram — the observer that keeps includesCallsInRecents in step with the "Hide Calls from Phone
+    // Recents" switch.
+    private var sgRecentsObserver: NSObjectProtocol?
 
     // SG: Zenlygram — call recording. The name each call was reported to CallKit with, and the
     // calls whose name currently carries the recording marker. The marker is undone from the
@@ -193,27 +201,22 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         
         self.provider.setDelegate(self, queue: nil)
         
-        // SG: Secret Vault — re-apply the configuration when the vault is turned on / off, its PIN is set / removed or
-        // the shared state changes, so includesCallsInRecents follows it without a relaunch. By name
-        // ("FenixSecretVaultChanged" == Notification.Name.fenixSecretVaultChanged in SGSecretVault) to keep this
-        // module free of an SGSecretVault dependency.
-        let center = NotificationCenter.default
-        for name in [SGProtectedStore.didChangeNotification, Notification.Name("FenixSecretVaultChanged")] {
-            self.sgVaultObservers.append(center.addObserver(forName: name, object: nil, queue: .main, using: { [weak self] _ in
-                self?.sgUpdateIncludesCallsInRecents()
-            }))
-        }
+        // SG: Zenlygram — re-apply the configuration when "Hide Calls from Phone Recents" is switched, so
+        // includesCallsInRecents follows it without a relaunch.
+        self.sgRecentsObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.hideCallsFromRecentsDidChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
+            self?.sgUpdateIncludesCallsInRecents()
+        })
     }
     
     deinit {
-        for observer in self.sgVaultObservers {
-            NotificationCenter.default.removeObserver(observer)
+        if let sgRecentsObserver = self.sgRecentsObserver {
+            NotificationCenter.default.removeObserver(sgRecentsObserver)
         }
     }
     
-    // SG: Secret Vault — replaces the provider configuration only when the Recents flag no longer matches the vault.
+    // SG: Zenlygram — replaces the provider configuration only when the Recents flag no longer matches the switch.
     private func sgUpdateIncludesCallsInRecents() {
-        if self.provider.configuration.includesCallsInRecents != !SGProtectedStore.shared.isVaultActive {
+        if self.provider.configuration.includesCallsInRecents != !SGSimpleSettings.shared.hideCallsFromRecents {
             self.provider.configuration = CallKitProviderDelegate.providerConfiguration()
         }
     }
@@ -243,11 +246,12 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         providerConfiguration.maximumCallsPerCallGroup = 1
         providerConfiguration.maximumCallGroups = 1
         providerConfiguration.supportedHandleTypes = [.phoneNumber, .generic]
-        // SG: Secret Vault (D5) — while the vault is in use, no call is written to the Phone app's Recents, where a
-        // call with a vault contact would show outside the vault. Tracks the vault state live: the provider's
-        // configuration is rebuilt whenever this flag no longer matches it (sgUpdateIncludesCallsInRecents). Entries
-        // already in Recents cannot be removed.
-        providerConfiguration.includesCallsInRecents = !SGProtectedStore.shared.isVaultActive
+        // SG: Zenlygram — "Hide Calls from Phone Recents" (Settings ▸ Zenlygram ▸ Secret Vault, default OFF): while
+        // the user has it on, no call is written to the Phone app's Recents — every call, not only vault chats.
+        // The vault itself does not change Recents. Tracks the switch live: the provider's configuration is rebuilt
+        // whenever this flag no longer matches it (sgUpdateIncludesCallsInRecents). Entries already in Recents
+        // cannot be removed.
+        providerConfiguration.includesCallsInRecents = !SGSimpleSettings.shared.hideCallsFromRecents
         if let image = UIImage(named: "Call/CallKitLogo", in: getAppBundle(), compatibleWith: nil) {
             providerConfiguration.iconTemplateImageData = image.pngData()
         }

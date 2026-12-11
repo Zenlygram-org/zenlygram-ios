@@ -1,4 +1,7 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the fork's debug menu (SGDebugUI), and so the Settings tab's "Zenlygram Debug" item, is in a debug build
+# only (debug_ui.bzl).
+load("//Swiftgram/SGDebugUI:debug_ui.bzl", "SG_DEBUG_UI_DEPS")
 
 sgdeps = [
     "//Swiftgram/SGSettingsUI:SGSettingsUI",
@@ -8,10 +11,6 @@ sgdeps = [
     "//Swiftgram/SGSecretVault:SGSecretVault",
     "//Swiftgram/SGStrings:SGStrings",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
-
-    "//Swiftgram/SGRegDate:SGRegDate",
-    "//Swiftgram/SGRegDateScheme:SGRegDateScheme",
-    "//Swiftgram/SGDebugUI:SGDebugUI",
 ]
 
 
@@ -194,7 +193,7 @@ swift_library(
         "//submodules/TelegramUI/Components/AlertComponent/AlertTransferHeaderComponent",
         "//submodules/TelegramUI/Components/HorizontalTabsComponent",
         "//submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem",
-    ],
+    ] + SG_DEBUG_UI_DEPS,
     visibility = [
         "//visibility:public",
     ],

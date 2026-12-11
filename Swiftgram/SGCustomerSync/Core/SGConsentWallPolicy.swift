@@ -1,20 +1,18 @@
 import Foundation
 
-/// Zenlygram — the notice line of the wall or prompt (design 40 §5.3, U§1).
+/// Zenlygram — the notice line of the consent prompt (design 40 §5.3, U§1).
 public enum SGConsentWallNotice: Equatable {
-    /// First ask (state `none`, or a legacy `declined` in a required build): no notice.
+    /// First ask (state `none`), or Give consent with nothing to explain: no notice.
     case none
-    /// This device erased the account (`AccountDelete.Done.*`).
-    case deleted
     /// The server ended this account's binding (`Consent.Wall.Notice.LinkEnded`).
     case linkEnded
     /// The granted version was retired (`Consent.Wall.Notice.Reconsent`).
     case reconsent
     /// This build renders the granted text with other operator values (`Consent.Wall.Notice.Reconsent`).
     case operatorChanged
-    /// Withdrawn on this device (`Consent.Wall.Notice.Withdrawn`).
+    /// Withdrawn on this device (`Consent.Wall.Notice.Withdrawn`; Give consent after a withdrawal).
     case withdrawn
-    /// Withdrawn on another device (`Consent.Wall.Notice.WithdrawnRemote`).
+    /// Withdrawn on another device (`Consent.Wall.Notice.WithdrawnRemote`; Give consent after it).
     case withdrawnRemote
 
     init(_ stored: SGConsentStoredNotice?) {
@@ -29,25 +27,21 @@ public enum SGConsentWallNotice: Equatable {
     }
 }
 
-/// Zenlygram — what the account's root shows (design 40 §4.6).
+/// Zenlygram — what the account's root shows (design 40 §4.6). The app has one consent mode: consent is optional, so
+/// the only consent screen is the prompt, and closing it or "I don't agree" keeps the app working.
 public enum SGConsentWallPresentation: Equatable {
     /// Unreadable store (a launch before the first unlock): decide again on
     /// `protectedDataDidBecomeAvailable` / foreground. Nothing is shown or written.
     case deferred
     /// Nothing.
     case none
-    /// The blocking wall (required mode).
-    case wall(SGConsentWallNotice)
-    /// The dismissable prompt (optional mode).
+    /// The consent prompt; closing it is a decline.
     case prompt(SGConsentWallNotice)
-    /// The bundled text itself is retired: no text and no Agree, the rights rows stay (required mode).
-    case textUnavailable
 }
 
-/// Zenlygram — the inputs of the wall decision, all local (UserDefaults, the session item and the
+/// Zenlygram — the inputs of the prompt decision, all local (UserDefaults, the session item and the
 /// bundled manifest; never the network).
 public struct SGConsentWallInputs: Equatable {
-    public var mode: SGConsentMode
     /// `UIApplication.isProtectedDataAvailable` and the store's canary read.
     public var readable: Bool
     /// nil = `none`.
@@ -63,11 +57,8 @@ public struct SGConsentWallInputs: Equatable {
     public var latestGrantRejection: String?
     /// The server ended the binding this grant linked and it was not handled yet (design 40 §8.1).
     public var linkEnded: Bool
-    /// This device erased the account and the done text was not shown yet.
-    public var deletedNotice: Bool
 
-    public init(mode: SGConsentMode, readable: Bool, record: SGConsentRecord?, storedNotice: SGConsentStoredNotice?, bundledCurrentVersion: Int, bundledMinValidVersion: Int, renderedSha256ForRecord: String?, latestGrantRejection: String?, linkEnded: Bool, deletedNotice: Bool) {
-        self.mode = mode
+    public init(readable: Bool, record: SGConsentRecord?, storedNotice: SGConsentStoredNotice?, bundledCurrentVersion: Int, bundledMinValidVersion: Int, renderedSha256ForRecord: String?, latestGrantRejection: String?, linkEnded: Bool) {
         self.readable = readable
         self.record = record
         self.storedNotice = storedNotice
@@ -76,7 +67,6 @@ public struct SGConsentWallInputs: Equatable {
         self.renderedSha256ForRecord = renderedSha256ForRecord
         self.latestGrantRejection = latestGrantRejection
         self.linkEnded = linkEnded
-        self.deletedNotice = deletedNotice
     }
 }
 
@@ -93,33 +83,31 @@ public struct SGConsentWallDecision: Equatable {
     }
 }
 
-/// Zenlygram — the wall decision table (design 40 §4.6), evaluated top-down.
+/// Zenlygram — the prompt decision table (design 40 §4.6), evaluated top-down. When a prompt that was decided goes
+/// up is the presenter's (`SGOptionalPromptTiming`). The rows keep design 40's numbers: row 2 (a pending "account
+/// deleted" notice) went with the "consent required" wall, the only screen that showed it (2026-12-11), so an erased
+/// account reads as `none` (row 8) at once.
 ///
-/// | # | Condition | Required | Optional | Normalise |
-/// |---|---|---|---|---|
-/// | 1 | unreadable | deferred | deferred | — |
-/// | 2 | deleted notice | wall(deleted) | none | — |
-/// | 3 | granted, link ended | wall(linkEnded) | prompt(linkEnded) | link_ended |
-/// | 4 | granted, rejected `consent_version_retired`, version ≥ bundled current | textUnavailable | none | — |
-/// | 5 | granted, version < bundled min, or rejected `consent_version_retired` | wall(reconsent) | prompt(reconsent) | reconsent |
-/// | 6 | granted, this build renders the record's text with another hash | wall(operatorChanged) | prompt(operatorChanged) | operator_changed |
-/// | 7 | granted (other rejections stay usable; Settings shows them) | none | none | — |
-/// | 8 | none / declined | wall(none) | none → prompt(none), declined → none | — |
-/// | 9 | withdrawn / withdrawn_remote | wall(withdrawn / withdrawnRemote) | none | — |
-/// | 10 | needs_reconsent | wall(stored notice) | prompt(stored notice) | — |
+/// | # | Condition | Presentation | Normalise |
+/// |---|---|---|---|
+/// | 1 | unreadable | deferred | — |
+/// | 3 | granted, link ended | prompt(linkEnded) | link_ended |
+/// | 4 | granted, rejected `consent_version_retired`, version ≥ bundled current | none | — |
+/// | 5 | granted, version < bundled min, or rejected `consent_version_retired` | prompt(reconsent) | reconsent |
+/// | 6 | granted, this build renders the record's text with another hash | prompt(operatorChanged) | operator_changed |
+/// | 7 | granted (other rejections stay usable; Settings shows them) | none | — |
+/// | 8 | none / declined | none → prompt(none), declined → none | — |
+/// | 9 | withdrawn / withdrawn_remote | none | — |
+/// | 10 | needs_reconsent | prompt(stored notice) | — |
 public enum SGConsentWallPolicy {
     public static let versionRetiredCode = "consent_version_retired"
 
     public static func decide(_ inputs: SGConsentWallInputs) -> SGConsentWallDecision {
-        let required = inputs.mode == .required
         func ask(_ notice: SGConsentWallNotice, normalise: SGConsentStoredNotice? = nil) -> SGConsentWallDecision {
-            return SGConsentWallDecision(presentation: required ? .wall(notice) : .prompt(notice), normalise: normalise)
+            return SGConsentWallDecision(presentation: .prompt(notice), normalise: normalise)
         }
         guard inputs.readable else {
             return SGConsentWallDecision(presentation: .deferred)
-        }
-        if inputs.deletedNotice {
-            return SGConsentWallDecision(presentation: required ? .wall(.deleted) : .none)
         }
         let state = inputs.record?.state ?? SGConsentState.none
         switch state {
@@ -130,7 +118,7 @@ public enum SGConsentWallPolicy {
                 return ask(.linkEnded, normalise: .linkEnded)
             }
             if retired && version >= inputs.bundledCurrentVersion {
-                return SGConsentWallDecision(presentation: required ? .textUnavailable : .none)
+                return SGConsentWallDecision(presentation: .none)
             }
             if version < inputs.bundledMinValidVersion || retired {
                 return ask(.reconsent, normalise: .reconsent)
@@ -141,12 +129,8 @@ public enum SGConsentWallPolicy {
             return SGConsentWallDecision(presentation: .none)
         case .none:
             return ask(.none)
-        case .declined:
-            return SGConsentWallDecision(presentation: required ? .wall(.none) : .none)
-        case .withdrawn:
-            return SGConsentWallDecision(presentation: required ? .wall(.withdrawn) : .none)
-        case .withdrawnRemote:
-            return SGConsentWallDecision(presentation: required ? .wall(.withdrawnRemote) : .none)
+        case .declined, .withdrawn, .withdrawnRemote:
+            return SGConsentWallDecision(presentation: .none)
         case .needsReconsent:
             return ask(SGConsentWallNotice(inputs.storedNotice))
         }

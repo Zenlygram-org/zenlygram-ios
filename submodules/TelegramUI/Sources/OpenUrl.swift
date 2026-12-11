@@ -1,4 +1,7 @@
+// MARK: Zenlygram — the debug menu (SGDebugUI) is linked into a debug build only (Swiftgram/SGDebugUI/debug_ui.bzl).
+#if DEBUG
 import SGDebugUI
+#endif
 import SGSettingsUI
 #if SG_LENTA
 import SGFeedUI
@@ -926,8 +929,8 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     lastViewController.present(ContactsController(context: context), in: .window(.root), with: ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
                                 }
                                 return
+                            #if SG_PAYMENTS
                             case "pro", "premium", "buy":
-                                #if SG_PAYMENTS
                                 // MARK: Zenlygram — the deep link opens exactly what the Settings
                                 // row "Zenlygram Pro" opens (`makeSGProEntryController`): the
                                 // status screen for a holder, the paywall for a non-holder while
@@ -936,8 +939,8 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                 // always with the Apple backend held — a link must not reach
                                 // a surface the app otherwise hides. It gates nothing. It used to
                                 // open upstream Swiftgram's free-extras screen
-                                // (`makeSGProController`) because `SGStatus` is clamped to Pro,
-                                // which sells nothing and shows no subscription state.
+                                // (`makeSGProController`), which sells nothing and shows no
+                                // subscription state.
                                 if let proEntryController = context.sharedContext.makeSGProEntryController(context: context) {
                                     // `pro.screen_view.source` of whichever screen opens (design 40
                                     // §10.2); noted only when one does, so a dead link cannot label
@@ -953,12 +956,13 @@ func openExternalUrlImpl(context: AccountContext, urlContext: OpenURLContext, ur
                                     // carries no Pro branding while free; no paywall entry is noted.
                                     navigationController?.pushViewController(sgSettingsController(context: context))
                                 }
-                                #else
-                                // MARK: Zenlygram — a build that sells nothing has no Pro or paywall screen
-                                // (Guideline 5.6). `tg://premium` also arrives from Telegram's own Premium
-                                // promos; it lands on Settings ▸ Zenlygram, where the app's features live.
-                                navigationController?.pushViewController(sgSettingsController(context: context))
-                                #endif
+                            #else
+                            case "premium":
+                                // MARK: Zenlygram — a build that sells nothing has no Pro or paywall screen and
+                                // no `pro` / `buy` link (Guideline 5.6). `premium` opens Telegram's own Premium
+                                // screen, as `tg://premium_offer` does.
+                                handleResolvedUrl(.premiumOffer(reference: nil))
+                            #endif
                             #if DEBUG
                             case "restart":
                                 // Zenlygram — an App Store build never terminates itself (HIG; reviewers report

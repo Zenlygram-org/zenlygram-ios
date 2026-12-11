@@ -47,7 +47,7 @@ public struct SGCustomerDeleteOutcome: Equatable {
 ///
 /// Deleted → the coordinator's local erase, in this order: `SGEntitlement.forgetErasedAccount`,
 /// `SGTasksCloudRepository.purgeAfterAccountErasure`, the event queue purge, gate `[]`,
-/// `SGConsentStore.purge(tg:)`, the auto-link record and the fence removed, then the deleted notice.
+/// `SGConsentStore.purge(tg:)`, then the auto-link record and the fence removed.
 public enum SGCustomerDeletion {
     /// The 401 codes that confirm a delete which was already sent (the session it was sent with is
     /// gone because the account is): contract §2.2.5, narrowed by Contract issue 18.

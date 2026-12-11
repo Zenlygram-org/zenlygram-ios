@@ -2,7 +2,7 @@ import Foundation
 
 // Zenlygram — Tasks: one board, Masʼul = assignment, both sides see each other (wf15). The strings
 // of the single board's status line, the read-only Eski vazifalar / Sinxronlangan nusxa views, the
-// owner's Masʼul section, the assignee's "Menga topshirilgan" view and izoh, the Takliflar hint,
+// owner's Masʼul section, the assignee's "Menga topshirilgan" view, the Takliflar hint,
 // the one-time legacy-assignee sheet (D4) and the logout paragraph. Same pick(en:uz:ru:) scheme
 // as SGTasksL10n.swift; the values are the wf15 strings table (STRINGS.json / §15.2), byte for byte.
 //
@@ -218,12 +218,7 @@ public extension SGTasksL10n {
         pick(en: "Accepted", uz: "Qabul qildi", ru: "Принял(а)")
     }
 
-    /// Owner state word: accepted, completed, completed_by == assignee (wire 5 only).
-    var tasks_assign_state_done: String {
-        pick(en: "Done", uz: "Bajardi", ru: "Выполнил(а)")
-    }
-
-    /// Owner state word: accepted, completed by the owner or unknown (wire 4).
+    /// Owner state word: accepted and completed (whoever completed it: the board does not say who).
     var tasks_assign_state_completed: String {
         pick(en: "Completed", uz: "Bajarildi", ru: "Выполнена")
     }
@@ -303,17 +298,8 @@ public extension SGTasksL10n {
         pick(en: "Remove", uz: "Olib tashlash", ru: "Убрать")
     }
 
-    /// Owner editor Masʼul section footer, server_wire >= 5.
+    /// Owner editor Masʼul section footer, state accepted (and completed).
     func tasks_assign_footer_accepted(_ name: String) -> String {
-        pick(
-            en: "\(name) sees this task in their Tasks and can mark it done, write a note and leave it. Only you change the title, notes, due date and priority, reassign or delete it.",
-            uz: "\(name) bu vazifani oʻz Vazifalarida koʻradi, uni bajarildi deb belgilashi, izoh yozishi va undan chiqishi mumkin. Sarlavha, izohlar, muddat va ustuvorlikni faqat siz oʻzgartirasiz, boshqa masʼul tanlaysiz yoki oʻchirasiz.",
-            ru: "\(name) видит задачу в своих «Задачах» и может отметить выполнение, написать заметку и выйти из неё. Название, заметки, срок и приоритет меняете, переназначаете и удаляете только вы."
-        )
-    }
-
-    /// Same footer while server_wire < 5 (no izoh).
-    func tasks_assign_footer_accepted_noNote(_ name: String) -> String {
         pick(
             en: "\(name) sees this task in their Tasks and can mark it done and leave it. Only you change the title, notes, due date and priority, reassign or delete it.",
             uz: "\(name) bu vazifani oʻz Vazifalarida koʻradi, uni bajarildi deb belgilashi va undan chiqishi mumkin. Sarlavha, izohlar, muddat va ustuvorlikni faqat siz oʻzgartirasiz, boshqa masʼul tanlaysiz yoki oʻchirasiz.",
@@ -374,20 +360,10 @@ public extension SGTasksL10n {
         pick(en: "How assigning works", uz: "Masʼul tayinlash qanday ishlaydi", ru: "Как работает назначение")
     }
 
-    /// Explainer body, server_wire >= 5. Never mentions the contact rule (no sender-side oracle).
-    /// States that the assignee sees the owner's Telegram ID (as the retired R4 share confirmation did)
-    /// and the general not-on-Zenlygram-yet sentence (revision 1).
+    /// Explainer body. Never mentions the contact rule (no sender-side oracle). States that the
+    /// assignee sees the owner's Telegram ID (as the retired R4 share confirmation did) and the
+    /// general not-on-Zenlygram-yet sentence (revision 1).
     var tasks_assign_explainer_text: String {
-        pick(
-            en: "The task goes to the assignee's Tasks in Zenlygram, not as a Telegram message. They see the title, notes and due date, can mark it done, write a note and leave it. They also see your Telegram ID. Your lists and other tasks stay private. The assignee sees the task once their Zenlygram sync is on; if they start within 7 days, it still reaches them. You see their name and what they do with the task.",
-            uz: "Vazifa masʼulga Telegram xabari sifatida emas, uning Zenlygram Vazifalariga tushadi. U sarlavha, izohlar va muddatni koʻradi, bajarildi deb belgilashi, izoh yozishi va vazifadan chiqishi mumkin. U sizning Telegram IDʼingizni ham koʻradi. Roʻyxatlaringiz va boshqa vazifalaringiz unga koʻrinmaydi. Masʼul vazifani Zenlygramda sinxronlash yoqilganda koʻradi; 7 kun ichida boshlasa, vazifa unga yetib boradi. Siz uning ismini va vazifa bilan nima qilganini koʻrasiz.",
-            ru: "Задача попадает в «Задачи» Zenlygram исполнителя, а не приходит сообщением Telegram. Исполнитель видит название, заметки и срок, может отметить выполнение, написать заметку и выйти из задачи. Он(а) также видит ваш Telegram ID. Ваши списки и другие задачи остаются скрытыми. Исполнитель увидит задачу, когда у него включена синхронизация в Zenlygram; если он начнёт в течение 7 дней, задача до него дойдёт. Вы видите имя исполнителя и что он(а) делает с задачей."
-        )
-    }
-
-    /// Explainer body while server_wire < 5 (same additions as tasks_assign_explainer_text, revision
-    /// 1).
-    var tasks_assign_explainer_text_noNote: String {
         pick(
             en: "The task goes to the assignee's Tasks in Zenlygram, not as a Telegram message. They see the title, notes and due date, can mark it done and leave it. They also see your Telegram ID. Your lists and other tasks stay private. The assignee sees the task once their Zenlygram sync is on; if they start within 7 days, it still reaches them. You see their name and what they do with the task.",
             uz: "Vazifa masʼulga Telegram xabari sifatida emas, uning Zenlygram Vazifalariga tushadi. U sarlavha, izohlar va muddatni koʻradi, bajarildi deb belgilashi va vazifadan chiqishi mumkin. U sizning Telegram IDʼingizni ham koʻradi. Roʻyxatlaringiz va boshqa vazifalaringiz unga koʻrinmaydi. Masʼul vazifani Zenlygramda sinxronlash yoqilganda koʻradi; 7 kun ichida boshlasa, vazifa unga yetib boradi. Siz uning ismini va vazifa bilan nima qilganini koʻrasiz.",
@@ -479,11 +455,6 @@ public extension SGTasksL10n {
         )
     }
 
-    /// Owner editor, read-only line under the assignee when assignment.note != nil (wire 5).
-    var tasks_assign_noteHeader: String {
-        pick(en: "Assignee's note", uz: "Masʼulning izohi", ru: "Заметка исполнителя")
-    }
-
     // MARK: - Menga topshirilgan — the assignee's view (§5)
 
     /// Section header of the synced board before the assignee rows (only when >= 1); a11y id
@@ -503,59 +474,12 @@ public extension SGTasksL10n {
         pick(en: "Assigned Task", uz: "Topshirilgan vazifa", ru: "Порученная задача")
     }
 
-    /// Assignee editor rights line, server_wire >= 5.
+    /// Assignee editor rights line.
     var tasks_assigned_rights: String {
-        pick(
-            en: "You can mark it done or not done, write a note and leave the task. Only the person who assigned it changes, reassigns or deletes it.",
-            uz: "Siz uni bajarildi/bajarilmadi deb belgilashingiz, izoh yozishingiz va vazifadan chiqishingiz mumkin. Oʻzgartirish, boshqa masʼul tanlash va oʻchirish faqat topshirgan odamda.",
-            ru: "Вы можете отмечать выполнение, написать заметку и выйти из задачи. Изменять, переназначать и удалять её может только тот, кто её поручил."
-        )
-    }
-
-    /// Same while server_wire < 5.
-    var tasks_assigned_rights_noNote: String {
         pick(
             en: "You can mark it done or not done and leave the task. Only the person who assigned it changes, reassigns or deletes it.",
             uz: "Siz uni bajarildi/bajarilmadi deb belgilashingiz va vazifadan chiqishingiz mumkin. Oʻzgartirish, boshqa masʼul tanlash va oʻchirish faqat topshirgan odamda.",
             ru: "Вы можете отмечать выполнение и выйти из задачи. Изменять, переназначать и удалять её может только тот, кто её поручил."
-        )
-    }
-
-    /// Assignee editor section (wire 5 only).
-    var tasks_note_header: String {
-        pick(en: "My Note", uz: "Izohim", ru: "Моя заметка")
-    }
-
-    /// Assignee note field placeholder.
-    var tasks_note_placeholder: String {
-        pick(
-            en: "A note for the person who assigned it",
-            uz: "Topshirgan odam uchun izoh",
-            ru: "Заметка для того, кто поручил"
-        )
-    }
-
-    /// Assignee note footer (revision 2: covers task deletion, leave, removal, reassignment and the
-    /// prune of the ended invitation, so it never promises less than happens).
-    var tasks_note_footer: String {
-        pick(
-            en: "The person who assigned the task sees this note. It is deleted when the task is deleted or is no longer assigned to you.",
-            uz: "Bu izohni vazifani topshirgan odam koʻradi. Vazifa oʻchirilsa yoki endi sizga topshirilmagan boʻlsa, izoh ham oʻchadi.",
-            ru: "Эту заметку видит тот, кто поручил задачу. Она удаляется, когда задачу удаляют или она больше не поручена вам."
-        )
-    }
-
-    /// Assignee note action (empty text clears the note).
-    var tasks_note_save: String {
-        pick(en: "Save Note", uz: "Izohni saqlash", ru: "Сохранить заметку")
-    }
-
-    /// Assignee note validation.
-    var tasks_note_tooLong: String {
-        pick(
-            en: "The note is too long. Use up to 1024 characters.",
-            uz: "Izoh juda uzun. Koʻpi bilan 1024 ta belgi kiriting.",
-            ru: "Заметка слишком длинная. Не более 1024 символов."
         )
     }
 
@@ -565,15 +489,6 @@ public extension SGTasksL10n {
             en: "Tasks from people in your Telegram contacts are accepted automatically. Others wait here for your answer.",
             uz: "Telegram kontaktlaringizdagi odamlardan kelgan vazifalar avtomatik qabul qilinadi. Boshqalar shu yerda javobingizni kutadi.",
             ru: "Задачи от людей из ваших контактов Telegram принимаются автоматически. Остальные ждут здесь вашего ответа."
-        )
-    }
-
-    /// Same while server_wire < 5.
-    var tasks_cloud_invitations_access_after_noNote: String {
-        pick(
-            en: "You also see the notes, can mark the task done or not done and leave at any time. Only the sender changes, reassigns or deletes it. This access doesn't expire.",
-            uz: "Izohlarni ham koʻrasiz, vazifani bajarildi/bajarilmadi deb belgilashingiz va istalgan vaqtda chiqishingiz mumkin. Oʻzgartirish, boshqa masʼul tanlash va oʻchirish faqat yuboruvchida. Bu kirish huquqi muddatsiz.",
-            ru: "Видны и заметки; можно отмечать выполнение и выйти в любой момент. Изменяет, переназначает и удаляет только отправитель. Этот доступ бессрочный."
         )
     }
 

@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "टैब नाम दिखाएं";
 
 "Settings.Folders.BottomTab" = "निचले टैब में फोल्डर्स";
-"Settings.Folders.BottomTabStyle" = "बॉटम फोल्डर स्टाइल है";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "आईओएस";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "टेलीग्राम";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "\"%@\" छिपाएं";
 "Settings.Folders.RememberLast" = "आखिरी फोल्डर खोलें";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "सिस्टम डीएनएस का प्रयोग करें";
 "ProxySettings.UseSystemDNS.Notice" = "यदि आपके पास Google DNS तक पहुँच नहीं है तो टाइमआउट से बचने के लिए सिस्टम DNS का उपयोग करें";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "आपको %@ की **आवश्यकता नहीं** है!";
 "Common.RestartRequired" = "पुनः आरंभ की आवश्यकता";
 "Common.RestartNow" = "अभी रीस्टार्ट करें";
 "Common.OpenTelegram" = "टेलीग्राम खोलें";
-"Common.UseTelegramForPremium" = "Zenlygram में Telegram Premium नहीं खरीदा जा सकता।";
 "Common.StarsUnavailable" = "Zenlygram में Telegram Stars नहीं खरीदे जा सकते।";
 
 
 "Auth.AccountBackupReminder" = "सुनिश्चित करें कि आपके पास बैकअप एक्सेस विधि है। एसएमएस के लिए एक सिम रखें या बाहर निकलने से बचने के लिए एक अतिरिक्त सत्र में लॉग इन करें।";
 "Auth.UnofficialAppCodeTitle" = "आप केवल आधिकारिक ऐप से ही कोड प्राप्त कर सकते हैं";
 
-"Settings.SmallReactions" = "छोटी-छोटी प्रतिक्रियाएँ";
 "Settings.HideReactions" = "प्रतिक्रियाएँ छिपाएं";
 
 "ContextMenu.SaveToCloud" = "क्लाउड में सहेजें";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "फ़ोर्स डिवाइस माइक्रोफ़ोन";
 "Settings.forceBuiltInMic.Notice" = "यदि सक्षम है, ऐप केवल उपकरण का माइक्रोफ़ोन उपयोग करेगा भले ही हेडफ़ोन कनेक्ट किए हों।";
-
-"Settings.hideChannelBottomButton" = "चैनल बॉटम पैनल छिपाएँ";
 
 "Settings.CallConfirmation" = "कॉल पुष्टि";
 "Settings.CallConfirmation.Notice" = "Zenlygram कॉल करने से पहले आपकी पुष्टि मांगेगा।";

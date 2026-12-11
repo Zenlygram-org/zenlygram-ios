@@ -24,10 +24,15 @@ final class SGEntitlementBindingTests: XCTestCase {
         if payload == nil {
             claims["tgid"] = self.accountPeerId
         }
+        #if SG_PAYMENTS
+        let account = SGEntitlementBindAccount(id: "01JB8Q", tgUserId: telegramUserId, status: "paid", until: "2030-01-01T00:00:00Z")
+        #else
+        let account = SGEntitlementBindAccount(id: "01JB8Q", tgUserId: telegramUserId)
+        #endif
         return SGEntitlementBindConfirmation(
             refreshToken: "refresh-token",
             entitlement: SGEntitlementTestToken.make(key: self.key, kid: kid, payload: claims),
-            account: SGEntitlementBindAccount(id: "01JB8Q", tgUserId: telegramUserId, status: "paid", until: "2030-01-01T00:00:00Z"),
+            account: account,
             device: SGEntitlementBindDevice(id: "01JB8R"),
             mergeConflict: nil
         )

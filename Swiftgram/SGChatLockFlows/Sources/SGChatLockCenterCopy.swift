@@ -1,6 +1,7 @@
 import Foundation
 
-// MARK: Zenlygram — Chat Lock Center: every NEW string of the feature (wf14-chatlock spec §1–§2), verbatim,
+// MARK: Zenlygram — Chat Lock Center: every NEW string of the feature that a screen shows (wf14-chatlock spec
+// §2; the §1 model sentence had no screen and was removed, 5.6 round 4), verbatim,
 // in one Foundation-only table so the host tests can audit it: uz uses the straight ASCII apostrophe only,
 // every `%@` key carries the same number of placeholders in en/ru/uz, nothing is billing copy ("Pro",
 // "Premium", "obuna", "подписк"), and nothing claims encryption positively. Read through
@@ -25,9 +26,6 @@ public struct SGChatLockCopy: Equatable {
 /// Every key of the table. `CaseIterable`, so an audit covers the whole table and `copy(for:)` cannot miss
 /// a key (the switch is exhaustive).
 public enum SGChatLockCopyKey: String, CaseIterable {
-    // §1 — the model, one sentence
-    case model
-
     // §2.1 — hub
     case title
     case turnOn
@@ -106,14 +104,6 @@ public enum SGChatLockCopyKey: String, CaseIterable {
 }
 
 public extension SGChatLockCopy {
-    // MARK: §1 — the model
-
-    static let model = SGChatLockCopy(
-        en: "Each locked chat has its own pincode. The master pincode turns Chat Lock on and is the recovery key: if you forget a chat's pincode, entering the master pincode on that chat's screen opens the chat and removes its lock.",
-        uz: "Har bir qulflangan chatning o'z pinkodi bor. Asosiy pinkod Chat qulfini yoqadi va tiklash kaliti bo'ladi: chat pinkodini unutsangiz, o'sha chat ekranida asosiy pinkodni kiritasiz — chat ochiladi va qulfi olib tashlanadi.",
-        ru: "У каждого заблокированного чата свой пин-код. Главный пин-код включает блокировку чатов и служит ключом восстановления: если вы забыли пин-код чата, введите главный пин-код на экране этого чата — чат откроется, а его блокировка снимется."
-    )
-
     // MARK: §2.1 — hub
 
     static let title = SGChatLockCopy(en: "Chat Lock", uz: "Chat qulfi", ru: "Блокировка чатов")
@@ -271,7 +261,6 @@ public extension SGChatLockCopy {
     /// The copy of `key`. Exhaustive, so every key has its text.
     static func copy(for key: SGChatLockCopyKey) -> SGChatLockCopy {
         switch key {
-        case .model: return SGChatLockCopy.model
         case .title: return SGChatLockCopy.title
         case .turnOn: return SGChatLockCopy.turnOn
         case .offExplainer: return SGChatLockCopy.offExplainer

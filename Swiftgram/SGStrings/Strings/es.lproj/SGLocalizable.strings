@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Mostrar nombres de pestañas";
 
 "Settings.Folders.BottomTab" = "Carpetas al fondo";
-"Settings.Folders.BottomTabStyle" = "Estilo de carpetas al fondo";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Ocultar \"%@\"";
 "Settings.Folders.RememberLast" = "Abrir última carpeta";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Usar DNS del sistema";
 "ProxySettings.UseSystemDNS.Notice" = "Usa el DNS del sistema para omitir el tiempo de espera si no tienes acceso a Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "¡**No necesitas** %@!";
 "Common.RestartRequired" = "Es necesario reiniciar";
 "Common.RestartNow" = "Reiniciar ahora";
 "Common.OpenTelegram" = "Abrir Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium no está disponible para comprar en Zenlygram.";
 "Common.StarsUnavailable" = "Las Telegram Stars no están disponibles para comprar en Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Asegúrate de que tienes un método de acceso de copia de seguridad. Mantenga una SIM para SMS o una sesión adicional conectada para evitar ser bloqueada.";
 "Auth.UnofficialAppCodeTitle" = "Sólo puedes obtener el código con la app oficial";
 
-"Settings.SmallReactions" = "Reacciones pequeñas";
 "Settings.HideReactions" = "Ocultar Reacciones";
 
 "ContextMenu.SaveToCloud" = "Guardar en la nube";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Forzar Micrófono del Dispositivo";
 "Settings.forceBuiltInMic.Notice" = "Si está habilitado, la aplicación utilizará solo el micrófono del dispositivo incluso si se conectan auriculares.";
-
-"Settings.hideChannelBottomButton" = "Ocultar Panel Inferior del Canal";
 
 "Settings.CallConfirmation" = "Confirmación de llamada";
 "Settings.CallConfirmation.Notice" = "Zenlygram pedirá tu confirmación antes de realizar una llamada.";

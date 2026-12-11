@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Hiện tên các thẻ";
 
 "Settings.Folders.BottomTab" = "Đặt thư mục tin nhắn ở dưới cùng";
-"Settings.Folders.BottomTabStyle" = "Kiểu Thư mục dưới cùng";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Ẩn \"%@\"";
 "Settings.Folders.RememberLast" = "Mở thư mục gần đây";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Sử dụng DNS hệ thống";
 "ProxySettings.UseSystemDNS.Notice" = "Sử dụng DNS hệ thống để bỏ qua thời gian chờ nếu bạn không có quyền truy cập vào DNS của Google";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Bạn **không cần** %@!";
 "Common.RestartRequired" = "Yêu cầu khởi động lại";
 "Common.RestartNow" = "Khởi động lại";
 "Common.OpenTelegram" = "Mở Telegram";
-"Common.UseTelegramForPremium" = "Không thể mua Telegram Premium trong Zenlygram.";
 "Common.StarsUnavailable" = "Không thể mua Telegram Stars trong Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Hãy đảm bảo bạn có một phương pháp truy cập dự phòng. Giữ lại một SIM để nhận SMS hoặc một phiên đăng nhập bổ sung để tránh bị khóa tài khoản.";
 "Auth.UnofficialAppCodeTitle" = "Bạn chỉ có thể nhận được mã thông qua ứng dụng chính thức";
 
-"Settings.SmallReactions" = "Thu nhỏ biểu tượng cảm xúc";
 "Settings.HideReactions" = "Ẩn Biểu tượng cảm xúc";
 
 "ContextMenu.SaveToCloud" = "Lưu vào Đám mây";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Buộc Micro Điện Thoại";
 "Settings.forceBuiltInMic.Notice" = "Nếu được kích hoạt, ứng dụng sẽ chỉ sử dụng micro điện thoại của thiết bị ngay cả khi tai nghe được kết nối.";
-
-"Settings.hideChannelBottomButton" = "Ẩn thanh dưới cùng của kênh";
 
 "Settings.CallConfirmation" = "Xác nhận cuộc gọi";
 "Settings.CallConfirmation.Notice" = "Zenlygram sẽ yêu cầu bạn xác nhận trước khi thực hiện cuộc gọi.";

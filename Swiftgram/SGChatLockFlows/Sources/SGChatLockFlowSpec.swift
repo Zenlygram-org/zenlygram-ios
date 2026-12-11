@@ -7,7 +7,7 @@ import Foundation
 // lives here, testable without the app — which of the five states the screen is in, which rows it shows
 // under which stable ids, which locked chats the current account may list, which ids a removal must take
 // with it (the upgraded-group pair), and which screens each user action walks through with which
-// invariants (throttle scope, purpose, recovery, entitlement gate). Ids are packed `PeerId.toInt64()`
+// invariants (throttle scope, purpose, recovery, the CREATE checkpoint). Ids are packed `PeerId.toInt64()`
 // values, so this file never needs Postbox.
 
 // MARK: - Input
@@ -366,8 +366,10 @@ public enum SGChatLockRecoverySpec: Equatable {
     case none
 }
 
-/// The entitlement gates a flow may pass through. Exactly two sites: before a new per-chat code and before
+/// The CREATE checkpoints a flow may pass through. Exactly two sites: before a new per-chat code and before
 /// the first master (spec §4) — change / remove / unlock / biometrics / disable / recovery are never gated.
+/// The flow site runs the recovery re-check there, and in a build that sells (`SG_PAYMENTS`) the
+/// entitlement's CREATE gate; a build that sells nothing has no gate.
 public enum SGChatLockGateSpec: Equatable {
     case createChatLockPincode
 }

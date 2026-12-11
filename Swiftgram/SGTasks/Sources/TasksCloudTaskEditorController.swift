@@ -34,9 +34,9 @@ import SGEntitlement
 // contact name, else the numeric id; never a sender-chosen name), the rights line, the content
 // read-only, completion, a confirmed "Vazifadan chiqish" and "Yuboruvchini bloklash" (the accepted
 // epoch's invitation; accepted tasks stay until left), all bound to the accepted invitation. A
-// shared task without an accepted invitation offers nothing (fail closed). The izoh section is wire
-// 5 only (WP-I8). A PROVISIONAL row (an automatic accept on its way) opens
-// `tasksCloudProvisionalTaskController`: the invitation preview, no action.
+// shared task without an accepted invitation offers nothing (fail closed). A PROVISIONAL row (an
+// automatic accept on its way) opens `tasksCloudProvisionalTaskController`: the invitation preview,
+// no action.
 //
 // A remote change while the editor is open is never silently overwritten: Save asks first. Unsaved
 // owner edits outlive the task itself: if it vanishes (or is no longer the user's to edit) the edits
@@ -660,7 +660,7 @@ func tasksCloudTaskEditorController(context: AccountContext, repository: SGTasks
         // The Masʼul row's facts (wf15 §4.3, §5.6), from the same coordinator the board reads.
         var assignee: TasksCloudEditorAssignee?
         if let assignment, let task, let display = assignment.display(for: task, cloud: cloudState) {
-            assignee = TasksCloudEditorAssignee(display: display, name: assignment.displayName(for: display, contactName: counterpartName), serverSupportsNote: assignment.serverSupportsNote)
+            assignee = TasksCloudEditorAssignee(display: display, name: assignment.displayName(for: display, contactName: counterpartName))
         }
         // R4: a consent hold shows the task read-only, unless the user already typed edits (they stay
         // on screen; Done then says why nothing can be saved yet).
@@ -698,7 +698,7 @@ func tasksCloudTaskEditorController(context: AccountContext, repository: SGTasks
             tasksCloudOwnerContentEntries(form: form, draft: editorState.draft, cloud: cloudState, presentationData: presentationData, l10n: l10n, actions: ownerActions)
         } else if let task, task.viewerRole == .assignee {
             let senderName = tasksCloudSenderDisplayName(task.ownerTgId, contactName: counterpartName, l10n: l10n)
-            tasksCloudRecipientEntries(form: form, task: task, permissions: permissions, senderName: senderName, serverSupportsNote: assignment?.serverSupportsNote ?? repository.isServerWire5Now, presentationData: presentationData, l10n: l10n, setCompleted: setCompleted, leave: leave, blockSender: blockSender)
+            tasksCloudRecipientEntries(form: form, task: task, permissions: permissions, senderName: senderName, presentationData: presentationData, l10n: l10n, setCompleted: setCompleted, leave: leave, blockSender: blockSender)
         } else {
             form.footer("gone", l10n.tasks_cloud_error_gone)
         }
@@ -772,11 +772,10 @@ private struct TasksCloudOwnerEditorActions {
     let openUnsentChanges: () -> Void
 }
 
-/// The Masʼul row's facts for one render: the §4.3 row, the name per §5.6 and the wire-5 fact.
+/// The Masʼul row's facts for one render: the §4.3 row and the name per §5.6.
 private struct TasksCloudEditorAssignee {
     let display: TasksAssigneeDisplay
     let name: String
-    let serverSupportsNote: Bool
 }
 
 private func tasksCloudSyncStatusEntries(form: TasksCloudForm, task: SGTasksCloudTask, l10n: SGTasksL10n, openUnsentChanges: @escaping () -> Void) {
@@ -928,7 +927,7 @@ private func tasksCloudAssigneeEntries(form: TasksCloudForm, task: SGTasksCloudT
         case .pending:
             footer = l10n.tasks_assign_footer_pending(assignee.name)
         case .accepted:
-            footer = assignee.serverSupportsNote ? l10n.tasks_assign_footer_accepted(assignee.name) : l10n.tasks_assign_footer_accepted_noNote(assignee.name)
+            footer = l10n.tasks_assign_footer_accepted(assignee.name)
         case .ended:
             footer = task.isCompleted ? l10n.tasks_assign_footer_completedTask : l10n.tasks_assign_footer_ended
         case .notSent:
@@ -968,7 +967,7 @@ private func tasksCloudReadOnlyEntries(form: TasksCloudForm, task: SGTasksCloudT
 /// nothing of the task and no action is shown, only why (fail closed).
 /// Row ids are prefixed "recipient." where the owner editor uses the same id with another item class
 /// (an on-screen node is never updated with a different item type).
-private func tasksCloudRecipientEntries(form: TasksCloudForm, task: SGTasksCloudTask, permissions: TasksCloudTaskPermissions, senderName: String, serverSupportsNote: Bool, presentationData: PresentationData, l10n: SGTasksL10n, setCompleted: @escaping (Bool, TasksCloudTaskPermissions) -> Void, leave: @escaping (TasksCloudTaskPermissions) -> Void, blockSender: @escaping (TasksCloudTaskPermissions, String) -> Void) {
+private func tasksCloudRecipientEntries(form: TasksCloudForm, task: SGTasksCloudTask, permissions: TasksCloudTaskPermissions, senderName: String, presentationData: PresentationData, l10n: SGTasksL10n, setCompleted: @escaping (Bool, TasksCloudTaskPermissions) -> Void, leave: @escaping (TasksCloudTaskPermissions) -> Void, blockSender: @escaping (TasksCloudTaskPermissions, String) -> Void) {
     guard permissions.role == .acceptedRecipient else {
         form.footer("noAccess", l10n.tasks_cloud_access_recipientInactive)
         return
@@ -976,8 +975,7 @@ private func tasksCloudRecipientEntries(form: TasksCloudForm, task: SGTasksCloud
     let use24HourClock = presentationData.dateTimeFormat.timeFormat == .military
 
     // "Topshirdi: Ism" (the viewer's own contact name, else the numeric id — a sender-chosen name
-    // is never shown), the task read-only, and what the assignee may do (`_noNote` while the
-    // server does not speak wire 5: no izoh yet).
+    // is never shown), the task read-only, and what the assignee may do.
     form.newSection()
     form.header("recipient.assignedBy", l10n.tasks_assigned_by(senderName))
     form.info("recipient.title", label: l10n.tasks_cloud_editor_titlePlaceholder, text: tasksIsolatedDisplayText(task.title))
@@ -986,7 +984,7 @@ private func tasksCloudRecipientEntries(form: TasksCloudForm, task: SGTasksCloud
         form.info("recipient.notes", label: l10n.tasks_cloud_editor_notesPlaceholder, text: description)
     }
     form.info("recipient.deadline", label: l10n.tasks_deadline_title, text: task.dueAt.map { l10n.tasks_deadline_text($0, use24HourClock: use24HourClock) } ?? l10n.tasks_metadata_none)
-    form.footer("recipient.rights", serverSupportsNote ? l10n.tasks_assigned_rights : l10n.tasks_assigned_rights_noNote)
+    form.footer("recipient.rights", l10n.tasks_assigned_rights)
 
     if task.isPending || task.problem != nil {
         form.newSection()
@@ -1007,7 +1005,7 @@ private func tasksCloudRecipientEntries(form: TasksCloudForm, task: SGTasksCloud
 
 /// wf15 §5.2: the read-only preview a provisional "Menga topshirilgan" row opens — the invitation
 /// preview (title, deadline, "Topshirdi: Ism") with the status "Sinxronlash tasdigʻi kutilmoqda".
-/// No completion, no izoh, no action: a provisional row is not access. Once the automatic accept is
+/// No completion, no action: a provisional row is not access. Once the automatic accept is
 /// proven the task is shown as it arrived (the board's own row then offers the actions); once the
 /// accept failed the invitation reads as a Takliflar entry again (its expiry), and when nothing is
 /// left the screen says so.
@@ -1058,7 +1056,7 @@ func tasksCloudProvisionalTaskController(context: AccountContext, repository: SG
                 form.info("arrived.notes", label: l10n.tasks_cloud_editor_notesPlaceholder, text: description)
             }
             form.info("arrived.deadline", label: l10n.tasks_deadline_title, text: deadline(task.dueAt))
-            form.footer("arrived.rights", repository.isServerWire5Now ? l10n.tasks_assigned_rights : l10n.tasks_assigned_rights_noNote)
+            form.footer("arrived.rights", l10n.tasks_assigned_rights)
         } else {
             form.footer("gone", l10n.tasks_cloud_error_gone)
         }

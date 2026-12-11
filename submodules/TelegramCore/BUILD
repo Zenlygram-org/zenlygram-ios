@@ -6,25 +6,26 @@ sgdeps = [
     "//Swiftgram/SGGTranslate:SGGTranslate",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGTranslationLangFix:SGTranslationLangFix",
-    "//Swiftgram/SGWebSettingsScheme:SGWebSettingsScheme",
-    "//Swiftgram/SGGHSettingsScheme:SGGHSettingsScheme",
-    "//Swiftgram/SGConfig:SGConfig",
-    "//Swiftgram/SGLogging:SGLogging",
 ]
 
-sgsrc = [
-    "//Swiftgram/SGIQTP:SGIQTP",
-]
+# Zenlygram — SG_PAYMENTS (//Telegram:paymentsSetting, App Store Guideline 5.6): only a build that sells reads the
+# entitlement's retained-history capture flag in the Postbox replay (State/SGMessageRetention.swift). A build that
+# sells nothing keeps deleted and edited messages by the user's own settings alone. The test library takes the same
+# define, so its paid-mode cases compile only where the flag exists.
+SG_PAYMENTS_COPTS = select({
+    "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+    "//conditions:default": [],
+})
 
 swift_library(
     name = "TelegramCore",
     module_name = "TelegramCore",
-    srcs = sgsrc + glob([
+    srcs = glob([
         "Sources/**/*.swift",
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_PAYMENTS_COPTS,
     deps = sgdeps + [
         "//submodules/TelegramApi:TelegramApi",
         "//submodules/MtProtoKit:MtProtoKit",
@@ -49,11 +50,13 @@ swift_library(
 )
 
 # Zenlygram — retained message history on the real Postbox replay path (a temporary on-disk Postbox):
-# the delete / global-id delete / validation / edit capture entrypoints under the app-group capture flag.
-#   Make.py test ... --target //submodules/TelegramCore:SGRetainedHistoryCaptureTests
+# the delete / global-id delete / validation / edit capture entrypoints, and in a build that sells
+# (--enablePayments) the same entrypoints under the app-group capture flag.
+#   Make.py test ... --target //submodules/TelegramCore:SGRetainedHistoryCaptureTests [--enablePayments]
 swift_library(
     name = "SGRetainedHistoryCaptureTestsLib",
     testonly = True,
+    copts = SG_PAYMENTS_COPTS,
     srcs = [
         "Tests/SGRetainedHistoryCaptureTests.swift",
     ],
@@ -61,6 +64,7 @@ swift_library(
         ":TelegramCore",
         "//submodules/Postbox:Postbox",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+        "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     ],
 )

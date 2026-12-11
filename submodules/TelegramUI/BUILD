@@ -4,11 +4,12 @@ load(
     "@build_configuration//:variables.bzl",
     "telegram_bundle_id",
 )
+# Zenlygram — the fork's debug menu (SGDebugUI), and so `tg://sg/sgdebug`, is in a debug build only (debug_ui.bzl).
+load("//Swiftgram/SGDebugUI:debug_ui.bzl", "SG_DEBUG_UI_DEPS")
 
 sgdeps = [
     "//Swiftgram/SGSettingsUI:SGSettingsUI",
     "//Swiftgram/SGConfig:SGConfig",
-    "//Swiftgram/SGAPIWebSettings:SGAPIWebSettings",
     "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGUnreadReminder:SGUnreadReminder",
@@ -20,18 +21,12 @@ sgdeps = [
     "//Swiftgram/SGEntitlement:SGEntitlement",
     "//Swiftgram/SGAutoAccept:SGAutoAccept",
     "//Swiftgram/SGEditedHistory:SGEditedHistory",
-    "//Swiftgram/SFSafariViewControllerPlus:SFSafariViewControllerPlus",
     "//Swiftgram/SGLogging:SGLogging",
     "//Swiftgram/SGStrings:SGStrings",
     "//Swiftgram/SGActionRequestHandlerSanitizer:SGActionRequestHandlerSanitizer",
     "//Swiftgram/Wrap:Wrap",
-    "//Swiftgram/SGDeviceToken:SGDeviceToken",
-    "//Swiftgram/SGDebugUI:SGDebugUI",
-    "//Swiftgram/SGInputToolbar:SGInputToolbar",
     "//Swiftgram/SGBindAttest:SGBindAttest",
     "//Swiftgram/SGLinkAccount:SGLinkAccount",
-    "//Swiftgram/SGKeychainBackupManager:SGKeychainBackupManager",
-    "//Swiftgram/SGGHSettings:SGGHSettings",
     "//Swiftgram/SGAccountCleanup:SGAccountCleanup",
     # Zenlygram — resumes call recordings queued for Saved Messages at launch.
     "//Swiftgram/SGCallRecordingDelivery:SGCallRecordingDelivery",
@@ -604,7 +599,8 @@ swift_library(
         "//build-system:ios_sim_arm64": [],
     }) + select({
         # Zenlygram — the purchase code (StoreKit, paywall, Pro screens) enters the app only with
-        # //Telegram:paymentsSetting (Guideline 5.6 boundary, see Telegram/BUILD).
+        # //Telegram:paymentsSetting (Guideline 5.6 boundary, see Telegram/BUILD). SGProUI brings the
+        # Accounts Backup Keychain store (SGKeychainBackupManager) with it; no source here imports it.
         "//Telegram:paymentsSetting": [
             "//Swiftgram/SGIAP:SGIAP",
             "//Swiftgram/SGPayWall:SGPayWall",
@@ -617,7 +613,7 @@ swift_library(
             "//Swiftgram/SGFeedUI:SGFeedUI",
         ],
         "//conditions:default": [],
-    }),
+    }) + SG_DEBUG_UI_DEPS,
     visibility = [
         "//visibility:public",
     ],

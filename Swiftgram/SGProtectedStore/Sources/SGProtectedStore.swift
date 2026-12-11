@@ -132,12 +132,12 @@ public final class SGProtectedStore {
     static let secretVaultEnabledKey = "secretVaultEnabled"
     /// Zenlygram — audit batch 4 (#70 / #71 / #41): non-secret recovery bitmask (`SGProtectionRecovery`), the
     /// bits the user has already been told about, the last known number of vaulted chats (for the recovery copy)
-    /// and the vault credential's shape hint (for the secret-code gate). App-group defaults, uncached reads.
+    /// and the vault credential's shape hint (written by `ChatPincodeManager`, read by no surface since the
+    /// secret-code reveal was removed; see `SGVaultCodeShape`). App-group defaults, uncached reads.
     static let recoveryKey = "zg.protect.recovery"
     static let recoveryAckKey = "zg.protect.recovery.ack"
     static let vaultCountKey = "zg.protect.vaultCount"
     static let vaultShapeKey = "zg.protect.vaultShape"
-    static let vaultLengthKey = "zg.protect.vaultCodeLength"
 
     // Legacy, app-private (always queried without an access group).
     static let legacyCredentialService = "uz.fenixuz.app.ChatLock"
@@ -383,7 +383,8 @@ public final class SGProtectedStore {
         return self.defaults?.integer(forKey: SGProtectedStore.vaultCountKey) ?? 0
     }
 
-    /// Non-secret shape of the vault credential (`ChatPincodeManager.vaultCodeShape()` keeps it current).
+    /// Non-secret shape of the vault credential. Only `ChatPincodeManager` reads and writes it, and no surface
+    /// uses the answer any more (5.6 round 4, see `SGVaultCodeShape`).
     public var vaultCodeShapeHint: SGVaultCodeShape {
         return SGVaultCodeShape(rawValue: self.defaults?.integer(forKey: SGProtectedStore.vaultShapeKey) ?? 0) ?? .unknown
     }
@@ -398,36 +399,6 @@ public final class SGProtectedStore {
             return
         }
         self.defaults?.set(shape.rawValue, forKey: SGProtectedStore.vaultShapeKey)
-    }
-
-    /// Audit batch 4 (round 2) — non-secret length of the vault credential, learned by the secret-code search
-    /// gate the first time the credential actually matched (`SGVaultCodeLength.unknown` = never observed).
-    ///
-    /// It is a BILLING hint, not an authorisation input: the gate uses it only to decide whether a failed check
-    /// is worth one `.vaultSearch` attempt, never to decide whether to check at all, so a stale value (the user
-    /// changed the PIN to a different length) can delay a lockout but can never refuse the real credential. It
-    /// is deliberately kept next to `vaultCodeShapeHint`, which is already this coarse, and never holds any part
-    /// of the credential itself.
-    public var vaultCodeLengthHint: Int {
-        return self.defaults?.integer(forKey: SGProtectedStore.vaultLengthKey) ?? SGVaultCodeLength.unknown
-    }
-
-    /// Main app only. `SGVaultCodeLength.unknown` (0) — or anything below it — CLEARS the hint, which is what
-    /// removing the vault should do alongside `setVaultCodeShapeHint(.unknown)`.
-    public func setVaultCodeLengthHint(_ length: Int) {
-        guard !SGProtectedStore.isAppExtension else {
-            assertionFailure("SGProtectedStore: writers are main-app only")
-            return
-        }
-        let value = max(length, SGVaultCodeLength.unknown)
-        guard self.vaultCodeLengthHint != value else {
-            return
-        }
-        if value == SGVaultCodeLength.unknown {
-            self.defaults?.removeObject(forKey: SGProtectedStore.vaultLengthKey)
-        } else {
-            self.defaults?.set(value, forKey: SGProtectedStore.vaultLengthKey)
-        }
     }
 
     /// True only when the snapshot item is DEFINITIVELY gone (no keychain item, no dev fallback copy): the

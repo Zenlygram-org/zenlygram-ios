@@ -16,13 +16,9 @@ swift_library(
         "//Swiftgram/SGLogging:SGLogging",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//Swiftgram/SGStrings:SGStrings",
-        "//Swiftgram/SGAPI:SGAPI",
-        "//Swiftgram/SGAPIToken:SGAPIToken",
         "//Swiftgram/SGSwiftUI:SGSwiftUI",
         # Zenlygram — Tasks R4: Remove from App's cloud-tasks notice (`sgTasksLogoutNotice`).
         "//Swiftgram/SGTasks:SGTasks",
-        # Zenlygram — `feature.used message_filter` (design 40 §10.2).
-        "//Swiftgram/SGCustomerSync:SGCustomerSyncCore",
         #
         "//submodules/SettingsUI:SettingsUI",
         #

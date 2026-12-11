@@ -1,12 +1,19 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
-# Zenlygram — the QA override of the app-update decision is compiled into non-store builds only (§4h).
+# Zenlygram — the QA override of the app-update decision is compiled into debug builds of a non-store
+# configuration only (§4h).
 load("//Swiftgram/SGAppUpdate:debug_override.bzl", "SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS")
 
+# Zenlygram — this menu ("Zenlygram Debug") is linked into a DEBUG build only. The modules that open it take it through
+# `SG_DEBUG_UI_DEPS` (debug_ui.bzl), which names it only in the two compilation modes below — the ones in which
+# rules_swift defines DEBUG — and import and call it under `#if DEBUG`. A release build (`-c opt`) has none of it.
 config_setting(
     name = "debug_build",
     values = {
         "compilation_mode": "dbg",
     },
+    visibility = [
+        "//visibility:public",
+    ],
 )
 
 config_setting(
@@ -14,6 +21,9 @@ config_setting(
     values = {
         "compilation_mode": "fastbuild",
     },
+    visibility = [
+        "//visibility:public",
+    ],
 )
 
 flex_dependency = select({

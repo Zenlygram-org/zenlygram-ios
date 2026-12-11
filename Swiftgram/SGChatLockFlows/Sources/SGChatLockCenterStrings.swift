@@ -36,10 +36,6 @@ public enum SGChatLockCenterStrings {
         return SGChatLockCopy.fill(text(key), arguments)
     }
 
-    // MARK: - §1 — the model
-
-    public static var model: String { return text(.model) }
-
     // MARK: - §2.1 — hub
 
     public static var title: String { return text(.title) }
@@ -173,29 +169,21 @@ public enum SGChatLockCenterStrings {
     public static var pickerTitle: String { return text(.pickerTitle) }
 
     // MARK: - §2.4 — PIN screen captions
-
-    public static var verifyToChange: String { return text(.verifyToChange) }
-    public static var verifyToRemove: String { return text(.verifyToRemove) }
+    //
+    // The plain captions (verifyToChange, masterToChange, the master ladders, captionMaster, …) are read
+    // by their flow-spec key through `text(_:)`; only the ones that take an argument have an accessor.
 
     public static func verifyToEnableBiometrics(_ biometry: String = SGChatLockCenterStrings.biometricName) -> String {
         return format(.verifyToEnableBiometrics, biometry)
     }
 
-    public static var masterToChange: String { return text(.masterToChange) }
-
     public static func masterToEnableBiometrics(_ biometry: String = SGChatLockCenterStrings.biometricName) -> String {
         return format(.masterToEnableBiometrics, biometry)
     }
 
-    public static var masterLadderForChange: String { return text(.masterLadderForChange) }
-    public static var masterLadderForRemove: String { return text(.masterLadderForRemove) }
-
     public static func masterLadderForBiometrics(_ biometry: String = SGChatLockCenterStrings.biometricName) -> String {
         return format(.masterLadderForBiometrics, biometry)
     }
-
-    public static var captionMaster: String { return text(.captionMaster) }
-    public static var captionNewMaster: String { return text(.captionNewMaster) }
 
     /// "Pincode for <chat>", or the generic caption when the chat must not be named (vault-hidden) or has
     /// no resolved title.
@@ -206,8 +194,6 @@ public enum SGChatLockCenterStrings {
         return text(.captionChatGeneric)
     }
 
-    public static var captionChatGeneric: String { return text(.captionChatGeneric) }
-
     /// "New pincode for <chat>", or the generic caption (see `captionChat`).
     public static func captionNewChat(_ title: String?) -> String {
         if let title, !title.isEmpty {
@@ -215,8 +201,6 @@ public enum SGChatLockCenterStrings {
         }
         return text(.captionNewChatGeneric)
     }
-
-    public static var captionNewChatGeneric: String { return text(.captionNewChatGeneric) }
 
     // MARK: - §2.4 — explainer alerts
 

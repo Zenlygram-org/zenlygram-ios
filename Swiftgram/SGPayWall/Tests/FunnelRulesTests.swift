@@ -4,8 +4,8 @@ import SGEntitlement
 import SGIAP
 
 /// Zenlygram — `SGPayWallFunnel` / `SGLinkAccountFunnel` (design 40 §10.2): the purchase-funnel
-/// mapping, restore, trial, the Link screen's attest gate and its `link.attempt`, and the Link row's
-/// required-mode notice. Run by run-funnel-tests.sh on the macOS host.
+/// mapping, restore, trial, the Link screen's attest gate and its `link.attempt`. Run by
+/// run-funnel-tests.sh on the macOS host.
 @main
 struct FunnelRulesTests {
     private static func check(_ condition: Bool, _ message: String = "Assertion failed", line: Int = #line) {
@@ -22,7 +22,6 @@ struct FunnelRulesTests {
         attestGate()
         linkAttempts()
         linkErrorCodes()
-        linkNotice()
         print("FunnelRulesTests: OK")
     }
 
@@ -114,26 +113,5 @@ struct FunnelRulesTests {
         check(SGLinkAccountFunnel.errorCode(.request(status)) == .http(429))
         check(SGLinkAccountFunnel.errorCode(.didNotGoThrough) == .unknown)
         check(SGLinkAccountFunnel.errorCode(.temporarilyUnavailable) == .unknown)
-    }
-
-    private static func linkNotice() {
-        check(SGPayWallFunnel.linkNoticeKey(consentRequired: true) == "PayWall.LinkAccount.Notice.Required")
-        check(SGPayWallFunnel.linkNoticeKey(consentRequired: false) == "PayWall.LinkAccount.Notice")
-
-        var reads = 0
-        let inactive = SGPayWallFunnel.consentRequired(pipelineActive: false, sgConfigJSON: {
-            reads += 1
-            return "{\"consent_mode\":\"required\"}"
-        })
-        check(!inactive, "no pipeline, no consent requirement")
-        check(reads == 0, "the build config is not read while the pipeline is off")
-
-        check(SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "{\"consent_mode\":\"required\"}" }))
-        check(!SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "{\"consent_mode\":\"optional\"}" }))
-        check(SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "{}" }), "absent = required (C§5.4 default)")
-        check(SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "{\"consent_mode\":7}" }), "mistyped = absent = required")
-        check(!SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "{\"consent_mode\":\"later\"}" }), "an unknown mode fails the pipeline")
-        check(SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { nil }))
-        check(SGPayWallFunnel.consentRequired(pipelineActive: true, sgConfigJSON: { "not json" }))
     }
 }

@@ -175,7 +175,7 @@ struct TasksCloudBoardModelTests {
         logoutNoticeNeverClaimsAFakeZero()
         // wf15 (§4.3, §5.6): the owner's Masʼul state words and the name fallback order.
         assigneeStateWordsFollowTheTable()
-        assigneeStateWordsWire4VersusWire5()
+        assigneeStateCompletedReadsBajarildi()
         assigneeStateDeferredAndQueuedRequestsComeFirst()
         assigneeStateRecipientWithoutZenlygramReadsSentThenExpired()
         assigneeStateDetachLeavesNoAssignee()
@@ -900,15 +900,14 @@ struct TasksCloudBoardModelTests {
         check(assigneeState(TasksAssigneeDisplayInputs(assignment: assignment(.declined), isTaskCompleted: true, serverNow: now)) == .declined, "completed task keeps Rad etdi")
     }
 
-    /// Wire 5 names who completed; wire 4 cannot, so the owner reads Bajarildi, never Bajardi.
-    static func assigneeStateWordsWire4VersusWire5() {
+    /// The owner reads Bajarildi for a completed task, whoever completed it: the board does not say
+    /// who (there is no "Bajardi" word for the assignee's own completion).
+    static func assigneeStateCompletedReadsBajarildi() {
         let accepted = assignment(.accepted)
-        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: true, completedByAssignee: true, serverNow: now)) == .done, "wire 5, completed_by == assignee → Bajardi")
-        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: true, completedByAssignee: false, serverNow: now)) == .completed, "wire 5, completed by the owner → Bajarildi")
-        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: true, completedByAssignee: false, serverNow: now)) == .completed, "wire 4 (no completed_by) → Bajarildi")
-        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: false, completedByAssignee: true, serverNow: now)) == .accepted, "completed_by without completion means nothing: Qabul qildi")
-        check(TasksAssigneeDisplayState.done.footer == .accepted && TasksAssigneeDisplayState.completed.footer == .accepted, "both completed words keep the accepted footer and actions")
-        check(TasksAssigneeDisplayState.done.action == .replaceOrRemove && TasksAssigneeDisplayState.completed.action == .replaceOrRemove, "both completed words keep replace / remove")
+        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: true, serverNow: now)) == .completed, "accepted and completed → Bajarildi")
+        check(assigneeState(TasksAssigneeDisplayInputs(assignment: accepted, isTaskCompleted: false, serverNow: now)) == .accepted, "accepted and open → Qabul qildi")
+        check(TasksAssigneeDisplayState.completed.footer == .accepted, "the completed word keeps the accepted footer")
+        check(TasksAssigneeDisplayState.completed.action == .replaceOrRemove, "the completed word keeps replace / remove")
     }
 
     /// The two local rows come before every server state: a request on its way, then a deferral.
@@ -963,11 +962,11 @@ struct TasksCloudBoardModelTests {
         var state = board(base)
         check(state.assigneeDisplay(for: legacy)?.state == .notSent, "an annotation-only task not in the sent set → Hali yuborilmagan")
         check(state.assigneeDisplay(for: legacy)?.recipient == tg(5) && state.assigneeDisplay(for: legacy)?.annotationName == "QA Outsider", "its recipient and name come from the annotation")
-        state.updateAssignmentFacts(legacyDeviceAssignees: [:], legacySentTaskIds: [legacy.id.rawValue], serverSupportsNote: false)
+        state.updateAssignmentFacts(legacyDeviceAssignees: [:], legacySentTaskIds: [legacy.id.rawValue])
         check(state.assigneeDisplay(for: legacy) == nil, "in the sent set with no assignment (detached) → no assignee")
         let declined = task(1, assignment: assignment(.declined), annotation: SGTasksWire.Annotation(telegramUserId: tg(5), displayName: "QA Outsider"))
         var declinedState = board(cloud(tasks: [declined]))
-        declinedState.updateAssignmentFacts(legacyDeviceAssignees: [:], legacySentTaskIds: [declined.id.rawValue], serverSupportsNote: false)
+        declinedState.updateAssignmentFacts(legacyDeviceAssignees: [:], legacySentTaskIds: [declined.id.rawValue])
         check(declinedState.assigneeDisplay(for: declined)?.state == .declined, "sent and declined → Rad etdi, not Hali yuborilmagan")
         let completed = task(2, completed: true, annotation: SGTasksWire.Annotation(telegramUserId: tg(5), displayName: "QA Outsider"))
         check(board(cloud(tasks: [completed])).assigneeDisplay(for: completed) == nil, "a completed task is never a legacy candidate")
@@ -982,7 +981,6 @@ struct TasksCloudBoardModelTests {
             (.queued, .none, .queued, false),
             (.sent, .replaceOrRemove, .pending, true),
             (.accepted, .replaceOrRemove, .accepted, true),
-            (.done, .replaceOrRemove, .accepted, true),
             (.completed, .replaceOrRemove, .accepted, true),
             (.declined, .resend, .ended, false),
             (.left, .resend, .ended, false),
@@ -1041,7 +1039,7 @@ struct TasksCloudBoardModelTests {
         state.updateAssignmentFacts(legacyDeviceAssignees: [
             deviceMapped.id.rawValue: TasksLegacyDeviceAssignee(recipient: tg(5), name: "QA Outsider"),
             otherIdRow.id.rawValue: TasksLegacyDeviceAssignee(recipient: tg(9), name: "Another Row")
-        ], legacySentTaskIds: [], serverSupportsNote: false)
+        ], legacySentTaskIds: [])
 
         let sentDisplay = state.display(sent).assignee
         check(sentDisplay?.state == .sent && sentDisplay?.recipient == tg(5) && sentDisplay?.deviceRowName == nil && sentDisplay?.annotationName == nil, "a plain pending assignment: Yuborildi for its recipient, no local name")
@@ -1052,9 +1050,8 @@ struct TasksCloudBoardModelTests {
         check(mapped?.state == .notSent && mapped?.recipient == tg(5) && mapped?.deviceRowName == "QA Outsider", "a mapped device row without an assignment → Hali yuborilmagan with the owner-entered name")
         let other = state.display(otherIdRow).assignee
         check(other?.state == .sent && other?.deviceRowName == nil, "a device row of another id is ignored for the name")
-        state.updateAssignmentFacts(legacyDeviceAssignees: state.legacyDeviceAssignees, legacySentTaskIds: [deviceMapped.id.rawValue], serverSupportsNote: true)
+        state.updateAssignmentFacts(legacyDeviceAssignees: state.legacyDeviceAssignees, legacySentTaskIds: [deviceMapped.id.rawValue])
         check(state.display(deviceMapped).assignee == nil, "once in the sent set the mapped row is no candidate")
-        check(state.serverSupportsNote, "the wire-5 fact is carried for the footers")
     }
 
     // MARK: - wf15 §5.2: the assignee's board

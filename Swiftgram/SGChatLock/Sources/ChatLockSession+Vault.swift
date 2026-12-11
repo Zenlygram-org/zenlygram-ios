@@ -8,21 +8,22 @@ import SGProtectedStore
 // SG: Secret Vault — the vault layer of the Chat Lock session (audit batch 3: #7, #12, #13, #14, #119).
 //
 // A vaulted chat (SGProtectedStore membership, per account) is visible only while its account's vault is OPEN:
-// a vault grant exists. Grants come from the vault PIN (title gesture, secret code, opening a vault chat from
-// outside the vault) and are kept alive by holders: the registered vault list while it is in its navigation
-// stack, a registered vault content screen (the story viewer of a vault contact) while it is in its stack, and
-// any chat screen of a vaulted peer of that account while it is attached. The vault closes when the last holder
-// leaves (after `leaveGrace`), on background / device lock, after `vaultInactivityTimeout` without user activity
-// (passive use counts as activity), and when the vault is turned off. Resign alone does not close it: the
-// privacy shield covers it (`vaultClosesOnResign`). Closing evicts the vault list, every vault content screen and
-// every vault chat (without keeping iPad master-column controllers), tears down window-level galleries / menus
-// and stops vault playback.
+// a vault grant exists. Grants come from the vault PIN (the Settings "Open Secret Vault" row, the title hold,
+// opening a vault chat from outside the vault) and are kept alive by holders: the registered vault list while it
+// is in its navigation stack, a registered vault content screen (the story viewer of a vault contact) while it is
+// in its stack, and any chat screen of a vaulted peer of that account while it is attached. The vault closes when
+// the last holder leaves (after `leaveGrace`), on background / device lock, after `vaultInactivityTimeout` without
+// user activity (passive use counts as activity), and when the vault is turned off. Resign alone does not close
+// it: the privacy shield covers it (`vaultClosesOnResign`). Closing evicts the vault list, every vault content
+// screen and every vault chat (without keeping iPad master-column controllers), tears down window-level galleries /
+// menus and stops vault playback.
 
 /// Must match `Notification.Name.fenixSecretVaultChanged` (SGSecretVault depends on this module, not the reverse).
 let chatLockSecretVaultChangedNotification = Notification.Name("FenixSecretVaultChanged")
 
 public enum ChatLockVaultPromptPurpose {
-    /// The title gesture: pops to an already attached vault list; the prompt offers device-owner "Forgot".
+    /// Opening the vault list (the Settings "Open Secret Vault" row or the title hold): pops to an already
+    /// attached vault list; the prompt offers device-owner "Forgot".
     case reveal
     /// A vault chat opened from outside the vault (Spotlight, widget, notification, link, Forward…).
     case openChat
@@ -191,8 +192,9 @@ extension ChatLockSession {
     }
 
     /// Opens `accountPeerId`'s vault (a pending grant, held once a vault screen / vault chat attaches). Only after
-    /// a verified vault proof: the vault PIN (the presenter) or the secret code (the chat list glue).
-    public func grantVault(accountPeerId: PeerId) {
+    /// a verified vault proof: the vault PIN or its "Forgot pincode?" ladder. Internal: the vault PIN screen of
+    /// `ChatLockPromptPresenter` is the only place that grants (5.6 round 4: no caller outside this module).
+    func grantVault(accountPeerId: PeerId) {
         guard self.configuration != nil else {
             return
         }

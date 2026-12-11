@@ -11,8 +11,9 @@ import CryptoKit
 ///
 /// Only that root is accepted (trailing slashes aside). HTTP, userinfo, a query, a fragment, any path,
 /// a malformed or non-canonical port, a host that is not a plain DNS name or a canonical IPv4 dotted
-/// quad, and upstream Swiftgram's default host are all refused — a refused value means "no
-/// authenticated backend", never a guess.
+/// quad, an empty value (`SGConfig.defaultApiUrl`, a configuration without `api_url`) and the host of
+/// `upstreamDefaultApiUrl` are all refused — a refused value means "no authenticated backend", never a
+/// guess.
 ///
 /// `authority` is the lowercased host plus the port exactly as written (an explicit `:443` included):
 /// the same string `SGEntitlement.appleTrustDomain` has always derived from the base URL, so the Apple
@@ -39,7 +40,9 @@ public struct SGEntitlementBackendOrigin: Equatable, Hashable {
             return nil
         }
         if let upstream = URL(string: upstreamDefaultApiUrl)?.host?.lowercased(), parsed.host == upstream {
-            // Upstream Swiftgram's API host: reaching it means `api_url` was left out of `sg_config`.
+            // The default's host: reaching it means `api_url` was left out of `sg_config`. The shipped
+            // default is empty (no host), so this refuses nothing in the app; an empty `api_url` is already
+            // refused above, and Make refuses upstream Swiftgram's host in every build.
             return nil
         }
         let authority = parsed.port.map { "\(parsed.host):\($0)" } ?? parsed.host

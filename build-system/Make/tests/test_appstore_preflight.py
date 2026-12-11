@@ -83,7 +83,7 @@ def valid_configuration():
             "iaps": [BUNDLE_ID + ".pro.monthly", BUNDLE_ID + ".pro.yearly"],
             "entitlement_keys": {"fixture": PUBLIC_POINT},
             "apple_backend_enabled": True,
-            "consent_mode": "required",
+            "consent_mode": "optional",
             "consent_operator": dict(FIXTURE_OPERATOR),
         }),
         "bundle_id": BUNDLE_ID,
@@ -263,6 +263,18 @@ class AppStoreConfigurationTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assert_configuration_rejected({
                     **configuration,
+                    "sg_config": json.dumps({**base, "api_url": url}),
+                }, "upstream Swiftgram", forbidden=(url,))
+
+    def test_upstream_api_host_is_refused_in_every_build(self):
+        # SGConfig.defaultApiUrl is empty, so the client has no upstream host to refuse: Make refuses it, store or not.
+        configuration = valid_configuration()
+        base = json.loads(configuration["sg_config"])
+        for url in ("https://api.swiftgram.app", "https://API.SWIFTGRAM.APP:443", "https://swiftgram.app"):
+            with self.subTest(url=url):
+                self.assert_configuration_rejected({
+                    **configuration,
+                    "is_appstore_build": False,
                     "sg_config": json.dumps({**base, "api_url": url}),
                 }, "upstream Swiftgram", forbidden=(url,))
 
@@ -744,16 +756,20 @@ class AppStoreConfigurationTests(unittest.TestCase):
         problems = [line for line in str(raised.exception).splitlines() if line.startswith("  - ")]
         self.assertEqual(problems, ["  - iaps[2] repeats an earlier product id", "  - iaps[3] repeats an earlier product id"])
 
-    def test_tracked_template_payment_pair_passes_once_placeholders_are_filled(self):
-        # D12 (2026-11-11): the GPL-published template carries the ON pair with the two public product ids and
-        # must agree with the preflight it documents, so only its FILL_ME values separate it from acceptance.
+    def test_tracked_template_sells_nothing_and_passes_once_placeholders_are_filled(self):
+        # The GPL-published template is the App Store configuration of a build that sells nothing (the off pair,
+        # no product id, the one consent mode) and must agree with the preflight it documents, so only its
+        # FILL_ME values separate it from acceptance.
         template_path = Path(__file__).resolve().parents[2] / "zenlygram-appstore.json"
         template = json.loads(template_path.read_text(encoding="utf-8"))
         sg_config = json.loads(template["sg_config"])
         self.assertEqual(template["bundle_id"], "org.zenlygram.ios")
-        self.assertIs(sg_config["apple_backend_enabled"], True)
-        self.assertEqual(sg_config["iaps"], ["org.zenlygram.ios.pro.monthly", "org.zenlygram.ios.pro.yearly"])
+        self.assertIs(sg_config["apple_backend_enabled"], False)
+        self.assertEqual(sg_config["iaps"], [])
+        self.assertNotIn(".pro.", template["sg_config"], "no product id")
+        self.assertEqual(sg_config["consent_mode"], "optional")
         self.assertEqual(template["premium_iap_product_id"], "")
+        self.assertEqual(sg_config["bot_username"], "FILL_ME_bot_username", "a placeholder that names no bot")
         self.assert_configuration_rejected(template, "api_id")
         filled = {
             **template,
@@ -771,7 +787,9 @@ class AppStoreConfigurationTests(unittest.TestCase):
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
             result = self.load_configuration(filled)
         self.assertEqual(output.getvalue(), "")
-        self.assertEqual(json.loads(result.sg_config)["iaps"], sg_config["iaps"])
+        self.assertEqual(json.loads(result.sg_config)["iaps"], [])
+        self.assertFalse(result.sells_in_app_purchases, "Make.py builds it without purchase code")
+        self.assertTrue(result.builds_without_purchase_code)
 
 
 class PublicPolicyBuildConfigurationTests(unittest.TestCase):
@@ -893,7 +911,8 @@ class PublicPolicyBuildConfigurationTests(unittest.TestCase):
 
 
 class ConsentBuildConfigurationTests(unittest.TestCase):
-    """consent_mode / consent_operator (design 40 §3): checked in every build, required for release."""
+    """consent_mode / consent_operator (design 40 §3): checked in every build, required for release. The app has
+    one consent mode, optional: the key is "optional" or absent."""
 
     debug_origin = "https://debug.example.invalid"
 
@@ -932,9 +951,9 @@ class ConsentBuildConfigurationTests(unittest.TestCase):
             ("name", "stir", "responsible_person", "contact_email"),
         )
 
-    def test_both_modes_and_an_absent_mode_survive_in_every_build(self):
+    def test_the_optional_mode_and_an_absent_mode_survive_in_every_build(self):
         for appstore in (False, True):
-            for mode in ("required", "optional", ABSENT):
+            for mode in ("optional", ABSENT):
                 with self.subTest(appstore=appstore, mode=mode):
                     result, output = self.normalize(
                         {"consent_mode": mode, "consent_operator": self.operator()}, appstore=appstore
@@ -946,12 +965,16 @@ class ConsentBuildConfigurationTests(unittest.TestCase):
                     self.assertEqual(output, "")
 
     def test_any_other_mode_is_refused_without_echo_in_every_build(self):
-        modes = ("", "REQUIRED", "Optional", "off", "DO_NOT_ECHO", None, 0, 1, True, False, [], ["required"], {})
+        # "required" included: the app has no such mode any more (its screens and copy were removed). The diagnostic says
+        # what to change, since the git-ignored local configurations written before 2026-12-10 still say "required".
+        modes = ("required", "", "REQUIRED", "Optional", "off", "DO_NOT_ECHO", None, 0, 1, True, False, [], ["optional"], {})
         for index, mode in enumerate(modes):
             with self.subTest(case=index):
                 self.assert_refused(
                     {"consent_mode": mode, "consent_operator": self.operator()},
-                    'consent_mode must be "required" or "optional".',
+                    'consent_mode must be "optional" or absent: the app has one consent mode. The "consent required" '
+                    'mode was removed on 2026-12-10, so a configuration written before then that says "required" '
+                    'needs "optional" (or no consent_mode) before it builds again.',
                 )
 
     def test_operator_must_be_an_object_with_exactly_four_string_values(self):
@@ -1686,6 +1709,29 @@ class AppStoreSelectedProfileTests(unittest.TestCase):
     def test_non_appstore_xcode_managed_signing_remains_compatible(self):
         selected, _ = self.resolve_profiles({}, configuration={**valid_configuration(), "is_appstore_build": "false"}, xcode_managed=True)
         self.assertEqual(selected, {})
+
+
+class RetiredSgConfigKeyTests(unittest.TestCase):
+    """`webapp_url`, upstream Swiftgram's web-app address, is no longer read by the app (2026-12-10): a configuration
+    that still names it is accepted in every build, the key is not embedded and it is not reported as unknown."""
+
+    def normalize(self, config, appstore):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            result = BuildConfiguration.normalize_sg_config(json.dumps(config), "true" if appstore else "false")
+        return json.loads(result), output.getvalue()
+
+    def test_webapp_url_is_retired(self):
+        self.assertEqual(BuildConfiguration.RETIRED_SG_CONFIG_KEYS, ("webapp_url",))
+        self.assertNotIn("webapp_url", BuildConfiguration.SG_CONFIG_KEYS)
+
+    def test_a_configuration_naming_webapp_url_embeds_everything_else(self):
+        for appstore in (False, True):
+            with self.subTest(appstore=appstore):
+                base = json.loads(valid_configuration()["sg_config"]) if appstore else {"api_url": "https://debug.example.invalid"}
+                result, output = self.normalize({**base, "webapp_url": "https://web.example.invalid/account"}, appstore)
+                self.assertEqual(result, base)
+                self.assertNotIn("unknown keys", output)
 
 
 if __name__ == "__main__":

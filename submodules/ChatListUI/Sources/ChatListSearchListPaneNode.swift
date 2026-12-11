@@ -2221,11 +2221,9 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             return fenixScope.vaultMode && key != .globalPosts && key != .channels && key != .apps
         }()
         
-        // SG: Secret Vault — fenixScope.remoteHeld is true while the text could be the vault secret
-        // code; remote (server) searches are then replaced with empty results below.
-        let foundItems: Signal<([ChatListSearchEntry], Bool, String?)?, NoError> = combineLatest(queue: .mainQueue(), searchQuery, self.approvedGlobalPostQueryState.get(), searchOptions, self.searchScopePromise.get(), downloadItems, globalPostSearchStateType, isPremium, fenixScope.remoteHeld.get())
+        let foundItems: Signal<([ChatListSearchEntry], Bool, String?)?, NoError> = combineLatest(queue: .mainQueue(), searchQuery, self.approvedGlobalPostQueryState.get(), searchOptions, self.searchScopePromise.get(), downloadItems, globalPostSearchStateType, isPremium)
         |> debounceOnMainThread
-        |> mapToSignal { [weak self] query, approvedGlobalPostQueryState, options, searchScope, downloadItems, _, _, fenixHoldRemote -> Signal<([ChatListSearchEntry], Bool, String?)?, NoError> in
+        |> mapToSignal { [weak self] query, approvedGlobalPostQueryState, options, searchScope, downloadItems, _, _ -> Signal<([ChatListSearchEntry], Bool, String?)?, NoError> in
             if query == nil && (options == nil || options?.withUpdatedFolder(nil).isEmpty == true) && [.chats, .topics, .channels, .apps].contains(key) {
                 let _ = currentRemotePeers.swap(nil)
                 return .single(nil)
@@ -2976,7 +2974,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     foundRemoteMessages = .single(([FoundRemoteMessages(messages: [], readCounters: [:], threadsData: [:], totalCount: 0)], false))
                 }
             } else {
-                if !finalQuery.isEmpty && !fenixHoldRemote {
+                if !finalQuery.isEmpty {
                     context.engine.accountData.addAppLogEvent(type: "search_global_query")
                 }
 
@@ -3165,10 +3163,6 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     return filteredItems
                 }
                 |> mapToSignal { local -> Signal<[EngineChatList.Item], NoError> in
-                    // SG: Secret Vault — no server topic search while the text could be the vault code.
-                    if fenixHoldRemote {
-                        return .single(local)
-                    }
                     return .single(local)
                     |> then(context.engine.messages.searchForumTopics(peerId: peerId, query: finalQuery)
                     |> map { remoteResult in
@@ -3190,25 +3184,16 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 foundThreads = .single([])
             }
             
-            // SG: Secret Vault — while the text could be the vault secret code, substitute every
-            // server-backed search (peers, messages, public posts, link resolution) with an empty
-            // result. Signals are lazy, so the replaced ones never send a request.
-            let fenixNoRemoteMessages: Signal<([FoundRemoteMessages], Bool), NoError> = .single(([FoundRemoteMessages(messages: [], readCounters: [:], threadsData: [:], totalCount: 0)], false))
-            let fenixRemotePeers: Signal<([FoundPeer], [FoundPeer], [AdPeer], Bool), NoError> = fenixHoldRemote ? .single(([], [], [], false)) : foundRemotePeers
-            let fenixRemoteMessages: Signal<([FoundRemoteMessages], Bool), NoError> = fenixHoldRemote ? fenixNoRemoteMessages : foundRemoteMessages
-            let fenixPublicMessages: Signal<([FoundRemoteMessages], Bool), NoError> = fenixHoldRemote ? fenixNoRemoteMessages : foundPublicMessages
-            let fenixResolvedMessage: Signal<EngineMessage?, NoError> = fenixHoldRemote ? .single(nil) : resolvedMessage
-            
             return combineLatest(
                 accountPeer,
                 foundLocalPeers,
-                fenixRemotePeers,
-                fenixRemoteMessages,
-                fenixPublicMessages,
+                foundRemotePeers,
+                foundRemoteMessages,
+                foundPublicMessages,
                 presentationDataPromise.get(),
                 searchStatePromise.get(),
                 selectionPromise.get(),
-                fenixResolvedMessage,
+                resolvedMessage,
                 fixedRecentlySearchedPeers,
                 foundThreads,
                 adsHiddenPromise.get(),
@@ -4735,15 +4720,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     var result: [ChatListRecentEntry] = []
                     var existingIds = Set<PeerId>()
 
-                    
-                    // MARK: Swiftgram
-                    // Hidding SwiftgramBot from recents so it won't annoy people. Ideally we should call removeRecentlyUsedApp, so it won't annoy users in other apps
-                    let skipId = 5846791198
-                    
                     for id in localApps.peerIds {
-                        if id.id._internalGetInt64Value() == skipId {
-                            continue
-                        }
                         if existingIds.contains(id) {
                             continue
                         }
@@ -4783,9 +4760,6 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     }
                     if let remoteApps {
                         for appPeerId in remoteApps {
-                            if appPeerId.id._internalGetInt64Value() == skipId {
-                                continue
-                            }
                             if existingIds.contains(appPeerId) {
                                 continue
                             }
@@ -5641,38 +5615,6 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 navigationController.pushViewController(controller)
                             } else {
                                 if let searchQueryValue = self.searchQueryValue, !searchQueryValue.isEmpty, self.approvedGlobalPostQueryStateValue?.query != searchQueryValue {
-                                    // SG: Secret Vault — tapping Search here explicitly asks for a server search,
-                                    // so it goes through the same gate as the keyboard Search key: the hold is
-                                    // released only for text proven not to be the vault credential (audit #27 / #73).
-                                    // Audit batch 4 (round 2), defect D: the release is the PRECONDITION. While the
-                                    // text stays held (unverifiable credential after a restore, or a search-side
-                                    // lockout) `foundItems` never issues the remote query, so approving it and
-                                    // saying "N Stars sent" would charge the user for a search that never happens.
-                                    switch self.fenixScope.requestRelease(searchQueryValue) {
-                                    case .released:
-                                        break
-                                    case .revealed:
-                                        // The text was the vault credential: the gate has already dismissed
-                                        // search and pushed the vault, so there is nothing left to search and
-                                        // nothing to say. Saying "search unavailable" here would drop a toast on
-                                        // top of the vault the same tap just opened (the keyboard Search key has
-                                        // always handled `.revealed` this way).
-                                        return
-                                    case .refused:
-                                        // Same neutral wording as the keyboard Search key: it must read like an
-                                        // ordinary Telegram hiccup, never as "this phone has a vault".
-                                        if let controller = self.navigationController?.topViewController as? ViewController {
-                                            controller.present(UndoOverlayController(
-                                                presentationData: presentationData,
-                                                content: .info(title: nil, text: SecretVaultStrings.searchUnavailable, timeout: nil, customUndoText: nil),
-                                                elevatedLayout: false,
-                                                animateInAsReplacement: false,
-                                                action: { _ in return true }
-                                            ), in: .current)
-                                        }
-                                        return
-                                    }
-
                                     var price: Int?
 
                                     if let globalPostSearchStateValue = self.globalPostSearchStateValue, globalPostSearchStateValue.remainingFreeSearches == 0 {

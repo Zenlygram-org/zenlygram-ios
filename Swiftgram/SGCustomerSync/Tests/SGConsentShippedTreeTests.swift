@@ -7,7 +7,7 @@ import XCTest
 /// runs the same tool). It holds the current text only — v3, byte for byte — under a manifest that lists
 /// version 3 alone, with `current_version` and `min_valid_version` both 3 and the vendored schema,
 /// placeholders and v3 entry. Versions 1 and 2 describe the purchase processing of a build that sells, so
-/// in such a build a v1/v2 grant is below the bundled minimum: the wall asks for v3 in both modes (design 40
+/// in such a build a v1/v2 grant is below the bundled minimum: the prompt asks for v3 (design 40
 /// §4.6 rows 5 and 10), and until v3 is given the grant clears nothing (§6.4), is never linked with and is
 /// never uploaded (§6.3). A v1/v2 record in any other state is decided as in every build. Both passes run
 /// these tests: the tree is the same, which one the app bundles is the BUILD's select.
@@ -115,7 +115,7 @@ final class SGConsentShippedTreeTests: XCTestCase {
 
     // MARK: - A record of an older text
 
-    func testAnOlderGrantIsAskedAgainForTheCurrentTextInBothModes() throws {
+    func testAnOlderGrantIsAskedAgainForTheCurrentText() throws {
         let shipped = try SGCustomerSyncTestFixtures.shippedRepository()
         let vendored = try SGCustomerSyncTestFixtures.repository()
         let values = try SGCustomerSyncTestFixtures.uzVectorOperatorValues()
@@ -123,21 +123,17 @@ final class SGConsentShippedTreeTests: XCTestCase {
             let text = try XCTUnwrap(vendored.render(version: version, locale: .uz, operatorValues: values), "v\(version)")
             let record = self.record(.granted, version: version, sha256: text.sha256)
             XCTAssertNil(SGCustomerClearance.renderedSha256(record: record, texts: shipped, operatorValues: values), "v\(version) is not bundled: no hash to compare")
-            XCTAssertEqual(self.decide(.required, record, texts: shipped, values: values), SGConsentWallDecision(presentation: .wall(.reconsent), normalise: .reconsent), "v\(version)")
-            XCTAssertEqual(self.decide(.optional, record, texts: shipped, values: values), SGConsentWallDecision(presentation: .prompt(.reconsent), normalise: .reconsent), "v\(version)")
-            XCTAssertEqual(self.decide(.optional, record, texts: vendored, values: values), SGConsentWallDecision(presentation: .none), "v\(version) stays usable where it is bundled")
+            XCTAssertEqual(self.decide(record, texts: shipped, values: values), SGConsentWallDecision(presentation: .prompt(.reconsent), normalise: .reconsent), "v\(version)")
+            XCTAssertEqual(self.decide(record, texts: vendored, values: values), SGConsentWallDecision(presentation: .none), "v\(version) stays usable where it is bundled")
 
             // Normalised (row 10), the record keeps asking with the same notice.
             var normalised = record
             normalised.state = .needsReconsent
-            XCTAssertEqual(self.decide(.required, normalised, texts: shipped, values: values, storedNotice: .reconsent), SGConsentWallDecision(presentation: .wall(.reconsent)), "v\(version)")
-            XCTAssertEqual(self.decide(.optional, normalised, texts: shipped, values: values, storedNotice: .reconsent), SGConsentWallDecision(presentation: .prompt(.reconsent)), "v\(version)")
+            XCTAssertEqual(self.decide(normalised, texts: shipped, values: values, storedNotice: .reconsent), SGConsentWallDecision(presentation: .prompt(.reconsent)), "v\(version)")
         }
 
         let current = try XCTUnwrap(shipped.render(version: SGConsentShippedTreeTests.shippedVersion, locale: .uz, operatorValues: values))
-        for mode in SGConsentMode.allCases {
-            XCTAssertEqual(self.decide(mode, self.record(.granted, version: current.version, sha256: current.sha256), texts: shipped, values: values), SGConsentWallDecision(presentation: .none), "a v3 grant, \(mode)")
-        }
+        XCTAssertEqual(self.decide(self.record(.granted, version: current.version, sha256: current.sha256), texts: shipped, values: values), SGConsentWallDecision(presentation: .none), "a v3 grant")
     }
 
     func testAnOlderGrantClearsNothingAndIsNeverLinkedWithOrSent() throws {
@@ -164,7 +160,7 @@ final class SGConsentShippedTreeTests: XCTestCase {
         XCTAssertEqual(SGCustomerClearance.derive(stale), [])
         XCTAssertEqual(self.plan(texts: shipped, values: values, binding: self.binding), .none)
 
-        // The wall normalises the record; agreeing to the current text clears the account again.
+        // The prompt normalises the record; agreeing to the current text clears the account again.
         try self.store.markNeedsReconsent(tg: self.tg, notice: .reconsent).get()
         XCTAssertEqual(self.clearance(texts: shipped, values: values), [])
         let current = try XCTUnwrap(shipped.render(version: SGConsentShippedTreeTests.shippedVersion, locale: .uz, operatorValues: values))
@@ -177,23 +173,16 @@ final class SGConsentShippedTreeTests: XCTestCase {
     func testAnOlderRecordInAnyOtherStateIsDecidedAsInEveryBuild() throws {
         let shipped = try SGCustomerSyncTestFixtures.shippedRepository()
         let values = try SGCustomerSyncTestFixtures.uzVectorOperatorValues()
-        let required: [SGConsentState: SGConsentWallPresentation] = [
-            .declined: .wall(.none),
-            .withdrawn: .wall(.withdrawn),
-            .withdrawnRemote: .wall(.withdrawnRemote),
-        ]
         for version in SGConsentShippedTreeTests.olderVersions {
-            for (state, presentation) in required {
+            for state in [SGConsentState.declined, .withdrawn, .withdrawnRemote] {
                 let record = self.record(state, version: version, sha256: nil)
-                XCTAssertEqual(self.decide(.required, record, texts: shipped, values: values), SGConsentWallDecision(presentation: presentation), "v\(version) \(state)")
-                XCTAssertEqual(self.decide(.optional, record, texts: shipped, values: values), SGConsentWallDecision(presentation: .none), "v\(version) \(state): optional never asks again by itself")
+                XCTAssertEqual(self.decide(record, texts: shipped, values: values), SGConsentWallDecision(presentation: .none), "v\(version) \(state): never asked again by itself")
                 let inputs = SGCustomerClearance.Inputs(readable: true, state: state, latestGrantRejected: false, erasing: false, linkEnded: false, bindingDeviceId: self.binding, latestGrantAcked: true, notLinkedDeviceId: nil, hasProfileReceipt: true, textVersion: version, bundledMinValidVersion: shipped.minValidVersion)
                 XCTAssertEqual(SGCustomerClearance.derive(inputs), [], "v\(version) \(state)")
             }
         }
-        // No record: optional mode offers the prompt, required mode the wall — both with the current text.
-        XCTAssertEqual(self.decide(.optional, nil, texts: shipped, values: values), SGConsentWallDecision(presentation: .prompt(.none)))
-        XCTAssertEqual(self.decide(.required, nil, texts: shipped, values: values), SGConsentWallDecision(presentation: .wall(.none)))
+        // No record: the prompt, with the current text.
+        XCTAssertEqual(self.decide(nil, texts: shipped, values: values), SGConsentWallDecision(presentation: .prompt(.none)))
     }
 
     // MARK: - Helpers
@@ -207,9 +196,9 @@ final class SGConsentShippedTreeTests: XCTestCase {
         return SGConsentRecord(tgUserId: self.tg, state: state, consentId: "9b0c0000-0000-4000-8000-00000000000\(version)", textVersion: version, textSha256: sha256, locale: .uz, consentMode: .optional, decidedAt: "2026-11-01T09:00:00Z")
     }
 
-    /// The wall's inputs as the presenter builds them from the bundled tree.
-    private func decide(_ mode: SGConsentMode, _ record: SGConsentRecord?, texts: SGConsentTextRepository, values: SGConsentOperatorValues, storedNotice: SGConsentStoredNotice? = nil) -> SGConsentWallDecision {
-        return SGConsentWallPolicy.decide(SGConsentWallInputs(mode: mode, readable: true, record: record, storedNotice: storedNotice, bundledCurrentVersion: texts.currentVersion, bundledMinValidVersion: texts.minValidVersion, renderedSha256ForRecord: SGCustomerClearance.renderedSha256(record: record, texts: texts, operatorValues: values), latestGrantRejection: nil, linkEnded: false, deletedNotice: false))
+    /// The prompt's inputs as the presenter builds them from the bundled tree.
+    private func decide(_ record: SGConsentRecord?, texts: SGConsentTextRepository, values: SGConsentOperatorValues, storedNotice: SGConsentStoredNotice? = nil) -> SGConsentWallDecision {
+        return SGConsentWallPolicy.decide(SGConsentWallInputs(readable: true, record: record, storedNotice: storedNotice, bundledCurrentVersion: texts.currentVersion, bundledMinValidVersion: texts.minValidVersion, renderedSha256ForRecord: SGCustomerClearance.renderedSha256(record: record, texts: texts, operatorValues: values), latestGrantRejection: nil, linkEnded: false))
     }
 
     private func inputs(texts: SGConsentTextRepository, values: SGConsentOperatorValues, binding: String?) -> SGCustomerClearance.Inputs {

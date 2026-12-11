@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Tampilkan Nama Tab";
 
 "Settings.Folders.BottomTab" = "Folder di bawah";
-"Settings.Folders.BottomTabStyle" = "Gaya folder bawah";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Sembunyikan \"%@\"";
 "Settings.Folders.RememberLast" = "Buka folder terakhir";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Gunakan DNS sistem";
 "ProxySettings.UseSystemDNS.Notice" = "Gunakan DNS sistem untuk menghindari timeout jika Anda tidak memiliki akses ke Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Anda **tidak memerlukan** %@!";
 "Common.RestartRequired" = "Diperlukan restart";
 "Common.RestartNow" = "Restart Sekarang";
 "Common.OpenTelegram" = "Buka Telegram";
-"Common.UseTelegramForPremium" = "Telegram Premium tidak dapat dibeli di Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars tidak dapat dibeli di Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Pastikan Anda memiliki metode akses cadangan. Simpan SIM untuk SMS atau sesi tambahan yang masuk untuk menghindari terkunci.";
 "Auth.UnofficialAppCodeTitle" = "Anda hanya dapat mendapatkan kode dengan aplikasi resmi";
 
-"Settings.SmallReactions" = "Reaksi kecil";
 "Settings.HideReactions" = "Sembunyikan Reaksi";
 
 "ContextMenu.SaveToCloud" = "Simpan ke Cloud";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Paksa Mikrofon Perangkat";
 "Settings.forceBuiltInMic.Notice" = "Jika diaktifkan, aplikasi akan menggunakan hanya mikrofon perangkat bahkan jika headphone terhubung.";
-
-"Settings.hideChannelBottomButton" = "Sembunyikan Panel Bawah Saluran";
 
 "Settings.CallConfirmation" = "Konfirmasi Panggilan";
 "Settings.CallConfirmation.Notice" = "Zenlygram akan meminta konfirmasi Anda sebelum melakukan panggilan.";

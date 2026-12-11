@@ -29,7 +29,7 @@ swift_library(
     ],
 )
 
-# Hostless XCTest over the catalog: every row placed once, the frozen 103-key inventory (101 without
+# Hostless XCTest over the catalog: every row placed once, the frozen 102-key inventory (100 without
 # SG_PAYMENTS), page(containing:), the id bases, the NEW-badge oracle and the en/ru/uz tables (the app's
 # SGLocalizable.strings land at the bundle root as `<lang>.lproj/SGLocalizable.strings`, the
 # SGCustomerSyncCoreTests pattern).

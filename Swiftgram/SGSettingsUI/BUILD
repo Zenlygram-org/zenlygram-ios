@@ -48,8 +48,8 @@ swift_library(
         # Zenlygram — the recordings list reads `CallKitIntegration.isAvailable` (same source the call
         # screen uses) so an empty list never points at a Record button that cannot appear here.
         "//submodules/TelegramCallsUI:TelegramCallsUI",
-        # Zenlygram — the entitlement (the CREATE gates on the four Pro rows)
-        # and the screens the subscription rows push (status, link account).
+        # Zenlygram — the linked session (the Telegram Account row), in a build that sells also the
+        # entitlement's CREATE gates on the four Pro rows, and the screens the account rows push.
         "//Swiftgram/SGEntitlement:SGEntitlement",
         "//Swiftgram/SGEntitlementUI:SGEntitlementUI",
         # Restore Purchases goes straight to the StoreKit 2 façade so the outcome (restored /
@@ -63,8 +63,6 @@ swift_library(
         "//Swiftgram/SGCustomerSync:SGCustomerSync",
         "//Swiftgram/SGCustomerSync:SGCustomerSyncCore",
         "//Swiftgram/SGAutoAccept:SGAutoAccept",
-#        "//Swiftgram/SGAPI:SGAPI",
-        "//Swiftgram/SGAPIToken:SGAPIToken",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/Display:Display",
         "//submodules/Postbox:Postbox",

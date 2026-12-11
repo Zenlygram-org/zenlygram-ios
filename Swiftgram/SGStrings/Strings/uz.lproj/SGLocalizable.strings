@@ -15,19 +15,10 @@
 "Settings.Tabs.ShowNames" = "Oyna nomlarini ko'rsatish";
 
 "Settings.Folders.BottomTab" = "Jildlar pastda";
-"Settings.Folders.BottomTabStyle" = "Pastki jildlar uslubi";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "\"%@\"ni yashirish";
 "Settings.Folders.RememberLast" = "Oxirgi Jildni ochish";
-"Settings.Folders.DisplayStyle" = "Jild ko'rinish uslubi";
-"Settings.Folders.DisplayStyle.auto" = "Avtomatik";
-"Settings.Folders.DisplayStyle.icon" = "Ikonkalar";
-"Settings.Folders.DisplayStyle.text" = "Matn";
 "Settings.Folders.RememberLast.Notice" = "Ilovani qayta ishga tushirganingizda yoki hisoblarni almashtirganingizda Zenlygram oxirgi foydalanilgan jildni ochadi.";
 
 "Settings.Folders.CompactNames" = "Kichikroq oraliq";
@@ -42,22 +33,18 @@
 "Settings.PrivacySecurity.Header" = "MAXFIYLIK VA XAVFSIZLIK";
 "Settings.Messages.Header" = "CHATLAR VA XABARLAR";
 "Settings.Media.Header" = "MEDIA VA YUKLAMALAR";
-"Settings.Tools.Header" = "VOSITALAR";
 "Settings.CompactChatList" = "Ixcham chat ro'yxati";
 "Settings.CompactChatList.Desc" = "Ixcham joylashuv bilan ekranga ko'proq chat sig'adi.";
 "Settings.RestartRequiredHint" = " (qayta ishga tushiring)";
 "Settings.SecretVault.Title" = "Maxfiy seyf";
 "Settings.SecretVault.Desc" = "Chatlarni alohida PIN ortiga yashirish — bu PIN qurilma kod-parolidan boshqa. Bu shu qurilmadagi ilova ichidagi lokal qulf, shifrlash emas.";
-"Settings.SecretVault.Notice" = "Yashirin chatlar shu ilovadagi ro'yxatdan yo'qoladi va faqat seyf PIN'i kiritilgandan keyin ochiladi. Chatni bosib turib \"Seyfga qo'shish\"ni tanlang. O'chirganda PIN so'raladi va barcha yashirin chatlar qaytadi.\n\nSeyf PIN'i qurilma kod-parolidan boshqa. Bu shu qurilmadagi ilova ichidagi lokal qulf, shifrlash emas: yashirin chatlar Telegram hisobingizda qoladi va boshqa Telegram mijozlarida ko'rinaveradi.\n\nPIN'ni unutsangiz, Face ID yoki Touch ID bilan (yuz yoki barmoq izi o'zgarmagan bo'lsa) yoki Chat qulfining asosiy pinkodi bilan kira olasiz — agar seyf PIN'ini o'rnatganingizda asosiy pinkod allaqachon o'rnatilgan bo'lsa (asosiy pinkodni keyinroq yaratgan bo'lsangiz, ularni bog'lash uchun seyf PIN'ini bir marta o'zgartiring). Qurilma kod-paroli qabul qilinmaydi.\n\nYashirin chatlar va Chat qulfi faqat shu qurilmada saqlanadi — yangi qurilmaga ko'chmaydi, u yerda ularni qaytadan sozlash kerak.";
+"Settings.SecretVault.Notice" = "Yashirin chatlar shu ilovadagi ro'yxatdan yo'qoladi va faqat seyf PIN'i bilan (yoki seyf uchun yoqilgan bo'lsa, Face ID / Touch ID bilan) ochiladi. Chatni yashirish uchun uni bosib turing va \"Seyfga qo'shish\"ni tanlang. Seyfni ochish uchun shu sahifadagi \"Maxfiy seyfni ochish\" qatorini bosing (seyf yoqilganda ko'rinadi) yoki \"Chatlar\" sarlavhasini bosib turing. O'chirganda PIN so'raladi va barcha yashirin chatlar qaytadi.\n\nChat seyfga qo'shilganda Telegram hisobingizda uning ovozi o'chiriladi, mahkamlash bekor qilinadi va u arxivdan chiqariladi — boshqa qurilmalaringizda ham shunday ko'rinadi. Chat seyfda ekan, arxivda qolmaydi: uni boshqa qurilmada arxivlasangiz, bu ilova uni arxivdan qaytarib chiqaradi. Chat seyfdan olinsa, hammasi avvalgi holiga qaytadi. Seyf o'chirilganda bildirishnomalar qayta yoqiladi, lekin chatlar qayta mahkamlanmaydi va arxivga qaytarilmaydi; hisobdan chiqilsa yoki ilova o'chirilsa, hech narsa qaytarilmaydi.\n\nSeyfdagi chatlar Spotlight'da (kontaktlar va botlar), Siri va \"Ulashish\" takliflarida ham ko'rinmaydi, ularning bildirishnomalari esa Bildirishnomalar markazidan o'chiriladi. Quyidagi \"Qo'ng'iroqlarni Telefon tarixidan yashirish\" yoqilmagan bo'lsa, seyfdagi kontaktlar bilan qo'ng'iroqlar Telefon ilovasidagi qo'ng'iroqlar tarixida ko'rinaveradi.\n\nSeyf PIN'i qurilma kod-parolidan boshqa. Bu shu qurilmadagi ilova ichidagi lokal qulf, shifrlash emas: yashirin chatlar Telegram hisobingizda qoladi va boshqa Telegram mijozlarida ko'rinaveradi.\n\nPIN'ni unutsangiz, Face ID yoki Touch ID bilan (yuz yoki barmoq izi o'zgarmagan bo'lsa) yoki Chat qulfining asosiy pinkodi bilan kira olasiz — agar seyf PIN'ini o'rnatganingizda asosiy pinkod allaqachon o'rnatilgan bo'lsa (asosiy pinkodni keyinroq yaratgan bo'lsangiz, ularni bog'lash uchun seyf PIN'ini bir marta o'zgartiring). Qurilma kod-paroli qabul qilinmaydi.\n\nYashirin chatlar va Chat qulfi faqat shu qurilmada saqlanadi — yangi qurilmaga ko'chmaydi, u yerda ularni qaytadan sozlash kerak.";
 "Settings.SecretVault.ChangePin" = "Seyf PIN'ini o'zgartirish";
-"Settings.SecretVault.UseSecretCode" = "Maxfiy kod bilan ochish";
-"Settings.SecretVault.UseSecretCode.Desc" = "Seyfni \"Chatlar\" sarlavhasini bosib turish o‘rniga, chat qidiruviga PIN yozib oching. Sozlamani o‘zgartirish uchun seyf PIN’i so‘raladi.";
-"Settings.SecretVault.UseSecretCode.Notice" = "Yoqilganda ko'rinadigan imo-ishora yo'q: chat ro'yxati qidiruviga seyf PIN'ini to'liq yozing va bir lahza to'xtang — seyf ochiladi. Seyfda matnli parol bo'lsa, uni yozib, keyin \"Search\" tugmasini bosing.\n\nYozayotganingizda o'z chatlaringiz va kontaktlaringiz ko'rinaveradi, lekin matn shu qurilmada qoladi: \"Search\" tugmasini bosmaguningizcha Telegram qidiruviga hech narsa yuborilmaydi. Bir necha marta noto'g'ri kod kiritilsa, tekshiruv bir muddat to'xtatiladi.\n\nSeyf PIN'i qurilma kod-parolidan boshqa va bu shu qurilmadagi ilova ichidagi lokal qulf, shifrlash emas — yashirin chatlar Telegram hisobingizda qoladi va boshqa Telegram mijozlarida ko'rinaveradi. Unutdingizmi? Face ID yoki Touch ID (yuz/barmoq izi o'zgarmagan bo'lsa) yoki Chat qulfining asosiy pinkodidan foydalaning — asosiy pinkod faqat seyf PIN'ini o'rnatganingizda allaqachon o'rnatilgan bo'lsa ishlaydi; qurilma kod-paroli qabul qilinmaydi. Yashirin chatlar va Chat qulfi yangi qurilmaga ko'chirilmaydi.";
+"Settings.SecretVault.Open" = "Maxfiy seyfni ochish";
+"Settings.HideCallsFromRecents" = "Qo'ng'iroqlarni Telefon tarixidan yashirish";
+"Settings.HideCallsFromRecents.Notice" = "Yoqilgan paytda bu ilovadagi yangi qo'ng'iroqlar Telefon ilovasidagi qo'ng'iroqlar tarixiga qo'shilmaydi. Bu faqat seyfdagi kontaktlar bilan qo'ng'iroqlarga emas, barcha qo'ng'iroqlarga tegishli. Tarixda bor qo'ng'iroqlar o'sha yerda qoladi.";
 "Settings.SecretVault.RevealHint.Title" = "Maxfiy seyf yoqildi";
-"Settings.SecretVault.RevealHint.SecretCode" = "Yashirin chatlaringiz endi himoyada. Ularni keyin qayta ochish uchun chat qidiruviga PIN'ni to'liq yozing va bir lahza to'xtang (matnli parol bo'lsa, yozgandan keyin \"Search\" tugmasini bosing). Bu yoqilgan paytda yozganlaringiz shu qurilmada qoladi — butun Telegram bo'ylab qidirish uchun klaviaturadagi \"Search\" tugmasini bosing.";
-"Settings.SecretVault.RevealHint.LongTap" = "Seyfni ochish uchun chat ro‘yxati tepasidagi \"Chatlar\" sarlavhasini bosib turing.";
-"SecretVault.Screenshot.NoticeTitle" = "Skrinshot aniqlandi";
-"SecretVault.Screenshot.NoticeText" = "Skrinshot yashirin chatlaringizni oshkor qilishi mumkin.";
+"Settings.SecretVault.RevealHint.LongTap" = "Seyfni ochish uchun shu sahifadagi \"Maxfiy seyfni ochish\" qatorini bosing yoki chat ro'yxati tepasidagi \"Chatlar\" sarlavhasini bosib turing.";
 "Settings.CompactMessagePreview.Desc" = "Xabar ko'rinishini bitta qatorda ko'rsatish.";
 "Settings.ChatSwipeOptions.Desc" = "Chat ro'yxatida surish amallarini yoqish.";
 "Settings.DeleteChatSwipeOption.Desc" = "Surib o'chirish amalini ko'rsatish.";
@@ -119,12 +106,9 @@
 "ProxySettings.UseSystemDNS" = "Tizim DNS'idan foydalanish";
 "ProxySettings.UseSystemDNS.Notice" = "Google DNS'ga kirish imkoni bo'lmasa, kutish vaqtini chetlab o'tish uchun tizim DNS'idan foydalaning.";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Sizga %@ **kerak emas**!";
 "Common.RestartRequired" = "Qayta ishga tushirish lozim";
 "Common.RestartNow" = "Hozir qayta ishga tushirish";
 "Common.OpenTelegram" = "Telegramni ochish";
-"Common.UseTelegramForPremium" = "Telegram Premium'ni Zenlygram'da sotib olib bo'lmaydi.";
 "Common.StarsUnavailable" = "Telegram Stars'ni Zenlygram'da sotib olib bo'lmaydi.";
 
 
@@ -133,7 +117,6 @@
 "Auth.UnofficialClientNotice" = "Zenlygram — norasmiy Telegram mijozi.";
 "Auth.Fee.Unavailable" = "Telegram bu telefon raqamini ro'yxatdan o'tkazish uchun to'lov talab qiladi va uni bu ilovada to'lab bo'lmaydi.";
 
-"Settings.SmallReactions" = "Kichik reaksiyalar";
 "Settings.HideReactions" = "Reaksiyalarni yashirish";
 
 "ContextMenu.SaveToCloud" = "Bulutga saqlash";
@@ -200,15 +183,11 @@
 "Settings.AutoAcceptRequests.Desc" = "Siz admin bo'lgan guruh va kanallarga qo'shilish so'rovlarini avtomatik qabul qiladi.";
 
 // MARK: Novagram-style setting descriptions
-"Settings.Tasks.Desc" = "Ilova ichida shaxsiy vazifalar ro'yxatini yuriting.";
-"Settings.ChatLock.Desc" = "Tanlangan chatlarni alohida pinkod bilan himoyalang — bu pinkod qurilma kod-parolidan boshqa.";
 "Settings.ChatLock.On" = "Yoniq";
 "Settings.ChatLock.Off" = "O'chiq";
 "Settings.ChatLock.Disable.Title" = "Chat qulfi o'chirilsinmi?";
 "Settings.ChatLock.Disable.Text" = "Bu asosiy pinkodni o'chiradi va barcha chatlarni ochadi. Xabarlaringiz o'chmaydi.";
 "Settings.ChatLock.Disable.Action" = "O'chirish";
-"ChatLock.Notification.RedactedTitle" = "Yangi xabar";
-"ChatLock.Notification.RedactedText" = "Qulflangan chatdagi xabar";
 "Settings.UnreadReminder.Desc" = "O'qilmagan xabarlar haqida eslatib turadi.";
 "Settings.BlockForeignUsers.Desc" = "Davlat kodi siznikidan farq qiluvchi shaxsiy chatlaringizni yashiradi. Faqat mahalliy vizual filtr — hech kimni bloklamaydi va filtrlamaydi.";
 "Settings.RoundVideoFromGallery.Desc" = "Galereyadan dumaloq video xabarlar yuboring.";
@@ -239,7 +218,6 @@
 "Settings.Stories.DisableSwipeToRecord.Desc" = "Kamerada surib hikoya yozishni o'chirib qo'yish.";
 "Settings.Stories.WarnBeforeView.Desc" = "Hikoyani ochishdan oldin ogohlantirish, muallif tasodifan xabardor bo'lmasligi uchun.";
 "Settings.Stories.RepostToStory.Desc" = "Xabarlarda hikoyaga qayta joylash tugmasini ko'rsatish.";
-"Settings.Stories.StealthMode.Desc" = "Ko'rganlar ro'yxatida iz qoldirmasdan hikoyalarni ko'rish.";
 "ContextMenu.SaveToCloud.Desc" = "Xabar kontekst menyusida \"Bulutga saqlash\" ni ko'rsatish.";
 "Settings.ContextShowHideForwardName.Desc" = "Yo'naltirishda jo'natuvchi ismlarini yashirish opsiyasini ko'rsatish.";
 "ContextMenu.SelectFromUser.Desc" = "Menyuda \"Ushbu foydalanuvchi xabarlarini tanlash\" ni ko'rsatish.";
@@ -250,7 +228,6 @@
 "Settings.ContextShowSaveMedia.Desc" = "Kontekst menyusida media uchun \"Fayllarga saqlash\" ni ko'rsatish.";
 "Settings.ContextShowMessageReplies.Desc" = "Kontekst menyusida mavzuni ko'rish opsiyasini ko'rsatish.";
 "Settings.ContextShowJson.Desc" = "Kontekst menyusida xabarning JSON ko'rinishini ko'rsatish.";
-"ContextMenu.EditedHistory.Desc" = "Kontekst menyusidan xabarning tahrirlash tarixini ko'rsatish. Xabarning faqat oxirgi 20 ta tahriri saqlanadi.";
 "Settings.swipeForVideoPIP.Desc" = "Videoni yuqoriga surib, tasvir ichida tasvir rejimini oching.";
 "Settings.showChannelBottomButton.Desc" = "Kanallar pastida qo'shilish yoki ovozsiz qilish tugmasini ko'rsatish.";
 "Settings.wideChannelPosts.Desc" = "Kanal postlarini ekranning butun kengligida ko'rsatish.";
@@ -276,16 +253,6 @@
 "Settings.Tabs.WideTabBar" = "Keng oynalar paneli";
 "Settings.Tabs.WideTabBar.Notice" = "Ba'zi oynalar yashirilganda oynalar panelining to'liq kengligini saqlaydi.";
 "Settings.Tabs.SearchButton" = "Qidiruv tugmasi";
-"Settings.ChatList.Lines" = "Chat ro'yxati qatorlari";
-"Settings.ChatList.Lines.1" = "1 qator";
-"Settings.ChatList.Lines.2" = "2 qator";
-"Settings.ChatList.Lines.3" = "3 qator (Standart)";
-"Settings.NY.Header" = "BAYRAM EFFEKTLARI";
-"Settings.NY.Notice" = "Faqat cheklangan vaqt uchun mavjud!";
-"Settings.NY.Style" = "Uslub";
-"Settings.NY.Style.default" = "O'chirilgan";
-"Settings.NY.Style.lightning" = "Chaqmoq";
-"Settings.NY.Style.snow" = "Qor";
 "Settings.Transcription.Header" = "OVOZDAN MATNGA";
 "Settings.Transcription.Backend" = "Xizmat";
 "Settings.Transcription.Backend.Notice" = "Tanlangan transkripsiya xizmati mavjud bo'lmasa, Zenlygram %@ dan foydalanadi.";
@@ -302,7 +269,6 @@
 
 
 /* Zenlygram — new IA section headers */
-"Settings.Privacy.HiddenChats.Header" = "YASHIRIN VA QULFLANGAN CHATLAR";
 "Settings.Privacy.Invisible.Header" = "QO'SHIMCHA MAXFIYLIK";
 "Settings.Composing.Header" = "YOZISH VA KIRITISH";
 "Settings.CameraPicker.Header" = "KAMERA VA GALEREYA";
@@ -337,38 +303,9 @@
 "SessionBackup.RestoreConfirm.Text" = "Zenlygram'ga zaxiradan %@ ta hisob qo'shiladi. Har bir tiklangan sessiya kodsiz kiradi.";
 "SessionBackup.PreviousInstall.Notice" = "Bu sessiyalar Zenlygram'ning shu qurilmadagi oldingi o'rnatmasi tomonidan saqlangan.";
 "SessionBackup.ReadError" = "Zaxirani o'qib bo'lmadi. Qurilma qulfini ochib, qayta urinib ko'ring.";
-"MessageFilter.Title" = "Xabar filtri";
-"MessageFilter.SubTitle" = "Diqqatni chalg'ituvchi omillarni olib tashlaydi va quyidagi kalit so'zlarni o'z ichiga olgan xabarlar ko'rinishini kamaytiradi.\nKalit so'zlar katta-kichik harflarga sezgir.";
-"MessageFilter.Keywords.Title" = "Kalit so'zlar";
-"MessageFilter.InputPlaceholder" = "Kalit so'z kiriting";
-"InputToolbar.Title" = "Formatlash paneli";
-"Notifications.MentionsAndReplies.Title" = "@Eslatmalar va javoblar";
-"Notifications.MentionsAndReplies.value.default" = "Standart";
-"Notifications.MentionsAndReplies.value.silenced" = "Ovozsiz";
-"Notifications.MentionsAndReplies.value.disabled" = "O'chirilgan";
-"Notifications.PinnedMessages.Title" = "Mahkamlangan xabarlar";
-"Notifications.PinnedMessages.value.default" = "Standart";
-"Notifications.PinnedMessages.value.silenced" = "Ovozsiz";
-"Notifications.PinnedMessages.value.disabled" = "O'chirilgan";
-"PayWall.Text" = "Maxfiy xazina, chat qulfi, vazifalar va tahrir tarixi — bitta obunada.";
-"PayWall.SessionBackup.Title" = "Hisoblar zaxirasi";
-"PayWall.SessionBackup.Notice" = "Kod kiritmasdan, hatto shu qurilmada qayta o'rnatgandan keyin ham hisoblarga kiring. Qurilmadagi Keychain bilan xavfsiz saqlash.";
-"PayWall.SessionBackup.Description" = "Zenlygram'ni shu qurilmadan o'chirib, qayta o'rnatish endi muammo emas. Telegram serverlarida hali ham faol bo'lgan barcha sessiyalarni tiklang. Saqlangan sessiyalar shu qurilmada qoladi va yangi qurilmaga ko'chirilmaydi.";
-"PayWall.MessageFilter.Title" = "Xabar filtri";
-"PayWall.MessageFilter.Notice" = "SPAM, reklama va bezovta qiluvchi xabarlar ko'rinishini kamaytiring.";
-"PayWall.MessageFilter.Description" = "Tez-tez ko'rishni istamaydigan kalit so'zlar ro'yxatini tuzing va Zenlygram diqqatingizni chalg'ituvchi omillarni kamaytiradi.";
-"PayWall.Notifications.Title" = "@Eslatmalar va javoblarni o'chirish";
-"PayWall.Notifications.Notice" = "Muhim bo'lmagan bildirishnomalarni yashiring yoki ovozsiz qiling.";
-"PayWall.Notifications.Description" = "Tinchlik kerak bo'lganda boshqa mahkamlangan xabarlar yoki @eslatmalar bo'lmaydi.";
-"PayWall.InputToolbar.Title" = "Formatlash paneli";
-"PayWall.InputToolbar.Notice" = "Qalin, Kursiv, Havolalar? Bir marta bosish bilan formatlash.";
-"PayWall.InputToolbar.Description" = "Pro kabi formatlashni qo'llang va tozalang yoki yangi qatorlar qo'shing.";
-"PayWall.AppIcons.Title" = "Noyob ilova ikonkalari va nishonlari";
-"PayWall.AppIcons.Notice" = "Zenlygram ko'rinishini bosh ekraningizda va skrinshotlarda sozlang.";
 "PayWall.About.Title" = "Zenlygram Pro haqida";
 "PayWall.About.Notice" = "Zenlygram — maxfiyligingizni hurmat qiladigan va o'zidan hech qanday reklama yoki kuzatuv qo'shmaydigan ochiq kodli Telegram mijozi. Uni Telegram'ning oylik yangilanishlari bilan mos ushlab turish vaqt va texnika talab qiladi; ana shu ishni Zenlygram Pro to'laydi.\n\nZenlygram'dagi qolgan hamma narsa bepul bo'lib qoladi.";
 "PayWall.RestorePurchases" = "Xaridlarni tiklash";
-"PayWall.Terms" = "Foydalanish shartlari";
 "PayWall.Privacy" = "Maxfiylik siyosati";
 "PayWall.Notice.Markdown" = "Obuna boʻlish orqali siz [Foydalanish shartlari (EULA)](%1$@) va [Maxfiylik siyosati](%2$@)ga rozilik bildirasiz.";
 "PayWall.Notice.Raw" = "Obuna boʻlish orqali siz Foydalanish shartlari (EULA) va Maxfiylik siyosatiga rozilik bildirasiz.";
@@ -379,12 +316,6 @@
 "PayWall.Button.PaymentsUnavailable" = "To'lovlar mavjud emas";
 "PayWall.Button.Subscribe" = "%@ evaziga obuna boʻlish";
 "PayWall.Button.ContactingAppStore" = "App Store'ga ulanmoqda...";
-"Paywall.Error.Title" = "Xatolik";
-"PayWall.ValidationError" = "Tekshiruv xatosi";
-"PayWall.ValidationError.TryAgain" = "Xaridni tekshirish vaqtida nimadir noto'g'ri ketdi. Xavotir olmang! Birozdan so'ng Xaridlarni tiklashga urinib ko'ring.";
-"PayWall.ValidationError.Expired" = "Obunangiz muddati tugadi. Pro funksiyalariga qayta kirish uchun yana obuna bo'ling.";
-"AppBadge.Title" = "Ilova nishoni";
-"AppBadge.Notice" = "Skrinshotlarda ko'rsatiladigan ilova nishonini sozlang";
 
 /* Zenlygram — kept-deleted messages and edit history retention (Batch 6) */
 "Settings.ShowDeletedMessages.Disable.Title" = "O'chirilgan xabarlarni saqlash to'xtatilsinmi?";
@@ -420,7 +351,6 @@
 "Entitlement.Message.LinkingCodeExpired" = "Bu kodning muddati tugadi.";
 "Entitlement.Message.LinkingDidNotGoThrough" = "Bu amalga oshmadi. Yangi kod oling va qaytadan urinib ko'ring.";
 "Entitlement.Message.LinkingMergeConflict" = "Siz kirdingiz. Bu qurilmada alohida obuna allaqachon bor edi — hech narsa yo'qolmadi, ikkalasi ham faol qoladi.";
-"Entitlement.Message.LinkingMergeConflict.Free" = "Siz kirdingiz. Bu qurilmada Zenlygram'ning o'z ma'lumotlari bor edi — hech narsa yo'qolmadi.";
 "Entitlement.Message.NoConnection" = "Aloqa yo'q.";
 "Entitlement.Message.TooManyAttempts" = "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
 "Entitlement.Message.TrialAlreadyUsed" = "Bepul sinov muddatidan allaqachon foydalangansiz.";
@@ -446,15 +376,10 @@
 "Settings.LinkAccount.NotLinked" = "Ulanmagan";
 "Settings.Pro.Notice" = "Pro Maxfiy seyf, Chat qulfi, Vazifalar va Tahrir tarixini ochadi. Siz yashirgan, qulflagan yoki yozgan hamma narsa — obuna bor-yo'qligidan qat'i nazar — to'liq ochiq qoladi. O'chirilgan va tahrirlangan xabarlar «O'chirilgan xabarlarni ko'rsatish» va «Tahrir tarixini saqlash» yoqilgan («O'chirilgan va tahrirlangan» bo'limida, sukut bo'yicha yoqiq) hamda Pro bepul yoki obunangiz faol bo'lganda saqlanadi; saqlanganlarni har doim o'qish va o'chirish mumkin.";
 "Settings.Pro.Restore.NothingFound" = "Bu Apple Account'da Zenlygram Pro xaridi topilmadi. Boshqa akkaunt bilan to'lagan bo'lsangiz, sozlamalarda unga kiring va qayta urinib ko'ring.";
-/* Zenlygram — «Telegram akkaunti» qatori ustidagi neytral sarlavha: ulash — identifikatsiya qadami
-   (bulutli Vazifalar, ma'lumotlarga rozilik), ZENLYGRAM PRO bo'limidan qat'i nazar ko'rsatiladi. */
-"Settings.Account.Header" = "AKKAUNT";
 /* Zenlygram — Sozlamalar → Zenlygram: hub va sahifalar (sozlamalar IA, 2026-11): hub'ning uchta blok
-   sarlavhasi va sahifa ochadigan qatorlarning nomlari (ular sahifa sarlavhalari ham). Settings.Account.Header,
-   Settings.Tools.Header, Settings.Privacy.HiddenChats.Header va Settings.CallRecording jadvallarda qoladi,
-   bu ekranda ishlatilmaydi — keyingi satrlar tozalashigacha. Settings.AccountData.Header'dagi ʼ (U+02BC)
-   ataylab: ostidagi qator «Maʼlumotlar va rozilik» shu harf bilan yozilgan; qolganlari Settings oilasidagidek
-   ASCII apostrof bilan. */
+   sarlavhasi va sahifa ochadigan qatorlarning nomlari (ular sahifa sarlavhalari ham).
+   Settings.AccountData.Header'dagi ʼ (U+02BC) ataylab: ostidagi qator «Maʼlumotlar va rozilik» shu harf
+   bilan yozilgan; qolganlari Settings oilasidagidek ASCII apostrof bilan. */
 "Settings.Hub.Features.Header" = "ASOSIY FUNKSIYALAR";
 "Settings.AccountData.Header" = "AKKAUNT VA MAʼLUMOTLAR";
 "Settings.Hub.Groups.Header" = "BOSHQA SOZLAMALAR";
@@ -467,7 +392,7 @@
 "Settings.Hub.Privacy" = "Maxfiylik va profillar";
 "Settings.Hub.Translation" = "Tarjima va ovoz";
 "Settings.Hub.Media" = "Media";
-"Settings.Hub.Colors" = "Ranglar va effektlar";
+"Settings.Hub.Colors" = "Hisob ranglari";
 "Settings.Hub.CallsAdvanced" = "Qo'ng'iroqlar";
 "Settings.DeletedMessages.Header" = "O'CHIRILGAN XABARLAR";
 "Settings.Reminders.Header" = "ESLATMALAR";
@@ -517,7 +442,6 @@
 "PayWall.Plan.Other" = "Obuna";
 "PayWall.Plan.PerMonth" = "%@ / oyiga";
 "PayWall.Plan.PerYear" = "%@ / yiliga";
-"PayWall.Plan.Save" = "%@ tejang";
 "PayWall.Plan.Trial" = "%@ kun bepul";
 "PayWall.Button.StartTrial" = "Bepul sinovni boshlash";
 "PayWall.Trial.Notice" = "%1$@ kun bepul, keyin %2$@. Istalgan payt bekor qilasiz.";
@@ -577,7 +501,6 @@
 "Entitlement.Status.FreeAccess.ExistingSubscription" = "Mavjud App Store obunangizni Apple boshqaradi va uni «Obunani boshqarish» boʻlimida bekor qilmaguningizcha yangilanib turadi.";
 "Entitlement.Status.FreeAccess.ManagedByApple" = "Mavjud App Store obunasini Apple boshqaradi. Uni «Obunani boshqarish» boʻlimida tekshirish, oʻzgartirish yoki bekor qilish mumkin.";
 "Entitlement.Status.FreeAccess.AccountUntil" = "Akkauntingizning oʻz Pro huquqi %@ gacha amal qiladi.";
-"PayWall.Text.Free" = "Maxfiy xazina, chat qulfi, vazifalar va tahrir tarixi — hozir hamma uchun bepul.";
 "PayWall.FreeAccess.Notice" = "Zenlygram Pro hozir hamma uchun bepul. Hech narsa sotib olish shart emas.";
 "Settings.Pro.Status.Free" = "Bepul";
 "IAP.Message.SubscriptionsNotOffered" = "Zenlygram Pro hozir bepul, shuning uchun yangi narsa sotib olib boʻlmaydi. Hech narsa yechilmadi.";
@@ -595,7 +518,6 @@
 "PayWall.Plan.Badge.Scheduled" = "Rejalashtirilgan";
 
 /* Zenlygram — qoʻngʻiroqlarni lokal yozib olish. en.lproj dagi izohga qarang. */
-"Settings.CallRecording" = "QOʻNGʻIROQ YOZUVI";
 "Settings.CallRecording.Notify" = "Suhbatdoshga bildirish";
 "Settings.CallRecording.Notify.Desc" = "Yozuv boshlanganda chatga shu haqda xabar yuboriladi va sizga qisqa signal eshittiriladi. Qoʻngʻiroqning oʻziga ovoz qoʻshib boʻlmaydi — suhbatdosh yangi hech narsa eshitmaydi.";
 "Settings.CallRecording.Notice" = "Yozuvlar shu qurilmada yaratiladi va zaxira nusxasiga kiritilmaydi. Ular «Ulashish» yoki «Saqlangan xabarlar» orqali qurilmadan tashqariga yuborilishi mumkin. Avtomatik yuborish boshida o‘chiq. «Saqlangan xabarlar» — Telegram bulut chati: u yerdagi yozuvlar Telegram serverlarida saqlanadi va uchdan-uchgacha shifrlanmaydi. Yozish uchun suhbatdoshning roziligi kerak bo‘lishi mumkin; uni olish sizning javobgarligingiz.";
@@ -668,14 +590,11 @@
 /* Zenlygram — maʼlumotlarga ishlov berishga rozilik (design 40 §14). en.lproj dagi izohga qarang. */
 "Consent.Wall.Title" = "Maʼlumotlar va rozilik";
 "Consent.Wall.Account" = "Akkaunt: %@";
-"Consent.Wall.Summary" = "Zenlygramdan shu akkaunt bilan foydalanish uchun uning Telegram ID, telefon raqami, ismi, foydalanish statistikasi, obuna holati va sinxronlangan vazifalarini Toshkentdagi serverimizda saqlashga roziligingiz kerak.";
-"Consent.Wall.Summary.Free" = "Zenlygramdan shu akkaunt bilan foydalanish uchun uning Telegram ID, telefon raqami, ismi, foydalanish statistikasi va sinxronlangan vazifalarini Toshkentdagi serverimizda saqlashga roziligingiz kerak.";
 "Consent.Wall.Summary.Optional" = "Rozi boʻlsangiz, shu akkauntning Telegram ID, telefon raqami, ismi, foydalanish statistikasi va sinxronlangan vazifalari Toshkentdagi serverimizda saqlanadi.";
 "Consent.Wall.Language" = "Matn tili";
 "Consent.Wall.Agree" = "Roziman";
 "Consent.Wall.Decline" = "Rozi emasman";
 "Consent.Wall.AgeHint" = "Davom etish uchun yoshingizni tasdiqlang.";
-"Consent.Wall.ModeNote.Required" = "Bu rozilik boʻlmasa, shu Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi. Boshqa akkauntlaringizga taʼsir qilmaydi.";
 "Consent.Wall.ModeNote.Optional" = "Rozilik ixtiyoriy. Rozi boʻlmasangiz, bu akkaunt uchun profil, statistika va sinxronlangan vazifalar yigʻilmaydi va akkaunt avtomatik bogʻlanmaydi; ilova shu qurilmada avvalgidek ishlayveradi. Keyinroq Sozlamalar → Zenlygram → Maʼlumotlar va rozilik boʻlimida rozilik berishingiz mumkin.";
 "Consent.Wall.Notice.Reconsent" = "Rozilik matni yangilandi. Uni oʻqib chiqing va qayta rozilik bering.";
 "Consent.Wall.Notice.Withdrawn" = "Siz %@ kuni rozilikni qaytarib olgansiz.";
@@ -683,15 +602,7 @@
 "Consent.Wall.Notice.LinkEnded" = "Bu akkauntning serverimiz bilan bogʻlanishi tugagan (masalan, uning Zenlygram hisobi oʻchirilgan). Qayta rozilik bermaguningizcha Zenlygram uni oʻzi qayta bogʻlamaydi.";
 "Consent.Wall.TextUnavailable" = "Zenlygramning bu versiyasi rozilik matnini koʻrsata olmaydi. Ilovani yangilang.";
 "Consent.Wall.SaveFailed" = "Tanlovingizni saqlab boʻlmadi. Qayta urinib koʻring.";
-"Consent.Declined.Title" = "Rozilik kerak";
-"Consent.Declined.Text" = "Zenlygram obunangizni, sinxronlangan vazifalaringizni va akkaunt maʼlumotlaringizni oʻz serverida saqlaydi va buning uchun roziligingiz kerak. Rozilik boʻlmasa, shu Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi.\n\nRozilik matnini qayta oʻqishingiz, Zenlygram hisobingizni va serverimizdagi maʼlumotlarni oʻchirishingiz yoki shu qurilmada bu akkauntdan chiqishingiz mumkin. Akkauntdan chiqish Telegram akkauntingizni oʻchirmaydi: u boshqa Telegram ilovalarida ishlashda davom etadi. Bu akkauntning faqat shu qurilmada saqlangan Zenlygram maʼlumotlari (masalan, mahalliy vazifalar) chiqishda oʻchishi mumkin.";
-"Consent.Declined.Text.Free" = "Zenlygram sinxronlangan vazifalaringizni va akkaunt maʼlumotlaringizni oʻz serverida saqlaydi va buning uchun roziligingiz kerak. Rozilik boʻlmasa, shu Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi.\n\nRozilik matnini qayta oʻqishingiz, Zenlygram hisobingizni va serverimizdagi maʼlumotlarni oʻchirishingiz yoki shu qurilmada bu akkauntdan chiqishingiz mumkin. Akkauntdan chiqish Telegram akkauntingizni oʻchirmaydi: u boshqa Telegram ilovalarida ishlashda davom etadi. Bu akkauntning faqat shu qurilmada saqlangan Zenlygram maʼlumotlari (masalan, mahalliy vazifalar) chiqishda oʻchishi mumkin.";
-"Consent.Declined.Back" = "Orqaga";
-"Consent.Declined.Delete" = "Zenlygram hisobim va maʼlumotlarimni oʻchirish";
-"Consent.Declined.Logout" = "Bu akkauntdan chiqish";
-"Consent.Declined.SwitchAccount" = "Boshqa akkauntdan foydalanish";
-"Consent.Declined.PrivacyPolicy" = "Maxfiylik siyosati";
-"Consent.Declined.Logout.LastAccount" = "Bu qurilmada faqat shu akkaunt kirgan. Akkauntdan chiqish bu qurilmadagi Zenlygram maʼlumotlarini ham oʻchiradi: mahalliy vazifalar, sinxronlangan vazifalar nusxasi, qoʻngʻiroq yozuvlari hamda Maxfiy seyf va Chat qulfi sozlamalari.";
+"Consent.Wall.Back" = "Orqaga";
 "Settings.Data.Header" = "Maʼlumotlar va maxfiylik";
 "Settings.Data.Consent" = "Maʼlumotlar va rozilik";
 "Settings.Data.State.Granted" = "Berilgan";
@@ -718,7 +629,6 @@
 "DataConsent.Operator" = "Maʼlumotlar operatori: %@ · %@";
 "DataConsent.Storage" = "Maʼlumotlar Toshkentdagi (Oʻzbekiston) serverda saqlanadi.";
 "DataConsent.Footer" = "Bu boʻlim faqat shu Telegram akkauntiga tegishli.";
-"DataConsent.ResetDebug" = "Reset consent on this device (debug build)";
 "DataConsent.Withdraw.Confirm.Title" = "Rozilik qaytarib olinsinmi?";
 "DataConsent.Withdraw.Confirm.Text" = "Rozilikni qaytarib olganingiz haqidagi xabar serverimizga yetib kelgach, profilingiz, statistikangiz va sinxronlangan vazifalaringiz keyingi ish kunidan kechiktirmay oʻchiriladi. Sinxronlangan vazifalaringiz shu qurilmada faqat oʻqish uchun nusxa sifatida qoladi. Bu akkaunt bilan Zenlygram hisobingiz oʻrtasidagi bogʻlanish obuna uchun saqlanadi; bogʻlanishni va barcha maʼlumotlarni ham olib tashlash uchun buning oʻrniga Zenlygram hisobingizni oʻchiring.";
 "DataConsent.Withdraw.Confirm.Text.Free" = "Rozilikni qaytarib olganingiz haqidagi xabar serverimizga yetib kelgach, profilingiz, statistikangiz va sinxronlangan vazifalaringiz keyingi ish kunidan kechiktirmay oʻchiriladi. Sinxronlangan vazifalaringiz shu qurilmada faqat oʻqish uchun nusxa sifatida qoladi. Bu akkaunt bilan Zenlygram hisobingiz oʻrtasidagi bogʻlanish saqlanadi; bogʻlanishni va barcha maʼlumotlarni ham olib tashlash uchun buning oʻrniga Zenlygram hisobingizni oʻchiring.";
@@ -726,7 +636,6 @@
 "DataConsent.Withdraw.Confirm.Unsent.Few" = "Hali yuborilmagan %d ta vazifa oʻzgarishi yoʻqoladi.";
 "DataConsent.Withdraw.Confirm.Unsent.Many" = "Hali yuborilmagan %d ta vazifa oʻzgarishi yoʻqoladi.";
 "DataConsent.Withdraw.Confirm.UnsentUnknown" = "Serverga hali yetib bormagan vazifa oʻzgarishlari yoʻqoladi.";
-"DataConsent.Withdraw.Required" = "Shundan keyin bu akkaunt bilan Zenlygramdan faqat qayta rozilik berib foydalanish mumkin.";
 "DataConsent.Withdraw.Optional" = "Ilova shu qurilmada ishlashda davom etadi va bu akkaunt uchun profil, statistika yoki sinxronlangan vazifalarni boshqa yubormaydi.";
 "DataConsent.Withdraw.Confirm.Action" = "Qaytarib olish";
 "DataConsent.Withdraw.DeleteInstead" = "Zenlygram hisobim va maʼlumotlarimni oʻchirish";
@@ -745,7 +654,7 @@
 "AccountDelete.Confirm2.Text" = "Buni ortga qaytarib boʻlmaydi.";
 "AccountDelete.Confirm2.Action" = "Oʻchirish";
 "AccountDelete.Done.Title" = "Zenlygram hisobi oʻchirildi";
-"AccountDelete.Done.Text" = "Zenlygram hisobingiz oʻchirildi. Boshqa xizmatlarimizdagi nusxalar keyingi ish kunidan kechiktirmay, shifrlangan zaxira nusxalar va server jurnallaridagilar esa 14 kun ichida oʻchiriladi. Bu akkaunt bilan Zenlygramdan yana foydalansangiz, rozilik qaytadan soʻraladi.";
+"AccountDelete.Done.Text" = "Zenlygram hisobingiz oʻchirildi. Boshqa xizmatlarimizdagi nusxalar keyingi ish kunidan kechiktirmay, shifrlangan zaxira nusxalar va server jurnallaridagilar esa 14 kun ichida oʻchiriladi. Rozilikni istalgan vaqtda Sozlamalar → Zenlygram → Maʼlumotlar va rozilik boʻlimida qayta berishingiz mumkin.";
 "AccountDelete.NotLinked" = "Bu akkaunt shu qurilmadan Zenlygram serveriga bogʻlanmagan. Zenlygram hisobini oʻchirish uchun zenlygram.org/account/delete sahifasini oching va Telegram orqali kiring.";
 "AccountDelete.OpenWeb" = "Sahifani ochish";
 "AccountDelete.Error.Offline" = "Internet aloqasi yoʻq. Aloqani tekshirib, qayta urinib koʻring yoki zenlygram.org/account/delete sahifasidan foydalaning.";
@@ -799,7 +708,6 @@
 "MyData.Field.Total" = "Hodisalar soni";
 "MyData.Field.Retained" = "Saqlash muddati";
 "LinkAccount.AttestDisclosure" = "Kodsiz bogʻlash uchun Zenlygram fonda, shu akkaunt nomidan Telegramdan %@ botining Mini App ilovasi orqali tasdiq soʻraydi; shunda Telegram botga ochiq profilingizni beradi. Maʼlumotlarga rozilik bermagan boʻlsangiz, faqat Telegram ID raqamingizni saqlaymiz. Ilova botga hech qachon xabar yubormaydi, Mini App ilovasini ochmaydi va kontaktingizni ulashmaydi.";
-"PayWall.LinkAccount.Notice.Required" = "Maʼlumotlarga rozilik berganingizdan keyin akkauntingiz avtomatik bogʻlanadi, shunda obunangiz boshqa qurilmalaringizda ham ishlaydi.";
 
 /* Zenlygram Pro paywall — cosmic design */
 "PayWall.Hero.Subtitle" = "Zenlygram'ning premium versiyasi — koʻproq nazorat, maxfiylik va kuchli imkoniyatlar.";

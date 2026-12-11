@@ -25,12 +25,15 @@ import CoreServices
 import ImageIO
 import UniformTypeIdentifiers
 
+// MARK: Zenlygram — the debug menu's "[OLD] Fix empty notifications" (SGDebugUI) and all it switches here (an empty
+// notification kept as a passive placeholder, then removed): a debug build only, with the menu. A release build reads no
+// such switch and drops an empty notification, as with the switch off. No other switch is read from the App Group here:
+// upstream Swiftgram's pinned-message and mention/reply notification filter (its "disabled" / "silenced" actions and
+// per-chat exceptions, which no screen of the app could set) was removed on 2026-12-11.
+#if DEBUG
 private let groupUserDefaults: UserDefaults? = UserDefaults(suiteName: sgAppGroupIdentifier())
 private let LEGACY_NOTIFICATIONS_FIX: Bool = groupUserDefaults?.bool(forKey: "legacyNotificationsFix") ?? false
-private let PINNED_MESSAGE_ACTION: String = groupUserDefaults?.string(forKey: "pinnedMessageNotifications") ?? "default"
-private let PINNED_MESSAGE_ACTION_EXCEPTIONS: [String: String] = (groupUserDefaults?.dictionary(forKey: "pinnedMessageNotificationsExceptions") as? [String: String]) ?? [:]
-private let MENTION_AND_REPLY_ACTION: String = groupUserDefaults?.string(forKey: "mentionsAndRepliesNotifications") ?? "default"
-private let MENTION_AND_REPLY_ACTION_EXCEPTIONS: [String: String] = (groupUserDefaults?.dictionary(forKey: "mentionsAndRepliesNotificationsExceptions") as? [String: String]) ?? [:]
+#endif
 
 private let queue = Queue()
 
@@ -529,18 +532,8 @@ private struct NotificationContent: CustomStringConvertible {
     var silent = false
     // MARK: Swiftgram
     var isEmpty: Bool
-    var isMentionOrReply: Bool
-    var isPinned: Bool = false
-    let chatId: Int64?
-    // MARK: Zenlygram — the entitlement as this extension sees it: the App Group mirror the main app
-    // writes (`SGEntitlementMirrorStore`), re-evaluated against the shared clock mark. No network
-    // call, no Keychain read, no launch cost — and a missing mirror answers `.degraded(.noToken)`,
-    // which means UNKNOWN, never "the user un-subscribed".
-    //
-    // It replaced the `SGStatus` shared-data entry this extension used to read. Nothing the user can
-    // SEE depends on it today: the two notification exceptions below are upstream Swiftgram extras
-    // that Zenlygram gives away, and the protection redaction below deliberately never consults it.
-    let sgEntitlement: SGEntitlementState
+    // MARK: Zenlygram — no notification depends on the entitlement: nothing here reads a server decision
+    // about what the user may see, and the protection redaction below never consults any decision.
 
     var senderPerson: INPerson?
     var senderImage: INImage?
@@ -557,12 +550,9 @@ private struct NotificationContent: CustomStringConvertible {
     /// only the caller is hidden — so a real call is never downgraded to a silent Notification Center entry.
     var sgIsCall = false
     
-    init(sgEntitlement: SGEntitlementState, isLockedMessage: String?, isEmpty: Bool = false, isMentionOrReply: Bool = false, chatId: Int64? = nil) {
-        self.sgEntitlement = sgEntitlement
+    init(isLockedMessage: String?, isEmpty: Bool = false) {
         self.isLockedMessage = isLockedMessage
         self.isEmpty = isEmpty
-        self.isMentionOrReply = isMentionOrReply
-        self.chatId = chatId
     }
 
     var description: String {
@@ -580,12 +570,6 @@ private struct NotificationContent: CustomStringConvertible {
         string += " attachments: \(self.attachments),\n"
         string += " resolvedEmojiFiles: \(self.resolvedEmojiFiles.count) files,\n"
         string += " isEmpty: \(self.isEmpty),\n"
-        string += " chatId: \(String(describing: self.chatId)),\n"
-        string += " isMentionOrReply: \(self.isMentionOrReply),\n"
-        string += " isPinned: \(self.isPinned),\n"
-        string += " forceIsEmpty: \(self.forceIsEmpty),\n"
-        string += " forceIsSilent: \(self.forceIsSilent),\n"
-        string += " sgEntitlement: \(self.sgEntitlement),\n"
         string += "}"
         return string
     }
@@ -600,7 +584,7 @@ private struct NotificationContent: CustomStringConvertible {
             if let topicTitle {
                 displayName = "\(topicTitle) (\(displayName))"
             }
-            if self.silent || self.forceIsSilent {
+            if self.silent {
                 displayName = "\(displayName) 🔕"
             }
             
@@ -624,18 +608,11 @@ private struct NotificationContent: CustomStringConvertible {
         var content = UNMutableNotificationContent()
         
         //Logger.shared.log("NotificationService", "Generating final content: \(self.description)")
-        // MARK: Swiftgram
-        #if DEBUG
-        print("body:\(content.body) silent:\(self.silent) isMentionOrReply:\(self.isMentionOrReply) MENTION_AND_REPLY_ACTION:\(MENTION_AND_REPLY_ACTION) isPinned:\(self.isPinned) PINNED_MESSAGE_ACTION:\(PINNED_MESSAGE_ACTION)" +  " forceIsEmpty:\(self.forceIsEmpty) forceIsSilent:\(self.forceIsSilent)")
-        #endif
-        if self.forceIsEmpty && !LEGACY_NOTIFICATIONS_FIX {
-            return UNNotificationContent()
-        }
         // Zenlygram — Secret Vault / Chat Lock (audit batch 3): a locked or vaulted chat (or any chat while the shared
         // protection state is unreadable) never shows who wrote or what — no title, no media, no Siri donation.
         //
-        // MARK: Zenlygram — this branch must NEVER consult `self.sgEntitlement`, and no future edit may
-        // make it. Hiding the preview of a chat the user chose to hide is a PRIVACY setting, not a
+        // MARK: Zenlygram — this branch must NEVER consult an entitlement decision, and no future edit
+        // may make it. Hiding the preview of a chat the user chose to hide is a PRIVACY setting, not a
         // billing one: a lapsed, unlinked, offline or never-subscribed user keeps it, and it also keeps
         // working when the App Group mirror is missing or unreadable (design §4.7 rule 2). A billing
         // event that un-hid a preview would leak the exact thing the feature was bought for, on a lock
@@ -644,7 +621,7 @@ private struct NotificationContent: CustomStringConvertible {
             return self.sgGenerateRedacted()
         }
         if let title = self.title {
-            if self.silent || self.forceIsSilent {
+            if self.silent {
                 content.title = "\(title) 🔕"
             } else {
                 content.title = title
@@ -767,8 +744,9 @@ private struct NotificationContent: CustomStringConvertible {
             }
         }
         
-        // MARK: Swiftgram
-        if (self.isEmpty || self.forceIsEmpty) && LEGACY_NOTIFICATIONS_FIX {
+        // MARK: Swiftgram — the legacy empty-notification placeholder (a debug-build switch, see LEGACY_NOTIFICATIONS_FIX).
+        #if DEBUG
+        if self.isEmpty && LEGACY_NOTIFICATIONS_FIX {
             content.title = " "
             content.threadIdentifier = "empty-notification"
             if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
@@ -776,10 +754,8 @@ private struct NotificationContent: CustomStringConvertible {
                 content.relevanceScore = 0.0
             }
         }
+        #endif
         
-        if self.forceIsSilent {
-            content.sound = nil
-        }
         return content
     }
 }
@@ -1017,16 +993,19 @@ private final class NotificationServiceHandler {
             }
 
             let inAppNotificationSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.inAppNotificationSettings]?.get(InAppNotificationSettings.self) ?? InAppNotificationSettings.defaultSettings
-            // MARK: Zenlygram — read once per push, like the settings above it. Cheap (one
-            // UserDefaults read), synchronous, and never on a path that can fail the notification.
-            let sgEntitlement = SGEntitlementMirrorStore.evaluate()
-            // MARK: Zenlygram — new retained-history capture, decided from the same mirror before this
-            // push's replay runs: a paid grant that lapsed while the app was not running stops recording
-            // NEW kept-deleted / edited copies here too. A missing mirror leaves the flag alone. What
-            // was already retained is never touched by this.
+            #if SG_PAYMENTS
+            // MARK: Zenlygram — a build that sells only: new retained-history capture, decided from the
+            // entitlement mirror the app writes, before this push's replay runs — a paid grant that
+            // lapsed while the app was not running stops recording NEW kept-deleted / edited copies
+            // here too. Cheap (one UserDefaults read), synchronous, and never on a path that can fail
+            // the notification. A missing mirror leaves the flag alone. What was already retained is
+            // never touched by this.
             if let sgCaptureBlocked = SGEntitlementMirrorStore.retainedHistoryCaptureBlockedFlag(), SGSimpleSettings.shared.editHistoryCaptureBlocked != sgCaptureBlocked {
                 SGSimpleSettings.shared.editHistoryCaptureBlocked = sgCaptureBlocked
             }
+            #endif
+            // A build that sells nothing has no entitlement decision and no capture flag: the user's own
+            // settings alone decide whether this push's replay keeps deleted and edited messages.
             
             let voiceCallSettings: VoiceCallSettings
             if let value = sharedData.entries[ApplicationSpecificSharedDataKeys.voiceCallSettings]?.get(VoiceCallSettings.self) {
@@ -1038,7 +1017,7 @@ private final class NotificationServiceHandler {
             guard let strongSelf = self, let recordId = recordId else {
                 Logger.shared.log("NotificationService \(episode)", "Couldn't find a matching decryption key")
 
-                let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                let content = NotificationContent(isLockedMessage: nil)
                 updateCurrentContent(content)
                 completed()
 
@@ -1060,7 +1039,7 @@ private final class NotificationServiceHandler {
                 guard let stateManager = stateManager else {
                     Logger.shared.log("NotificationService \(episode)", "Didn't receive stateManager")
 
-                    let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                    let content = NotificationContent(isLockedMessage: nil)
                     updateCurrentContent(content)
                     completed()
                     return
@@ -1078,7 +1057,7 @@ private final class NotificationServiceHandler {
                     settings
                 ) |> deliverOn(strongSelf.queue)).start(next: { notificationsKey, notificationSoundList in
                     guard let strongSelf = self else {
-                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                        let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1087,7 +1066,7 @@ private final class NotificationServiceHandler {
                     guard let notificationsKey = notificationsKey else {
                         Logger.shared.log("NotificationService \(episode)", "Didn't receive decryption key")
 
-                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                        let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1096,7 +1075,7 @@ private final class NotificationServiceHandler {
                     guard let decryptedPayload = decryptedNotificationPayload(key: notificationsKey, data: payloadData) else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't decrypt payload")
 
-                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                        let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
@@ -1105,16 +1084,11 @@ private final class NotificationServiceHandler {
                     guard let payloadJson = try? JSONSerialization.jsonObject(with: decryptedPayload, options: []) as? [String: Any] else {
                         Logger.shared.log("NotificationService \(episode)", "Couldn't process payload as JSON")
 
-                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                        let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
                         completed()
 
                         return
-                    }
-                    let isMentionOrReply: Bool = payloadJson["mention"] as? String == "1"
-                    var chatId: Int64? = nil
-                    if let chatIdString = payloadJson["chat_id"] as? String {
-                        chatId = Int64(chatIdString)
                     }
 
                     Logger.shared.log("NotificationService \(episode)", "Decrypted payload: \(payloadJson)")
@@ -1260,7 +1234,7 @@ private final class NotificationServiceHandler {
                             action = .logout
                         case "MESSAGE_MUTED":
                             if let peerId = peerId {
-                                action = .poll(peerId: peerId, content: NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true, isMentionOrReply: isMentionOrReply, chatId: chatId), messageId: nil, reportDelivery: false, enableInlineEmoji: false)
+                                action = .poll(peerId: peerId, content: NotificationContent(isLockedMessage: nil, isEmpty: true), messageId: nil, reportDelivery: false, enableInlineEmoji: false)
                             }
                         case "MESSAGE_DELETED":
                             if let peerId = peerId {
@@ -1311,7 +1285,7 @@ private final class NotificationServiceHandler {
                         }
                     } else {
                         if let aps = payloadJson["aps"] as? [String: Any], var peerId = peerId {
-                            var content: NotificationContent = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: isLockedMessage, isMentionOrReply: isMentionOrReply, chatId: chatId)
+                            var content: NotificationContent = NotificationContent(isLockedMessage: isLockedMessage)
                             if let alert = aps["alert"] as? [String: Any] {
                                 if let topicTitleValue = payloadJson["topic_title"] as? String {
                                     topicTitle = topicTitleValue
@@ -1460,7 +1434,7 @@ private final class NotificationServiceHandler {
                             
                             updateCurrentContent(content)
                         } else if let aps = payloadJson["aps"] as? [String: Any], let url = payloadJson["url"] as? String {
-                            var content: NotificationContent = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                            var content: NotificationContent = NotificationContent(isLockedMessage: nil)
                             content.userInfo["url"] = url
                             content.userInfo["peerId"] = "777000"
                             content.userInfo["accountId"] = "\(recordId.int64)"
@@ -1495,7 +1469,7 @@ private final class NotificationServiceHandler {
                         switch action {
                         case let .call(callData):
                             if let stateManager = strongSelf.stateManager {
-                                let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                let content = NotificationContent(isLockedMessage: nil)
                                 updateCurrentContent(content)
                                 
                                 let _ = (stateManager.postbox.transaction { transaction -> String? in
@@ -1518,7 +1492,7 @@ private final class NotificationServiceHandler {
 
                                     if #available(iOS 14.5, *), voiceCallSettings.enableSystemIntegration {
                                         Logger.shared.log("NotificationService \(episode)", "Will report voip notification")
-                                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                        let content = NotificationContent(isLockedMessage: nil)
                                         updateCurrentContent(content)
                                         
                                         CXProvider.reportNewIncomingVoIPPushPayload(voipPayload, completion: { error in
@@ -1527,7 +1501,7 @@ private final class NotificationServiceHandler {
                                             completed()
                                         })
                                     } else {
-                                        var content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                        var content = NotificationContent(isLockedMessage: nil)
                                         // Zenlygram — audit batch 3: shown (without the caller) if the peer is protected;
                                         // a call keeps its sound / interruption level even when vaulted (sgIsCall).
                                         content.sgRedactedBody = sgIncomingCallGeneric
@@ -1546,7 +1520,7 @@ private final class NotificationServiceHandler {
                             }
                         case let .groupCall(groupCallData):
                             if let stateManager = strongSelf.stateManager {
-                                let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                let content = NotificationContent(isLockedMessage: nil)
                                 updateCurrentContent(content)
                                 
                                 let _ = (stateManager.postbox.transaction { transaction -> TelegramUser? in
@@ -1567,7 +1541,7 @@ private final class NotificationServiceHandler {
 
                                     if #available(iOS 14.5, *), voiceCallSettings.enableSystemIntegration {
                                         Logger.shared.log("NotificationService \(episode)", "Will report voip notification")
-                                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                        let content = NotificationContent(isLockedMessage: nil)
                                         updateCurrentContent(content)
                                         
                                         CXProvider.reportNewIncomingVoIPPushPayload(voipPayload, completion: { error in
@@ -1576,7 +1550,7 @@ private final class NotificationServiceHandler {
                                             completed()
                                         })
                                     } else {
-                                        var content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                        var content = NotificationContent(isLockedMessage: nil)
                                         // Zenlygram — audit batch 3: shown (without the caller) if the peer is protected;
                                         // a call keeps its sound / interruption level even when vaulted (sgIsCall).
                                         content.sgRedactedBody = sgIncomingCallGeneric
@@ -1596,7 +1570,7 @@ private final class NotificationServiceHandler {
                         case .logout:
                             Logger.shared.log("NotificationService \(episode)", "Will logout")
 
-                            let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true)
+                            let content = NotificationContent(isLockedMessage: nil, isEmpty: true)
                             updateCurrentContent(content)
                             completed()
                         case let .poll(peerId, initialContent, messageId, reportDelivery, enableInlineEmoji):
@@ -1607,14 +1581,9 @@ private final class NotificationServiceHandler {
                                 let pollCompletion: (NotificationContent, Media?) -> Void = { content, customMedia in
                                     var content = content
 
-                                    // MARK: Swiftgram
-                                    if let mediaAction = customMedia as? TelegramMediaAction, case .pinnedMessageUpdated = mediaAction.action {
-                                        content.isPinned = true
-                                    }
-                                    
                                     queue.async {
                                         guard let strongSelf = self, let stateManager = strongSelf.stateManager else {
-                                            let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: isLockedMessage)
+                                            let content = NotificationContent(isLockedMessage: isLockedMessage)
                                             updateCurrentContent(content)
                                             completed()
                                             return
@@ -2062,7 +2031,7 @@ private final class NotificationServiceHandler {
                                                 Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
 
                                                 if wasDisplayed {
-                                                    content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId)
+                                                    content = NotificationContent(isLockedMessage: nil)
                                                     Logger.shared.log("NotificationService \(episode)", "Was already displayed, skipping content")
                                                 } else if let messageId {
                                                     let _ = (stateManager.postbox.transaction { transaction -> Void in
@@ -2153,7 +2122,7 @@ private final class NotificationServiceHandler {
                                                         case let .idBased(maxIncomingReadId, _, _, _, _):
                                                             if maxIncomingReadId >= messageId.id {
                                                                 Logger.shared.log("NotificationService \(episode)", "maxIncomingReadId: \(maxIncomingReadId), messageId: \(messageId.id), skipping")
-                                                                content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isMentionOrReply: isMentionOrReply, chatId: chatId)
+                                                                content = NotificationContent(isLockedMessage: nil)
                                                             } else {
                                                                 Logger.shared.log("NotificationService \(episode)", "maxIncomingReadId: \(maxIncomingReadId), messageId: \(messageId.id), not skipping")
                                                             }
@@ -2239,7 +2208,7 @@ private final class NotificationServiceHandler {
 
                                     queue.async {
                                         guard let strongSelf = self, let stateManager = strongSelf.stateManager else {
-                                            let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: isLockedMessage, isEmpty: true)
+                                            let content = NotificationContent(isLockedMessage: isLockedMessage, isEmpty: true)
                                             updateCurrentContent(content)
                                             completed()
                                             return
@@ -2439,7 +2408,7 @@ private final class NotificationServiceHandler {
                                             
                                             var content = content
                                             if wasDisplayed {
-                                                content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                                                content = NotificationContent(isLockedMessage: nil)
                                             } else {
                                                 let _ = (stateManager.postbox.transaction { transaction -> Void in
                                                     _internal_setStoryNotificationWasDisplayed(transaction: transaction, id: StoryId(peerId: peerId, id: storyId))
@@ -2537,7 +2506,7 @@ private final class NotificationServiceHandler {
                                             postbox: stateManager.postbox
                                         )
                                         |> deliverOn(strongSelf.queue)).start(next: { value in
-                                            var content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true)
+                                            var content = NotificationContent(isLockedMessage: nil, isEmpty: true)
                                             if isCurrentAccount {
                                                 content.badge = Int(value.0)
                                             }
@@ -2579,7 +2548,7 @@ private final class NotificationServiceHandler {
                                 }
                                 
                                 let completeRemoval: () -> Void = {
-                                    let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true)
+                                    let content = NotificationContent(isLockedMessage: nil, isEmpty: true)
                                     Logger.shared.log("NotificationService \(episode)", "Updating content to \(content)")
                                     
                                     updateCurrentContent(content)
@@ -2631,7 +2600,7 @@ private final class NotificationServiceHandler {
                                             postbox: stateManager.postbox
                                         )
                                         |> deliverOn(strongSelf.queue)).start(next: { value in
-                                            var content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true)
+                                            var content = NotificationContent(isLockedMessage: nil, isEmpty: true)
                                             if isCurrentAccount {
                                                 content.badge = Int(value.0)
                                             }
@@ -2672,7 +2641,7 @@ private final class NotificationServiceHandler {
                                     }
 
                                     let completeRemoval: () -> Void = {
-                                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil, isEmpty: true)
+                                        let content = NotificationContent(isLockedMessage: nil, isEmpty: true)
                                         updateCurrentContent(content)
                                         
                                         completed()
@@ -2691,7 +2660,7 @@ private final class NotificationServiceHandler {
                             })
                         }
                     } else {
-                        let content = NotificationContent(sgEntitlement: sgEntitlement, isLockedMessage: nil)
+                        let content = NotificationContent(isLockedMessage: nil)
                         updateCurrentContent(content)
 
                         completed()
@@ -2727,16 +2696,19 @@ final class NotificationService: UNNotificationServiceExtension {
     private var episode: String?
     // Zenlygram — audit batch 3: protection of the current request's chat (redacts the fallback paths).
     private var sgProtectionBox = SGNotificationProtectionBox()
-    // MARK: Swiftgram
+    // MARK: Swiftgram — the legacy empty-notification removal (a debug-build switch, see LEGACY_NOTIFICATIONS_FIX).
+    #if DEBUG
     private var emptyNotificationsRemoved: Bool = false
     private var notificationRemovalTries: Int32 = 0
     private let maxNotificationRemovalTries: Int32 = 30
+    #endif
     
     override init() {
         super.init()
     }
     
     // MARK: Swiftgram
+    #if DEBUG
     func removeEmptyNotificationsOnce() {
         if !LEGACY_NOTIFICATIONS_FIX {
             return
@@ -2790,6 +2762,7 @@ final class NotificationService: UNNotificationServiceExtension {
         })
         
     }
+    #endif
     
     override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
         let episode = String(UInt32.random(in: 0 ..< UInt32.max), radix: 16)
@@ -2824,12 +2797,17 @@ final class NotificationService: UNNotificationServiceExtension {
                         strongSelf.contentHandler = nil
                         
                         if let content = content.with({ $0 }) {
-                            // MARK: Swiftgram
+                            // MARK: Swiftgram — the legacy empty-notification removal (a debug-build switch, see
+                            // LEGACY_NOTIFICATIONS_FIX).
+                            #if DEBUG
                             strongSelf.removeEmptyNotificationsOnce()
+                            #endif
                             contentHandler(content.generate())
+                            #if DEBUG
                             if content.isEmpty {
                                 strongSelf.removeEmptyNotifications()
                             }
+                            #endif
                         } else if let initialContent = strongSelf.initialContent {
                             // Zenlygram — audit batch 3: redacted when the chat is protected.
                             contentHandler(sgProtectionBox.fallbackContent(initialContent))
@@ -3286,61 +3264,6 @@ extension Customoji {
     }
 }
 
-extension NotificationContent {
-    // MARK: Zenlygram — the pinned-message and mention-and-reply notification exceptions are upstream
-    // Swiftgram Pro extras, and Zenlygram does not sell them: what Zenlygram sells is Secret Vault,
-    // Chat Lock, Tasks and Edit History (and later the AI Assistant). So the `sgStatus.status > 1`
-    // gate these two properties used to carry is gone rather than re-pointed at the entitlement —
-    // paywalling a feature the owner never put in the bundle is exactly the mistake design §9 risk 4
-    // warns about. See SGStatus.swift for the per-site decision record.
-    var forceIsEmpty: Bool {
-        if !self.isEmpty {
-            if self.isPinned {
-                var desiredAction = PINNED_MESSAGE_ACTION
-                if let chatId = chatId, let exceptionAction = PINNED_MESSAGE_ACTION_EXCEPTIONS["\(chatId)"] {
-                    desiredAction = exceptionAction
-                }
-                if desiredAction == "disabled" {
-                    return true
-                }
-            }
-            if self.isMentionOrReply {
-                var desiredAction = MENTION_AND_REPLY_ACTION
-                if let chatId = chatId, let exceptionAction = MENTION_AND_REPLY_ACTION_EXCEPTIONS["\(chatId)"] {
-                    desiredAction = exceptionAction
-                }
-                if desiredAction == "disabled" {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-    var forceIsSilent: Bool {
-        if !self.silent {
-            if self.isPinned {
-                var desiredAction = PINNED_MESSAGE_ACTION
-                if let chatId = chatId, let exceptionAction = PINNED_MESSAGE_ACTION_EXCEPTIONS["\(chatId)"] {
-                    desiredAction = exceptionAction
-                }
-                if desiredAction == "silenced" {
-                    return true
-                }
-            }
-            if self.isMentionOrReply {
-                var desiredAction = MENTION_AND_REPLY_ACTION
-                if let chatId = chatId, let exceptionAction = MENTION_AND_REPLY_ACTION_EXCEPTIONS["\(chatId)"] {
-                    desiredAction = exceptionAction
-                }
-                if desiredAction == "silenced" {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-}
-
 // Zenlygram — Secret Vault / Chat Lock (audit batch 3): the delivered form of a push for a locked or vaulted chat (or for
 // any chat while the shared protection state is unreadable). No title / subtitle / sender, generic text, no media, no
 // custom emoji, no INSendMessageIntent donation, no category actions.
@@ -3371,11 +3294,13 @@ extension NotificationContent {
             if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
                 content.interruptionLevel = .passive
             }
-        } else if let sound = self.sound, !self.forceIsSilent {
+        } else if let sound = self.sound {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: sound))
         }
-        // Keep Swiftgram's legacy empty-notification handling (removed later by removeEmptyNotifications()).
-        if (self.isEmpty || self.forceIsEmpty) && LEGACY_NOTIFICATIONS_FIX {
+        // Keep Swiftgram's legacy empty-notification handling (removed later by removeEmptyNotifications()): a
+        // debug-build switch, see LEGACY_NOTIFICATIONS_FIX.
+        #if DEBUG
+        if self.isEmpty && LEGACY_NOTIFICATIONS_FIX {
             content.title = " "
             content.threadIdentifier = "empty-notification"
             if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
@@ -3383,6 +3308,7 @@ extension NotificationContent {
                 content.relevanceScore = 0.0
             }
         }
+        #endif
         return content
     }
 }

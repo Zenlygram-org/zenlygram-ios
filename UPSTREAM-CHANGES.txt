@@ -1,5 +1,5 @@
-# Files of this tree (appstore/12.9.2-6764) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
-# A = added (not in that commit), M = modified, D = deleted. 1310 entries.
+# Files of this tree (appstore/12.9.2-6787) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
+# A = added (not in that commit), M = modified, D = deleted. 1393 entries.
 M	.github/CONTRIBUTING.md
 M	.github/ISSUE_TEMPLATE/bug_report.md
 M	.gitignore
@@ -9,23 +9,38 @@ A	LICENSE
 A	NOTICE.md
 M	README.md
 M	Swiftgram/FixConcurrencyBackport/BUILD
-M	Swiftgram/SGAPI/Sources/SGAPI.swift
-M	Swiftgram/SGAPIToken/Sources/SGAPIToken.swift
-M	Swiftgram/SGAPIWebSettings/BUILD
-M	Swiftgram/SGAPIWebSettings/Sources/File.swift
+M	Swiftgram/Playground/Sources/AppNavigationSetup.swift
+M	Swiftgram/Playground/Sources/SwiftUIViewController.swift
+D	Swiftgram/SFSafariViewControllerPlus/BUILD
+D	Swiftgram/SFSafariViewControllerPlus/Sources/SFSafariViewControllerPlus.swift
+D	Swiftgram/SGAPI/BUILD
+D	Swiftgram/SGAPI/Sources/SGAPI.swift
+D	Swiftgram/SGAPIToken/BUILD
+D	Swiftgram/SGAPIToken/Sources/SGAPIToken.swift
+D	Swiftgram/SGAPIWebSettings/BUILD
+D	Swiftgram/SGAPIWebSettings/Sources/File.swift
 A	Swiftgram/SGAccountCleanup/BUILD
 A	Swiftgram/SGAccountCleanup/Sources/SGAccountCleanup.swift
 A	Swiftgram/SGAccountCleanup/Sources/SGFeatureStorageCleanup.swift
 A	Swiftgram/SGAccountCleanup/Tests/SGFeatureStorageCleanupTests.swift
 A	Swiftgram/SGAccountCleanup/Tests/Support/SGAccountCleanupTestSupport.swift
 A	Swiftgram/SGAccountCleanup/Tests/run-host-tests.sh
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/DayAppBadge.imageset/Day@3x.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/DuckyAppBadge.imageset/Ducky@3.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/NightAppBadge.imageset/Night@3-1.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/ProAppBadge.imageset/Pro@3.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/SkyAppBadge.imageset/Sky@3x.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/SparklingAppBadge.imageset/Sparkling@3.png
-M	Swiftgram/SGAppBadgeAssets/Images.xcassets/TitaniumAppBadge.imageset/Titanium@3.png
+D	Swiftgram/SGAppBadgeAssets/BUILD
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/DayAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/DayAppBadge.imageset/Day@3x.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/DuckyAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/DuckyAppBadge.imageset/Ducky@3.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/NightAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/NightAppBadge.imageset/Night@3-1.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/ProAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/ProAppBadge.imageset/Pro@3.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/SkyAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/SkyAppBadge.imageset/Sky@3x.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/SparklingAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/SparklingAppBadge.imageset/Sparkling@3.png
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/TitaniumAppBadge.imageset/Contents.json
+D	Swiftgram/SGAppBadgeAssets/Images.xcassets/TitaniumAppBadge.imageset/Titanium@3.png
 A	Swiftgram/SGAppUpdate/BUILD
 A	Swiftgram/SGAppUpdate/PreviewHost/App/Info.plist
 A	Swiftgram/SGAppUpdate/PreviewHost/App/SGAppUpdateBlockPreviewHostApp.swift
@@ -220,6 +235,9 @@ A	Swiftgram/SGCustomerSync/Tools/consent-shipped-tree.py
 M	Swiftgram/SGDBReset/Sources/File.swift
 M	Swiftgram/SGDebugUI/BUILD
 M	Swiftgram/SGDebugUI/Sources/SGDebugUI.swift
+A	Swiftgram/SGDebugUI/debug_ui.bzl
+D	Swiftgram/SGDeviceToken/BUILD
+D	Swiftgram/SGDeviceToken/Sources/File.swift
 A	Swiftgram/SGEditedHistory/BUILD
 A	Swiftgram/SGEditedHistory/Sources/EditedHistoryStrings.swift
 A	Swiftgram/SGEditedHistory/Sources/EditedMessageHistoryController.swift
@@ -259,6 +277,7 @@ A	Swiftgram/SGEntitlement/Sources/SGEntitlementPolicyEndpoint.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementPushRefresh.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementRetainedHistoryCapture.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementScheduler.swift
+A	Swiftgram/SGEntitlement/Sources/SGEntitlementSessionRefresh.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementShippedConfiguration.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementState.swift
 A	Swiftgram/SGEntitlement/Sources/SGEntitlementStore.swift
@@ -331,8 +350,10 @@ A	Swiftgram/SGEntitlementUI/BUILD
 A	Swiftgram/SGEntitlementUI/Sources/SGEntitlementGate.swift
 A	Swiftgram/SGForeignUserBlock/BUILD
 A	Swiftgram/SGForeignUserBlock/Sources/SGForeignUserBlock.swift
-M	Swiftgram/SGGHSettings/BUILD
-M	Swiftgram/SGGHSettings/Sources/SGGHSettings.swift
+D	Swiftgram/SGGHSettings/BUILD
+D	Swiftgram/SGGHSettings/Sources/SGGHSettings.swift
+D	Swiftgram/SGGHSettingsScheme/BUILD
+D	Swiftgram/SGGHSettingsScheme/Sources/SGGHSettingsScheme.swift
 M	Swiftgram/SGGTranslate/BUILD
 M	Swiftgram/SGGTranslate/Sources/SGGTranslate.swift
 M	Swiftgram/SGIAP/BUILD
@@ -360,6 +381,10 @@ A	Swiftgram/SGIAP/Tests/run-purchase-admission-tests.sh
 A	Swiftgram/SGIAP/Tests/run-restore-claim-tests.sh
 A	Swiftgram/SGIAP/Tests/run-status-slot-tests.sh
 A	Swiftgram/SGIAP/Tests/run-trial-ledger-tests.sh
+D	Swiftgram/SGIQTP/BUILD
+D	Swiftgram/SGIQTP/Sources/SGIQTP.swift
+D	Swiftgram/SGInputToolbar/BUILD
+D	Swiftgram/SGInputToolbar/Sources/SGInputToolbar.swift
 M	Swiftgram/SGItemListUI/BUILD
 M	Swiftgram/SGItemListUI/Sources/SGItemListUI.swift
 A	Swiftgram/SGItemListUI/Sources/SGNewBadgeComponent.swift
@@ -380,6 +405,10 @@ A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountLifecycle.swift
 A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountScreen.swift
 A	Swiftgram/SGLinkAccount/Sources/SGLinkAccountTelegram.swift
 M	Swiftgram/SGLogging/Sources/SGLogger.swift
+D	Swiftgram/SGNY/BUILD
+D	Swiftgram/SGNY/Images.xcassets/SGSnowflake.imageset/Contents.json
+D	Swiftgram/SGNY/Images.xcassets/SGSnowflake.imageset/SGSnowflake.png
+D	Swiftgram/SGNY/Sources/SGNY.swift
 M	Swiftgram/SGPayWall/BUILD
 D	Swiftgram/SGPayWall/Images.xcassets/ProDetailsBackup.imageset/Backup.png
 D	Swiftgram/SGPayWall/Images.xcassets/ProDetailsBackup.imageset/Contents.json
@@ -415,7 +444,8 @@ A	Swiftgram/SGPayWall/Tests/run-funnel-tests.sh
 A	Swiftgram/SGPayWall/Tests/run-link-lifecycle-tests.sh
 A	Swiftgram/SGPayWall/Tests/run-status-tests.sh
 M	Swiftgram/SGProUI/BUILD
-M	Swiftgram/SGProUI/Sources/MessageFilterController.swift
+D	Swiftgram/SGProUI/Sources/AppBadgeSelectorController.swift
+D	Swiftgram/SGProUI/Sources/MessageFilterController.swift
 M	Swiftgram/SGProUI/Sources/SGProUI.swift
 M	Swiftgram/SGProUI/Sources/SessionBackupController.swift
 A	Swiftgram/SGProtectedStore/BUILD
@@ -424,12 +454,17 @@ A	Swiftgram/SGProtectedStore/Sources/SGProtectedStore.swift
 A	Swiftgram/SGProtectedStore/Sources/SGProtectionRecovery.swift
 A	Swiftgram/SGProtectedStore/Sources/SGProtectionSnapshot.swift
 A	Swiftgram/SGProtectedStore/Sources/SGSharedDefaultsMigration.swift
-M	Swiftgram/SGRegDate/Sources/SGRegDate.swift
+D	Swiftgram/SGRegDate/BUILD
+D	Swiftgram/SGRegDate/Sources/SGRegDate.swift
+D	Swiftgram/SGRegDateScheme/BUILD
+D	Swiftgram/SGRegDateScheme/Sources/File.swift
+D	Swiftgram/SGRequests/BUILD
+D	Swiftgram/SGRequests/Sources/File.swift
 A	Swiftgram/SGRoundVideoFromGallery/BUILD
 A	Swiftgram/SGRoundVideoFromGallery/Sources/SGRoundVideoFromGallery.swift
+M	Swiftgram/SGSafariControllerUrlOpening/Sources/SGSafariControllerUrlOpening.swift
 A	Swiftgram/SGSecretVault/BUILD
 A	Swiftgram/SGSecretVault/Sources/SecretVaultBiometric.swift
-A	Swiftgram/SGSecretVault/Sources/SecretVaultCodeGate.swift
 A	Swiftgram/SGSecretVault/Sources/SecretVaultManager+Recovery.swift
 A	Swiftgram/SGSecretVault/Sources/SecretVaultManager.swift
 A	Swiftgram/SGSecretVault/Sources/SecretVaultRevealGestureRecognizer.swift
@@ -454,7 +489,8 @@ M	Swiftgram/SGShowMessageJson/Sources/SGShowMessageJson.swift
 M	Swiftgram/SGSimpleSettings/BUILD
 A	Swiftgram/SGSimpleSettings/Sources/NewBadgeTracker.swift
 M	Swiftgram/SGSimpleSettings/Sources/SimpleSettings.swift
-M	Swiftgram/SGStatus/Sources/SGStatus.swift
+D	Swiftgram/SGStatus/BUILD
+D	Swiftgram/SGStatus/Sources/SGStatus.swift
 M	Swiftgram/SGStrings/BUILD
 M	Swiftgram/SGStrings/Sources/LocalizationManager.swift
 M	Swiftgram/SGStrings/Strings/af.lproj/SGLocalizable.strings
@@ -490,6 +526,7 @@ M	Swiftgram/SGStrings/Strings/vi.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hans.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hant.lproj/SGLocalizable.strings
 A	Swiftgram/SGStrings/payments-only-keys.txt
+M	Swiftgram/SGSwiftUI/Sources/SGSwiftUI.swift
 A	Swiftgram/SGTasks/BUILD
 A	Swiftgram/SGTasks/Sources/SGTaskNameAlertController.swift
 A	Swiftgram/SGTasks/Sources/SGTasksAccountLifecycle.swift
@@ -591,7 +628,12 @@ A	Swiftgram/SGUnreadReminder/BUILD
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderManager.swift
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderSettings.swift
 A	Swiftgram/SGUnreadReminder/Sources/SGUnreadReminderStrings.swift
-M	Swiftgram/SGWebSettingsScheme/Sources/File.swift
+D	Swiftgram/SGWebAppExtensions/BUILD
+D	Swiftgram/SGWebAppExtensions/Sources/LocationHashParser.swift
+D	Swiftgram/SGWebSettings/BUILD
+D	Swiftgram/SGWebSettings/Sources/File.swift
+D	Swiftgram/SGWebSettingsScheme/BUILD
+D	Swiftgram/SGWebSettingsScheme/Sources/File.swift
 M	Telegram/BUILD
 A	Telegram/ExtensionPrivacy/Default/PrivacyInfo.xcprivacy
 A	Telegram/ExtensionPrivacy/MtProtoKit/PrivacyInfo.xcprivacy
@@ -785,10 +827,13 @@ A	scripts/payments-strings.py
 M	submodules/AccountContext/BUILD
 M	submodules/AccountContext/Sources/AccountContext.swift
 M	submodules/AccountContext/Sources/ChatController.swift
+M	submodules/AccountContext/Sources/ChatListController.swift
 M	submodules/AccountContext/Sources/FetchMediaUtils.swift
 M	submodules/AccountContext/Sources/IsMediaStreamable.swift
 M	submodules/AccountContext/Sources/PresentationCallManager.swift
 A	submodules/AccountContext/Sources/SGAppStoreUrl.swift
+M	submodules/AccountUtils/Sources/AccountUtils.swift
+M	submodules/AttachmentTextInputPanelNode/BUILD
 M	submodules/AttachmentTextInputPanelNode/Sources/AttachmentTextInputPanelNode.swift
 M	submodules/AttachmentUI/Sources/AttachmentPanel.swift
 M	submodules/AuthorizationUI/BUILD
@@ -836,6 +881,7 @@ M	submodules/ChatListUI/Sources/Node/ChatListNode.swift
 M	submodules/ChatListUI/Sources/Node/ChatListNodeEntries.swift
 M	submodules/ChatListUI/Sources/Node/ChatListNodeLocation.swift
 M	submodules/ChatListUI/Sources/Node/ChatListViewTransition.swift
+M	submodules/ChatPresentationInterfaceState/Sources/ChatPanelInterfaceInteraction.swift
 M	submodules/ComponentFlow/Source/Base/CombinedComponent.swift
 M	submodules/ContactListUI/BUILD
 M	submodules/ContactListUI/Sources/ContactListActionItem.swift
@@ -847,6 +893,7 @@ M	submodules/ContactListUI/Sources/ContactsSearchContainerNode.swift
 M	submodules/ContactListUI/Sources/InviteContactsController.swift
 M	submodules/ContactListUI/Sources/LimitedPermissionItem.swift
 M	submodules/CountrySelectionUI/Sources/AuthorizationSequenceCountrySelectionController.swift
+M	submodules/DebugSettingsUI/BUILD
 M	submodules/DebugSettingsUI/Sources/DebugController.swift
 M	submodules/DeviceAccess/Sources/DeviceAccess.swift
 M	submodules/DeviceAccess/Sources/LocationManager.swift
@@ -873,6 +920,7 @@ M	submodules/FeaturedStickersScreen/Sources/StickerPaneSearchGlobaltem.swift
 M	submodules/GalleryData/Sources/GalleryData.swift
 M	submodules/GalleryUI/BUILD
 M	submodules/GalleryUI/Sources/ChatItemGalleryFooterContentNode.swift
+M	submodules/GalleryUI/Sources/GalleryController.swift
 M	submodules/GalleryUI/Sources/Items/ChatDocumentGalleryItem.swift
 M	submodules/GalleryUI/Sources/Items/ChatImageGalleryItem.swift
 M	submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift
@@ -919,13 +967,35 @@ M	submodules/ItemListUI/Sources/Items/ItemListTextWithLabelItem.swift
 A	submodules/ItemListUI/Tests/ItemListInputTextEchoFilterTests.swift
 M	submodules/ItemListVenueItem/Sources/ItemListVenueItem.swift
 M	submodules/LegacyComponents/BUILD
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/PGPhotoEditorValues.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGMediaEditingContext.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGMediaPickerGalleryInterfaceView.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGMediaPickerGalleryModel.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGMediaPickerGalleryVideoItemView.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGPhotoEditorInterfaceAssets.h
+M	submodules/LegacyComponents/PublicHeaders/LegacyComponents/TGVideoEditAdjustments.h
 M	submodules/LegacyComponents/Sources/FLAnimatedImage.m
+M	submodules/LegacyComponents/Sources/PGPhotoEditor.h
+M	submodules/LegacyComponents/Sources/PGPhotoEditor.m
+M	submodules/LegacyComponents/Sources/PGPhotoEditorValues.m
+M	submodules/LegacyComponents/Sources/TGCameraController.m
+M	submodules/LegacyComponents/Sources/TGCameraInterfaceAssets.m
 M	submodules/LegacyComponents/Sources/TGFileUtils.m
 M	submodules/LegacyComponents/Sources/TGGifConverter.m
 M	submodules/LegacyComponents/Sources/TGMediaAsset.m
+M	submodules/LegacyComponents/Sources/TGMediaAssetsController.m
+M	submodules/LegacyComponents/Sources/TGMediaPickerGalleryInterfaceView.m
+M	submodules/LegacyComponents/Sources/TGMediaPickerGalleryModel.m
+M	submodules/LegacyComponents/Sources/TGMediaPickerGalleryPhotoItemView.m
 M	submodules/LegacyComponents/Sources/TGMediaPickerGalleryVideoItemView.m
+M	submodules/LegacyComponents/Sources/TGMediaPickerModernGalleryMixin.m
+M	submodules/LegacyComponents/Sources/TGPhotoEditorInterfaceAssets.m
+M	submodules/LegacyComponents/Sources/TGPhotoVideoEditor.m
+M	submodules/LegacyComponents/Sources/TGVideoEditAdjustments.m
+M	submodules/LegacyComponents/Sources/TGVideoMessageCaptureController.m
 M	submodules/LegacyMediaPickerUI/Sources/LegacyAttachmentMenu.swift
 M	submodules/LegacyMediaPickerUI/Sources/LegacyICloudFilePicker.swift
+M	submodules/LegacyMediaPickerUI/Sources/LegacyMediaPickers.swift
 M	submodules/LegacyMediaPickerUI/Sources/LegacyPaintStickersContext.swift
 M	submodules/LegacyUI/Sources/TelegramInitializeLegacyComponents.swift
 M	submodules/ListMessageItem/Sources/ListMessageFileItemNode.swift
@@ -971,8 +1041,6 @@ M	submodules/ReactionSelectionNode/Sources/PremiumStarsNode.swift
 M	submodules/ReactionSelectionNode/Sources/ReactionContextNode.swift
 A	submodules/SaveToCameraRoll/Sources/SGRoundVideoBranding.swift
 M	submodules/SaveToCameraRoll/Sources/SaveToCameraRoll.swift
-M	submodules/SearchUI/Sources/SearchDisplayController.swift
-M	submodules/SearchUI/Sources/SearchDisplayControllerContentNode.swift
 M	submodules/SettingsUI/BUILD
 M	submodules/SettingsUI/Sources/Data and Storage/AutodownloadDataUsagePickerItem.swift
 M	submodules/SettingsUI/Sources/Data and Storage/AutodownloadSizeLimitItem.swift
@@ -1001,6 +1069,7 @@ M	submodules/SettingsUI/Sources/Privacy and Security/PasscodeOptionsController.s
 M	submodules/SettingsUI/Sources/Privacy and Security/PrivacyAndSecurityController.swift
 M	submodules/SettingsUI/Sources/Privacy and Security/Recent Sessions/ItemListRecentSessionItem.swift
 M	submodules/SettingsUI/Sources/Privacy and Security/Recent Sessions/ItemListWebsiteItem.swift
+M	submodules/SettingsUI/Sources/Privacy and Security/Recent Sessions/RecentSessionsController.swift
 M	submodules/SettingsUI/Sources/Privacy and Security/Recent Sessions/RecentSessionsHeaderItem.swift
 M	submodules/SettingsUI/Sources/Search/SettingsSearchResultItem.swift
 M	submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift
@@ -1017,6 +1086,7 @@ M	submodules/ShareController/BUILD
 M	submodules/ShareController/Sources/ShareController.swift
 M	submodules/ShareController/Sources/ShareControllerNode.swift
 M	submodules/ShareController/Sources/ShareSearchContainerNode.swift
+M	submodules/ShareItems/Sources/ShareItems.swift
 M	submodules/SolidRoundedButtonNode/Sources/SolidRoundedButtonNode.swift
 M	submodules/StatisticsUI/Sources/BoostHeaderItem.swift
 M	submodules/StatisticsUI/Sources/BoostLevelHeaderItem.swift
@@ -1068,10 +1138,13 @@ M	submodules/TelegramCore/Sources/State/MessageReactions.swift
 M	submodules/TelegramCore/Sources/State/PendingMessageManager.swift
 M	submodules/TelegramCore/Sources/State/ResetState.swift
 A	submodules/TelegramCore/Sources/State/SGMessageRetention.swift
+M	submodules/TelegramCore/Sources/Suggestions.swift
+M	submodules/TelegramCore/Sources/SyncCore/SyncCore_AppConfiguration.swift
 A	submodules/TelegramCore/Sources/SyncCore/SyncCore_EditedMessageHistoryAttribute.swift
 M	submodules/TelegramCore/Sources/SyncCore/SyncCore_StandaloneAccountTransaction.swift
 M	submodules/TelegramCore/Sources/TelegramEngine/Messages/CommunityChatListSummary.swift
 M	submodules/TelegramCore/Sources/TelegramEngine/Messages/DeleteMessagesInteractively.swift
+M	submodules/TelegramCore/Sources/TelegramEngine/Messages/RequestChatContextResults.swift
 M	submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift
 M	submodules/TelegramCore/Sources/TelegramEngine/Peers/TelegramEnginePeers.swift
 M	submodules/TelegramCore/Sources/TelegramEngine/Peers/TogglePeerChatPinned.swift
@@ -1079,6 +1152,7 @@ M	submodules/TelegramCore/Sources/Utils/PeerUtils.swift
 A	submodules/TelegramCore/Tests/SGRetainedHistoryCaptureTests.swift
 M	submodules/TelegramIntents/BUILD
 M	submodules/TelegramIntents/Sources/TelegramIntents.swift
+M	submodules/TelegramPresentationData/Sources/PresentationData.swift
 M	submodules/TelegramPresentationData/Sources/Resources/PresentationResourcesSettings.swift
 M	submodules/TelegramStringFormatting/Sources/MessageContentKind.swift
 M	submodules/TelegramUI/BUILD
@@ -1149,6 +1223,7 @@ M	submodules/TelegramUI/Components/Chat/ChatMessageWebpageBubbleContentNode/Sour
 M	submodules/TelegramUI/Components/Chat/ChatQrCodeScreen/Sources/ChatQrCodeScreen.swift
 M	submodules/TelegramUI/Components/Chat/ChatRecentActionsController/Sources/ChatRecentActionsControllerNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatRichTextEditorComposer/Sources/TableStructuralMenuAlignmentItem.swift
+M	submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/BUILD
 M	submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift
 M	submodules/TelegramUI/Components/ChatList/ChatListHeaderNoticeComponent/Sources/ChatListNoticeItem.swift
 M	submodules/TelegramUI/Components/ChatListHeaderComponent/Sources/ChatListHeaderComponent.swift
@@ -1173,6 +1248,7 @@ M	submodules/TelegramUI/Components/LiveLocationHeaderPanelComponent/Sources/Live
 M	submodules/TelegramUI/Components/MediaEditor/Sources/MediaEditor.swift
 M	submodules/TelegramUI/Components/MediaEditorScreen/Sources/MediaEditorScreen.swift
 M	submodules/TelegramUI/Components/MediaEditorScreen/Sources/MediaEditorStoryCompletion.swift
+M	submodules/TelegramUI/Components/MessageInputPanelComponent/BUILD
 M	submodules/TelegramUI/Components/MessageInputPanelComponent/Sources/MessageInputPanelComponent.swift
 M	submodules/TelegramUI/Components/NavigationBarImpl/BUILD
 M	submodules/TelegramUI/Components/NavigationBarImpl/Sources/NavigationBarImpl.swift
@@ -1184,6 +1260,7 @@ M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/Panes/PeerInf
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/Panes/PeerInfoRecommendedPeersPane.swift
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoData.swift
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoPaneContainerNode.swift
+M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenAvatarSetup.swift
 M	submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenDisplayGiftsContextMenu.swift
@@ -1236,6 +1313,8 @@ M	submodules/TelegramUI/Components/VideoMessageCameraScreen/Sources/VideoMessage
 M	submodules/TelegramUI/Images.xcassets/Call/CallKitLogo.imageset/CallKitLogo@2x.png
 M	submodules/TelegramUI/Images.xcassets/Call/CallKitLogo.imageset/CallKitLogo@3x.png
 M	submodules/TelegramUI/Images.xcassets/Components/AppBadge.imageset/AppBadge@3x.png
+D	submodules/TelegramUI/Resources/Fonts/AremacFS-Regular.otf
+D	submodules/TelegramUI/Resources/Fonts/AremacFS-Semibold.otf
 M	submodules/TelegramUI/Sources/AccountContext.swift
 M	submodules/TelegramUI/Sources/AppDelegate.swift
 M	submodules/TelegramUI/Sources/ApplicationContext.swift
@@ -1288,6 +1367,7 @@ M	submodules/TelegramUI/Sources/WidgetDataContext.swift
 A	submodules/TelegramUI/Sources/ZenlygramSceneDelegate.swift
 M	submodules/TelegramUIPreferences/BUILD
 M	submodules/TelegramUIPreferences/Sources/CallListSettings.swift
+M	submodules/TelegramUIPreferences/Sources/PostboxKeys.swift
 A	submodules/TelegramUIPreferences/Sources/RootTabLayout.swift
 A	submodules/TelegramUIPreferences/Tests/CallListSettingsTests.swift
 A	submodules/TelegramUIPreferences/Tests/RootTabLayoutTests.swift
@@ -1302,6 +1382,9 @@ M	submodules/TranslateUI/Sources/LocalizationListItem.swift
 M	submodules/TranslateUI/Sources/Translate.swift
 M	submodules/TranslateUI/Sources/TranslateScreen.swift
 M	submodules/UndoUI/Sources/UndoOverlayControllerNode.swift
+M	submodules/WallpaperBackgroundNode/BUILD
+M	submodules/WallpaperBackgroundNode/Sources/WallpaperBackgroundNode.swift
+M	submodules/WebUI/BUILD
 M	submodules/WebUI/Sources/WebAppController.swift
 M	submodules/WebUI/Sources/WebAppMessageChatPreviewItem.swift
 A	third-party/Swift2D/LICENSE

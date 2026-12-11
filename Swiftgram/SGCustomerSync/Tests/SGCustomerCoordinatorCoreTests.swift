@@ -286,7 +286,7 @@ final class SGCustomerCoordinatorCoreTests: XCTestCase {
         XCTAssertEqual(driver.send(.timer(account: self.alice.accountPeerId, .route(.delete))), [
             .call(account: self.alice.accountPeerId, .delete(idempotencyKey: self.deleteKey), budgeted: false),
         ], "the same key")
-        XCTAssertEqual(driver.send(.deleteOutcome(account: self.alice.accountPeerId, self.deleteAnswer(401, "invalid_token"))).withoutLogs, self.eraseList(self.alice, at: self.now.addingTimeInterval(15)))
+        XCTAssertEqual(driver.send(.deleteOutcome(account: self.alice.accountPeerId, self.deleteAnswer(401, "invalid_token"))).withoutLogs, self.eraseList(self.alice))
     }
 
     func testIdempotencyInFlightRetriesTheSameKeyAfterOneSecond() {
@@ -1095,7 +1095,7 @@ final class SGCustomerCoordinatorCoreTests: XCTestCase {
     }
 
     /// Design 40 §11.4's local erase, in its order, then the screen's report.
-    private func eraseList(_ account: Core.SignedIn, at date: Date? = nil) -> [Core.Effect] {
+    private func eraseList(_ account: Core.SignedIn) -> [Core.Effect] {
         return [
             .forgetErasedAccount(account: account.accountPeerId),
             .tasksErased(account: account.accountPeerId),
@@ -1104,7 +1104,6 @@ final class SGCustomerCoordinatorCoreTests: XCTestCase {
             .purgeConsent(tg: account.tg),
             .writeAutoLink(tg: account.tg, nil),
             .writeDeletion(tg: account.tg, nil),
-            .writeDeletedNotice(tg: account.tg, at: date ?? self.now),
             .deletionReport(account: account.accountPeerId, .deleted),
         ]
     }
@@ -1175,7 +1174,7 @@ private extension SGCustomerCoordinatorCore.Effect {
 
     var isErasureStep: Bool {
         switch self {
-        case .forgetErasedAccount, .tasksErased, .purgeConsent, .writeDeletedNotice:
+        case .forgetErasedAccount, .tasksErased, .purgeConsent:
             return true
         default:
             return false

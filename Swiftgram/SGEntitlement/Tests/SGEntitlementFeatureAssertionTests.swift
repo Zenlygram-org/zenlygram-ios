@@ -2,6 +2,8 @@ import XCTest
 import CryptoKit
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: the assertion exchange has one caller, Lenta, and a Lenta build always sells
+
 /// Zenlygram — the feature-assertion facade (`SGEntitlement.featureAssertion(audience:accountPeerId:)`),
 /// the only door a separate first-party service (Lenta) has to the linked Telegram account.
 ///
@@ -386,3 +388,5 @@ final class SGFeatureAssertionOrigin: URLProtocol {
         return data
     }
 }
+
+#endif

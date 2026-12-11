@@ -201,15 +201,26 @@ final class SGEntitlementCustomerDataTests: XCTestCase {
 
     func test_theMaterialTransformsOfABindAndAServerDrop() {
         let at = Date(timeIntervalSince1970: 1_800_000_000)
+        #if SG_PAYMENTS
         let before = SGEntitlementSessionMaterial(
             refreshToken: "old", entitlement: "jws-old", accountId: "acc-old", deviceId: "dev-old", until: "2029-01-01T00:00:00Z",
             pushTokenDigest: "push", profileSyncDigest: "digest", profileSyncedAt: at,
             sessionEnd: SGEntitlementSessionEnd(code: "session_revoked", reason: nil, at: at, deviceId: "dev-old")
         )
+        let account = SGEntitlementBindAccount(id: "acc-new", tgUserId: 9_100_000_001, status: "paid", until: "2030-01-01T00:00:00Z")
+        #else
+        // A build that sells nothing stores no subscription horizon and no APNs receipt.
+        let before = SGEntitlementSessionMaterial(
+            refreshToken: "old", entitlement: "jws-old", accountId: "acc-old", deviceId: "dev-old",
+            profileSyncDigest: "digest", profileSyncedAt: at,
+            sessionEnd: SGEntitlementSessionEnd(code: "session_revoked", reason: nil, at: at, deviceId: "dev-old")
+        )
+        let account = SGEntitlementBindAccount(id: "acc-new", tgUserId: 9_100_000_001)
+        #endif
         let confirmation = SGEntitlementBindConfirmation(
             refreshToken: "new",
             entitlement: "jws-new",
-            account: SGEntitlementBindAccount(id: "acc-new", tgUserId: 9_100_000_001, status: "paid", until: "2030-01-01T00:00:00Z"),
+            account: account,
             device: SGEntitlementBindDevice(id: "dev-new"),
             mergeConflict: nil
         )
@@ -217,8 +228,10 @@ final class SGEntitlementCustomerDataTests: XCTestCase {
         XCTAssertEqual(bound.refreshToken, "new")
         XCTAssertEqual(bound.accountId, "acc-new")
         XCTAssertEqual(bound.deviceId, "dev-new")
+        #if SG_PAYMENTS
         XCTAssertEqual(bound.until, "2030-01-01T00:00:00Z")
         XCTAssertNil(bound.pushTokenDigest)
+        #endif
         XCTAssertNil(bound.profileSyncDigest)
         XCTAssertNil(bound.profileSyncedAt)
         XCTAssertNil(bound.sessionEnd, "a new binding never carries a session end")
@@ -247,6 +260,21 @@ final class SGEntitlementCustomerDataTests: XCTestCase {
         encoder.outputFormatting = [.sortedKeys]
         XCTAssertEqual(try JSONDecoder().decode(SGEntitlementSessionMaterial.self, from: encoder.encode(material)), material)
     }
+
+    #if !SG_PAYMENTS
+    func test_anItemABuildThatSellsWroteKeepsItsSessionHereAndLosesItsHorizonAndPushReceipt() throws {
+        // A build that sells stores the subscription horizon (`until`) and the APNs receipt (`pushTokenDigest`)
+        // beside the session. A build that sells nothing has neither field: it reads the session from such an
+        // item and writes it back without them.
+        let sold = Data(#"{"accountId":"a","deviceId":"d","entitlement":"jws","pushTokenDigest":"p","refreshToken":"tok","until":"2030-01-01T00:00:00Z"}"#.utf8)
+        let decoded = try JSONDecoder().decode(SGEntitlementSessionMaterial.self, from: sold)
+        XCTAssertEqual(decoded, SGEntitlementSessionMaterial(refreshToken: "tok", entitlement: "jws", accountId: "a", deviceId: "d"))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let written = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(decoded)) as? [String: Any])
+        XCTAssertEqual(Set(written.keys), ["accountId", "deviceId", "entitlement", "refreshToken"])
+    }
+    #endif
 
     func test_aServerDropAlwaysLeavesASessionEndAndALogoutNever() throws {
         let entitlement = self.entitlement(withClient: false)
@@ -301,19 +329,21 @@ final class SGEntitlementCustomerDataTests: XCTestCase {
 
     /// The client's own routes keep the error's status, code, reason and body too: a coded 503 is
     /// "offline" by class, yet its code survives. (No `server_time` in these bodies: the client feeds
-    /// it to the shared clock, which other tests in the same process read.)
+    /// it to the shared clock, which other tests in the same process read.) Driven through
+    /// `bind/poll` without a registered key, which needs no device identity and is in every build.
     func test_theClientKeepsTheStatusCodeReasonAndBodyOfAnError() async throws {
         let unavailable = SGEntitlementPathStubProtocol.json(["error": "attest_unavailable", "message": "m", "retry_after": 5])
         let erased = SGEntitlementPathStubProtocol.json(["error": "invalid_token", "message": "m", "reason": "account_erased"])
         let large = SGEntitlementPathStubProtocol.json(["error": "invalid_request", "pad": String(repeating: "p", count: SGEntitlementRequestError.maxResponseBodyBytes)])
-        SGEntitlementPathStubProtocol.reset(["/v1/health": [
+        SGEntitlementPathStubProtocol.reset(["/v1/bind/poll": [
             SGEntitlementPathStubProtocol.Response(status: 503, body: unavailable),
             SGEntitlementPathStubProtocol.Response(status: 401, body: erased),
             SGEntitlementPathStubProtocol.Response(status: 422, body: large)
         ]])
         let client = try XCTUnwrap(self.entitlement().client)
+        let pollToken = String(repeating: "p", count: 64)
 
-        guard case let .failure(first) = await client.health() else {
+        guard case let .failure(first) = await client.bindPoll(pollToken: pollToken, registeredPublicKey: nil) else {
             return XCTFail("a 503 is a failure")
         }
         XCTAssertEqual(first.failure, .offline(.serverError))
@@ -322,21 +352,21 @@ final class SGEntitlementCustomerDataTests: XCTestCase {
         XCTAssertEqual(first.retryAfter, 5)
         XCTAssertEqual(first.responseBody, unavailable)
 
-        guard case let .failure(second) = await client.health() else {
+        guard case let .failure(second) = await client.bindPoll(pollToken: pollToken, registeredPublicKey: nil) else {
             return XCTFail("a 401 is a failure")
         }
         XCTAssertEqual(second.failure, .session(.invalidToken))
         XCTAssertEqual(second.status, 401)
         XCTAssertEqual(second.reason, "account_erased")
 
-        guard case let .failure(third) = await client.health() else {
+        guard case let .failure(third) = await client.bindPoll(pollToken: pollToken, registeredPublicKey: nil) else {
             return XCTFail("a 422 is a failure")
         }
         XCTAssertEqual(third.code, "invalid_request")
         XCTAssertNil(third.responseBody, "an error body over 16 KiB is not kept")
         XCTAssertEqual(SGEntitlementPathStubProtocol.recorded.count, 3, "none of them is retried")
 
-        guard case let .failure(offline) = await client.health() else {
+        guard case let .failure(offline) = await client.bindPoll(pollToken: pollToken, registeredPublicKey: nil) else {
             return XCTFail("nothing scripted is left: no answer")
         }
         XCTAssertNil(offline.status, "no answer, no status")

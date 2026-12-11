@@ -2,18 +2,23 @@ import Foundation
 import XCTest
 import Postbox
 import SwiftSignalKit
+import SGAppGroupIdentifier
 import SGSimpleSettings
 @testable import TelegramCore
 
-/// Zenlygram — retained message history on the real Postbox replay path
-/// (`x-client-state.saved_history`). The app-group flag `SGSimpleSettings.editHistoryCaptureBlocked`
-/// is the entitlement's only reach into TelegramCore (written by the app / the Notification Service
-/// from `SGEntitlement`): while it is set, NO entrypoint records anything new — the delete replay, the
-/// global-id delete replay, history validation and the edit replay — and every record retained before
-/// stays readable and is never deleted by the gate. While it is clear (free mode, a paid grant, an
-/// unknown decision) capture is subject only to the user's own toggles and the existing privacy rules.
-/// The supergroup / channel cases (#6) pin the keep policy's moderation rules: channel posts are never
-/// kept, and a supergroup replay removing many messages, or several of one author, keeps nothing.
+/// Zenlygram — retained message history on the real Postbox replay path: the delete replay, the
+/// global-id delete replay, history validation and the edit replay keep a copy subject only to the
+/// user's own toggles and the existing privacy rules. The supergroup / channel cases (#6) pin the keep
+/// policy's moderation rules: channel posts are never kept, and a supergroup replay removing many
+/// messages, or several of one author, keeps nothing.
+///
+/// A build that sells (`SG_PAYMENTS`, `x-client-state.saved_history`) also has the app-group flag
+/// `SGSimpleSettings.editHistoryCaptureBlocked`, the entitlement's only reach into TelegramCore (written
+/// by the app / the Notification Service from `SGEntitlement`): while it is set, NO entrypoint records
+/// anything new, and every record retained before stays readable and is never deleted by the gate; while
+/// it is clear (free mode, a paid grant, an unknown decision) the cases below hold unchanged. The `paid`
+/// cases compile only there. A build that sells nothing has no such flag: a value another kind of build
+/// left in the App Group changes nothing (`test_free_aCaptureFlagLeftInTheAppGroupChangesNothing`).
 final class SGRetainedHistoryCaptureTests: XCTestCase {
     private let accountPeerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(1000))
     private let otherPeerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(2001))
@@ -34,7 +39,9 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     }
     private var savedShowDeleted = false
     private var savedEditHistoryEnabled = false
+    #if SG_PAYMENTS
     private var savedCaptureBlocked = false
+    #endif
 
     override func setUp() {
         super.setUp()
@@ -43,10 +50,12 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         let settings = SGSimpleSettings.shared
         self.savedShowDeleted = settings.showDeletedMessages
         self.savedEditHistoryEnabled = settings.editHistoryEnabled
-        self.savedCaptureBlocked = settings.editHistoryCaptureBlocked
         settings.showDeletedMessages = true
         settings.editHistoryEnabled = true
+        #if SG_PAYMENTS
+        self.savedCaptureBlocked = settings.editHistoryCaptureBlocked
         settings.editHistoryCaptureBlocked = false
+        #endif
 
         if SGRetainedHistoryCaptureTests.sharedPostbox == nil {
             self.openSharedPostbox()
@@ -58,7 +67,9 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         let settings = SGSimpleSettings.shared
         settings.showDeletedMessages = self.savedShowDeleted
         settings.editHistoryEnabled = self.savedEditHistoryEnabled
+        #if SG_PAYMENTS
         settings.editHistoryCaptureBlocked = self.savedCaptureBlocked
+        #endif
         super.tearDown()
     }
 
@@ -258,6 +269,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.stored(1)?.sgIsKeptDeleted, true)
     }
 
+    #if SG_PAYMENTS
     func test_paid_deleteReplay_capturesNothingNew() {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(2)
@@ -272,6 +284,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.stored(3)?.text, "kept before the lapse", "and it stays readable")
         XCTAssertEqual(self.stored(3)?.sgIsKeptDeleted, true)
     }
+    #endif
 
     // MARK: - Global-id delete replay (`.DeleteMessagesWithGlobalIds`)
 
@@ -281,6 +294,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.stored(4)?.sgIsKeptDeleted, true)
     }
 
+    #if SG_PAYMENTS
     func test_paid_globalIdDeleteReplay_capturesNothingNew() {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(5)
@@ -294,6 +308,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.globalIdDeleteReplay([6]), [])
         XCTAssertEqual(self.stored(6)?.text, "kept before the lapse")
     }
+    #endif
 
     // MARK: - History validation (a removal the server confirmed)
 
@@ -303,6 +318,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.stored(7)?.sgIsKeptDeleted, true)
     }
 
+    #if SG_PAYMENTS
     func test_paid_validation_capturesNothingNew() {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(8)
@@ -315,6 +331,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         XCTAssertTrue(self.validationRemoval(9))
     }
+    #endif
 
     // MARK: - Edit replay (`.EditMessage`)
 
@@ -325,6 +342,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(history.map { $0.text }, ["v1"])
     }
 
+    #if SG_PAYMENTS
     func test_paid_editReplay_recordsNoNewRevision_andKeepsTheRetainedOnes() {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         let retained = EditedMessageHistoryEntry(timestamp: sgRetentionNow() - 900, text: "v0", entities: [], media: [], capturedAt: sgRetentionNow() - 600)
@@ -337,6 +355,43 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         let history = (attributes.first(where: { $0 is EditedMessageHistoryAttribute }) as? EditedMessageHistoryAttribute)?.history ?? []
         XCTAssertEqual(history.map { $0.text }, ["v0"])
     }
+    #endif
+
+    #if !SG_PAYMENTS
+    // MARK: - A build that sells nothing has no capture flag
+
+    func test_free_aCaptureFlagLeftInTheAppGroupChangesNothing() {
+        // A build that sells may have left its capture flag set in the shared App Group. A build that sells
+        // nothing has no such flag and never reads the key: every entrypoint keeps a new copy by the user's
+        // own settings.
+        let appGroup = UserDefaults(suiteName: sgAppGroupIdentifier()) ?? .standard
+        let staleKey = "editHistoryCaptureBlocked"
+        let saved = appGroup.object(forKey: staleKey)
+        appGroup.set(true, forKey: staleKey)
+        defer {
+            if let saved {
+                appGroup.set(saved, forKey: staleKey)
+            } else {
+                appGroup.removeObject(forKey: staleKey)
+            }
+        }
+
+        self.addIncoming(12)
+        XCTAssertEqual(self.deleteReplay([12]), [], "the delete replay keeps a new copy")
+        XCTAssertEqual(self.stored(12)?.sgIsKeptDeleted, true)
+        self.addIncoming(13)
+        XCTAssertEqual(self.globalIdDeleteReplay([13]), [], "so does the global-id delete replay")
+        XCTAssertEqual(self.stored(13)?.sgIsKeptDeleted, true)
+        self.addIncoming(14)
+        XCTAssertTrue(self.validationRemoval(14), "and history validation")
+        XCTAssertEqual(self.stored(14)?.sgIsKeptDeleted, true)
+
+        var attributes: [MessageAttribute] = []
+        sgCaptureEditHistory(previousMessage: self.edited(text: "v1", history: []), updatedText: "v2", updatedMedia: [], attributes: &attributes)
+        let history = (attributes.first(where: { $0 is EditedMessageHistoryAttribute }) as? EditedMessageHistoryAttribute)?.history ?? []
+        XCTAssertEqual(history.map { $0.text }, ["v1"], "and the edit replay records the revision")
+    }
+    #endif
 
     // MARK: - The user's own toggles and the privacy rules still decide in free mode
 

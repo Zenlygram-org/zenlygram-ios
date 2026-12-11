@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Прикажи имена табова";
 
 "Settings.Folders.BottomTab" = "Фасцикле у дну";
-"Settings.Folders.BottomTabStyle" = "Стил фасцикли у дну";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Телеграм";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Сакриј \"%@\"";
 "Settings.Folders.RememberLast" = "Отвори последњу фасциклу";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Користи системски DNS";
 "ProxySettings.UseSystemDNS.Notice" = "Користи системски DNS да заобиђеш временски лимит ако немаш приступ Google DNS-у";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Не треба вам **%@**!";
 "Common.RestartRequired" = "Потребно поновно покретање";
 "Common.RestartNow" = "Поново покрени сада";
 "Common.OpenTelegram" = "Отвори Телеграм";
-"Common.UseTelegramForPremium" = "Телеграм Премијум није могуће купити у Zenlygram-у.";
 "Common.StarsUnavailable" = "Telegram Stars није могуће купити у Zenlygram-у.";
 
 
 "Auth.AccountBackupReminder" = "Обезбеди да имаш методу приступа за резерву. Задржи СИМ за СМС или додатну сесију пријављену да избегнеш блокирање.";
 "Auth.UnofficialAppCodeTitle" = "Код можете добити само са званичном апликацијом";
 
-"Settings.SmallReactions" = "Мале реакције";
 "Settings.HideReactions" = "Сакриј реакције";
 
 "ContextMenu.SaveToCloud" = "Сачувај у облак";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Наметни микрофон уређаја";
 "Settings.forceBuiltInMic.Notice" = "Ако је омогућено, апликација ће користити само микрофон уређаја чак и ако су прикључене слушалице.";
-
-"Settings.hideChannelBottomButton" = "Сакриј донји панел канала";
 
 "Settings.CallConfirmation" = "Потврда позива";
 "Settings.CallConfirmation.Notice" = "Zenlygram ће затражити вашу потврду пре него што направи позив.";

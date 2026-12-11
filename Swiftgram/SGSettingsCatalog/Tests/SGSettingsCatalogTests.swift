@@ -13,13 +13,15 @@ import SGSettingsCatalog
 final class SGSettingsCatalogTests: XCTestCase {
     private static let locales = ["en", "ru", "uz"]
 
-    // MARK: - The frozen inventory (spec §1.4, less the removed proxy row): 73 + 4 + 3 + 11 + 12 = 103 keys in a
-    // build that sells; 101 in a build that sells nothing, which has neither subscription row (9 disclosure links).
+    // MARK: - The frozen inventory (spec §1.4, less the removed proxy row; the secret-code switch replaced by
+    // "Hide Calls from Phone Recents" and the "Open Secret Vault" row added, and the two New Year effect switches
+    // removed, 5.6 round 4): 71 + 4 + 3 + 12 + 12 = 102 keys in a build that sells; 100 in a build that sells
+    // nothing, which has neither subscription row (10 disclosure links).
 
     #if SG_PAYMENTS
-    private static let inventoryCount = 103
+    private static let inventoryCount = 102
     #else
-    private static let inventoryCount = 101
+    private static let inventoryCount = 100
     #endif
 
     /// Every `SGBoolSetting` case of the flag-off build, in declaration order (`showLentaTab` is flag-on).
@@ -38,12 +40,12 @@ final class SGSettingsCatalogTests: XCTestCase {
         "compactFolderNames", "allChatsHidden", "defaultEmojisFirst", "messageDoubleTapActionOutgoingEdit",
         "wideChannelPosts", "forceEmojiTab", "forceBuiltInMic", "secondsInMessages", "hideChannelBottomButton",
         "confirmCalls", "swipeForVideoPIP", "enableVoipTcp", "autoDownloadDisabled",
-        "autoAcceptRequests", "showViewFirstMessage", "showDeletedMessages", "nyStyleSnow", "nyStyleLightning",
-        "tabBarSearchEnabled", "secretVaultEnabled", "secretVaultUseSecretCode", "callRecordingNotifyOtherParty",
+        "autoAcceptRequests", "showViewFirstMessage", "showDeletedMessages",
+        "tabBarSearchEnabled", "secretVaultEnabled", "hideCallsFromRecents", "callRecordingNotifyOtherParty",
         "callRecordingSendToSavedMessages",
     ]
 
-    /// The `SGOneFromManySetting` cases that render a row (`nyStyle` and `bottomTabStyle` have no row).
+    /// Every `SGOneFromManySetting` case (each renders a row; the row-less `bottomTabStyle` is gone, 5.6 round 4).
     private static let oneFromManySettings: [String] = [
         "downloadSpeedBoost", "allChatsTitleLengthOverride", "translationBackend", "transcriptionBackend",
     ]
@@ -54,7 +56,7 @@ final class SGSettingsCatalogTests: XCTestCase {
 
     /// Every `SGDisclosureLink` case of the flag-off build that renders a row (`lenta` is flag-on).
     private static let disclosureLinks: [String] = [
-        "languageSettings", "tasks", "chatLock", "secretVaultChangePin", "protectionRecovery",
+        "languageSettings", "tasks", "chatLock", "secretVaultOpen", "secretVaultChangePin", "protectionRecovery",
         "callRecordings", "linkAccount",
         "dataConsent", "privacyPolicy",
     ] + SGSettingsCatalogTests.purchaseLinks
@@ -117,10 +119,10 @@ final class SGSettingsCatalogTests: XCTestCase {
 
     func testInventoryIsComplete() {
         let frozen = Self.frozenInventory
-        XCTAssertEqual(Self.boolSettings.count, 73)
+        XCTAssertEqual(Self.boolSettings.count, 71)
         XCTAssertEqual(Self.oneFromManySettings.count, 4)
         XCTAssertEqual(Self.sliderSettings.count, 3)
-        XCTAssertEqual(Self.disclosureLinks.count, 9 + Self.purchaseLinks.count, "nine links of every build, and the two subscription rows of a build that sells")
+        XCTAssertEqual(Self.disclosureLinks.count, 10 + Self.purchaseLinks.count, "ten links of every build, and the two subscription rows of a build that sells")
         #if SG_PAYMENTS
         XCTAssertEqual(Self.purchaseLinks, ["proSubscription", "proRestorePurchases"])
         #else
@@ -223,7 +225,18 @@ final class SGSettingsCatalogTests: XCTestCase {
             }
         }
         XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.count, SGSettingsPage.allCases.count)
-        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 12)
+        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 13)
+    }
+
+    /// 5.6 round 4: the Secret Vault page has a visible "Open Secret Vault" row (gated on a usable vault) and
+    /// its own "Hide Calls from Phone Recents" switch (every state), and nothing else besides the vault switch,
+    /// Change PIN and the shared recovery row.
+    func testSecretVaultPageRows() {
+        XCTAssertEqual(SGSettingsCatalog.rowKeys(on: .secretVault), ["secretVaultEnabled", "secretVaultOpen", "secretVaultChangePin", "protectionRecovery", "hideCallsFromRecents"])
+        XCTAssertEqual(SGSettingsCatalog.page(containing: "secretVaultOpen"), .secretVault)
+        XCTAssertEqual(SGSettingsCatalog.page(containing: "hideCallsFromRecents"), .secretVault)
+        XCTAssertTrue(SGSettingsCatalog.gatedRowKeys.contains("secretVaultOpen"), "shown only while a vault PIN is set and usable")
+        XCTAssertFalse(SGSettingsCatalog.gatedRowKeys.contains("hideCallsFromRecents"), "the Recents switch is shown in every state")
     }
 
     func testStringsEnRuUz() throws {

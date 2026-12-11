@@ -308,9 +308,12 @@ struct SGEntitlementBindAttestEnvelope: Decodable {
 public struct SGEntitlementBindAccount: Equatable, Decodable {
     public let id: String
     public let tgUserId: Int64?
-    /// The ladder reason: `vip`, `paid`, `trial` or `locked`.
+    #if SG_PAYMENTS
+    /// The ladder reason: `vip`, `paid`, `trial` or `locked`. With `until`, what the account may use —
+    /// which a build that sells nothing does not read.
     public let status: String?
     public let until: String?
+    #endif
 }
 
 public struct SGEntitlementBindDevice: Equatable, Decodable {
@@ -348,14 +351,22 @@ public enum SGEntitlementBindPollResult: Equatable {
 
 /// `POST /v1/entitlement/refresh` — rotates the refresh token.
 public struct SGEntitlementRefreshResult: Equatable {
+    /// The signed record of the rotated session (`SGEntitlementClaims`).
     public let entitlement: String
     /// The NEW refresh token. Already persisted by the client before this value is handed back.
     public let refreshToken: String
     /// The new refresh token's 90-day expiry.
     public let expiresAt: String?
+    #if SG_PAYMENTS
+    /// The subscription horizon the server reports beside the token. A build that sells nothing
+    /// does not read it.
     public let until: String?
+    #endif
 }
 
+// The answers to the entitlement fetch, the trial and the App Store purchase requests: a build that
+// sells only (`SG_PAYMENTS`).
+#if SG_PAYMENTS
 /// `GET /v1/entitlement` — does not rotate. A LAPSED account is a 200 here: the JWS simply carries
 /// `ent: []` and `until: null`. Lapse is expressed in the token, never in a status code.
 public struct SGEntitlementFetchResult: Equatable, Decodable {
@@ -363,8 +374,6 @@ public struct SGEntitlementFetchResult: Equatable, Decodable {
     public let until: String?
 }
 
-// The answers to the trial and App Store purchase requests: a build that sells only (`SG_PAYMENTS`).
-#if SG_PAYMENTS
 /// `POST /v1/trial/start`
 public struct SGEntitlementTrialResult: Equatable, Decodable {
     public let entitlement: String
@@ -427,9 +436,11 @@ public struct SGEntitlementAppleAttach: Equatable, Decodable {
 
 #endif
 
+#if SG_PAYMENTS
 /// `GET /v1/health`. Always 200, even when degraded. Never gate anything on it and never call it on
 /// launch.
 public struct SGEntitlementHealth: Equatable, Decodable {
     public let ok: Bool
     public let version: String?
 }
+#endif

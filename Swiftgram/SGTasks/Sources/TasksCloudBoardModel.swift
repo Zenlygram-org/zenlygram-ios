@@ -145,7 +145,7 @@ public enum TasksCloudBoardRow: Equatable {
     case emptyMessage(TasksBoardEmptyKind)
     case task(id: String)
     /// wf15 §5.2: a provisional "Menga topshirilgan" row — an invitation whose automatic accept is
-    /// queued or in flight; a preview, never access (no completion, no izoh, opens read-only).
+    /// queued or in flight; a preview, never access (no completion, opens read-only).
     case provisionalTask(invitationId: String)
     case completedHeader(count: Int, isExpanded: Bool)
     case privacyNote
@@ -417,8 +417,6 @@ public struct TasksCloudBoardState: Equatable {
     /// wf15 §7.4: the cloud task ids whose legacy assignee was sent from this device (the durable
     /// sent set) — never a legacy candidate again, whatever happened to that assignment.
     public private(set) var legacySentTaskIds: Set<String> = []
-    /// The server has spoken wire 5 (the assignee's izoh exists): picks the `_noNote` texts otherwise.
-    public private(set) var serverSupportsNote: Bool = false
 
     public init(cloud: SGTasksCloudState, isLinked: Bool, now: Date, filter: TasksBoardFilter = .all, isCompletedExpanded: Bool = false, isConsentWithdrawn: Bool = false, isSyncedCopy: Bool = false) {
         self.cloud = cloud
@@ -445,11 +443,10 @@ public struct TasksCloudBoardState: Equatable {
     }
 
     /// wf15 §4.3 / §5.6: the owner-side facts the host gathers outside the repository — the mapped
-    /// device rows' assignees, the durable sent set and whether the server speaks wire 5.
-    public mutating func updateAssignmentFacts(legacyDeviceAssignees: [String: TasksLegacyDeviceAssignee], legacySentTaskIds: Set<String>, serverSupportsNote: Bool) {
+    /// device rows' assignees and the durable sent set.
+    public mutating func updateAssignmentFacts(legacyDeviceAssignees: [String: TasksLegacyDeviceAssignee], legacySentTaskIds: Set<String>) {
         self.legacyDeviceAssignees = legacyDeviceAssignees
         self.legacySentTaskIds = legacySentTaskIds
-        self.serverSupportsNote = serverSupportsNote
     }
 
     private func resolved(_ filter: TasksBoardFilter) -> TasksBoardFilter {
@@ -867,7 +864,6 @@ public func tasksAssigneeDisplay(task: SGTasksCloudTask, cloud: SGTasksCloudStat
         hasQueuedRequest: hasQueuedRequest,
         isDeferred: deferral != nil,
         isTaskCompleted: task.isCompleted,
-        completedByAssignee: false,
         isLegacyCandidate: isLegacyCandidate,
         serverNow: serverNow
     )
@@ -880,7 +876,7 @@ public func tasksAssigneeDisplay(task: SGTasksCloudTask, cloud: SGTasksCloudStat
         recipient = deferral?.recipientTgId ?? task.assignment?.recipientTgId
     case .notSent:
         recipient = candidateRecipient
-    case .sending, .sent, .accepted, .done, .completed, .declined, .left, .expired, .removed:
+    case .sending, .sent, .accepted, .completed, .declined, .left, .expired, .removed:
         recipient = task.assignment?.recipientTgId ?? deferral?.recipientTgId
     }
     guard let recipient else {

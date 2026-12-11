@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Arată Fereastra cu Numele";
 
 "Settings.Folders.BottomTab" = "Dosare de jos";
-"Settings.Folders.BottomTabStyle" = "Stil directoare de jos";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegramă";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Ascundeți „%@\"";
 "Settings.Folders.RememberLast" = "Deschideți ultimul dosar";
@@ -38,8 +33,8 @@
 "Stories.Warning.Author" = "Autor";
 "Stories.Warning.ViewStory" = "Vezi povestirea?";
 /* Author will be able to see that you viewed their Story */
-"Stories.Warning.Notice" = "%@ VOR FI ACĂ SĂ VEDEȚI că le-ați văzut povestea lor.";
-"Stories.Warning.NoticeStealth" = "%@ nu va putea vedea povestea lor.";
+"Stories.Warning.Notice" = "%@ VA PUTEA VEDEA că i-ați văzut povestea.";
+"Stories.Warning.NoticeStealth" = "%@ nu va putea vedea că i-ați văzut povestea.";
 
 "Settings.Photo.Quality.Notice" = "Calitatea fotografiilor și povestirilor încărcate.";
 "Settings.Photo.SendLarge" = "Trimite fotografii mari";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Utilizați DNS sistem";
 "ProxySettings.UseSystemDNS.Notice" = "Utilizați DNS pentru a ocoli timeout-ul dacă nu aveți acces la Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Nu ai nevoie de ** %@!";
 "Common.RestartRequired" = "Repornire necesară";
 "Common.RestartNow" = "Repornește acum";
 "Common.OpenTelegram" = "Deschide telegrama";
-"Common.UseTelegramForPremium" = "Telegram Premium nu poate fi cumpărat în Zenlygram.";
 "Common.StarsUnavailable" = "Telegram Stars nu pot fi cumpărate în Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "Asigurați-vă că aveți o metodă de acces de rezervă. Păstrați un SIM pentru SMS sau o sesiune adițională conectată pentru a evita blocarea.";
 "Auth.UnofficialAppCodeTitle" = "Poți obține codul doar cu aplicația oficială";
 
-"Settings.SmallReactions" = "Reacţii mici";
 "Settings.HideReactions" = "Ascunde Reacțiile";
 
 "ContextMenu.SaveToCloud" = "Salvează în Cloud";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Forțează Microfon Dispozitiv";
 "Settings.forceBuiltInMic.Notice" = "Dacă este activat, aplicația va folosi doar microfonul dispozitivului chiar dacă sunt conectate căștile.";
-
-"Settings.hideChannelBottomButton" = "Ascundeți panoul de jos al canalului";
 
 "Settings.CallConfirmation" = "Confirmare apel";
 "Settings.CallConfirmation.Notice" = "Zenlygram va solicita confirmarea dumneavoastră înainte de a efectua un apel.";

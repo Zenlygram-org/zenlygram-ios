@@ -369,7 +369,7 @@ public func sgEntitlementStatusController(
             )
         }
     )
-    let controller = UIHostingController(rootView: swiftUIView, ignoreSafeArea: true)
+    let controller = SGSafeAreaIgnoringHostingController(rootView: swiftUIView)
     legacyController.bind(controller: controller)
 
     return legacyController

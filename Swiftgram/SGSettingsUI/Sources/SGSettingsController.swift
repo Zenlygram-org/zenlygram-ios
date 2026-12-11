@@ -2,7 +2,6 @@
 import SGLogging
 import SGSimpleSettings
 import SGStrings
-import SGAPIToken
 import SGTasks
 #if SG_LENTA
 import SGFeedUI
@@ -48,7 +47,6 @@ import UndoUI
 
 private enum SGControllerSection: Int32, SGItemListSection {
     case search
-    case trending
     case content
     case tabs
     case folders
@@ -97,6 +95,9 @@ private enum SGControllerSection: Int32, SGItemListSection {
     // Zenlygram — the Deleted & Edited Messages page: Show Deleted Messages gets a group of its own above
     // the Edit History one (it used to open the Profiles section).
     case deletedMessages
+    // Zenlygram — the Secret Vault page's own block for "Hide Calls from Phone Recents", a switch of its own
+    // that the vault does not drive.
+    case phoneRecents
 }
 
 private enum SGBoolSetting: String {
@@ -169,11 +170,11 @@ private enum SGBoolSetting: String {
     case autoAcceptRequests
     case showViewFirstMessage
     case showDeletedMessages
-    case nyStyleSnow
-    case nyStyleLightning
     case tabBarSearchEnabled
     case secretVaultEnabled
-    case secretVaultUseSecretCode
+    // Zenlygram — "Hide Calls from Phone Recents" (Secret Vault page, default OFF): no call of this app goes into
+    // the Phone app's Recents while it is on. Its own switch: the vault never changes Recents.
+    case hideCallsFromRecents
     // Zenlygram — local call recording: the optional notice to the other party (default OFF).
     case callRecordingNotifyOtherParty
     // Zenlygram — local call recording: send finished recordings to Saved Messages (default OFF).
@@ -181,8 +182,6 @@ private enum SGBoolSetting: String {
 }
 
 private enum SGOneFromManySetting: String {
-    case nyStyle
-    case bottomTabStyle
     case downloadSpeedBoost
     case allChatsTitleLengthOverride
 //    case allChatsFolderPositionOverride
@@ -203,6 +202,8 @@ private enum SGDisclosureLink: String {
     case lenta
     #endif
     case chatLock
+    // Zenlygram — "Open Secret Vault": the visible way into the vault (the vault PIN, then the vault list).
+    case secretVaultOpen
     case secretVaultChangePin
     // Zenlygram — audit #70/#71: only shown while a protection must be set up again on THIS iPhone.
     case protectionRecovery
@@ -292,7 +293,7 @@ private enum SGDisclosureLink: String {
             return .colors
         case .pageCallsAdvanced:
             return .callsAdvanced
-        case .languageSettings, .tasks, .chatLock, .secretVaultChangePin, .protectionRecovery, .callRecordings, .linkAccount, .dataConsent, .privacyPolicy:
+        case .languageSettings, .tasks, .chatLock, .secretVaultOpen, .secretVaultChangePin, .protectionRecovery, .callRecordings, .linkAccount, .dataConsent, .privacyPolicy:
             return nil
         #if SG_PAYMENTS
         case .proSubscription, .proRestorePurchases:
@@ -474,11 +475,10 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .lenta, title: SGFeedStrings.SGFeedL10n.string("SGFeedUI.Tools.Lenta", lang), value: "", iconName: "rectangle.stack", iconColor: .violet, isNew: false))
     #endif
 
-    // MARK: Zenlygram — ACCOUNT & DATA: the Telegram account the entitlement belongs to (an identity step for
-    // Cloud Tasks and the customer-data consent, needed whether or not Pro is shown — it is never a purchase
-    // path), this account's consent and the privacy policy (design 40 §11.1). The link state is the cached
-    // `SGEntitlement` decision — synchronous, no network (invariant I1, see the Pro block below).
-    let entitlementState = SGEntitlement.shared.state
+    // MARK: Zenlygram — ACCOUNT & DATA: the linked Telegram account (an identity step for Cloud Tasks and the
+    // customer-data consent, needed whether or not Pro is shown — it is never a purchase path), this account's
+    // consent and the privacy policy (design 40 §11.1). The link state is the stored session — synchronous, no
+    // network (invariant I1, see the Pro block below).
     let isEntitlementLinked = SGEntitlement.shared.activeAccountPeerId.map { SGEntitlement.shared.isLinked(accountPeerId: $0) } ?? false
     entries.append(.header(id: id.count, section: .zenlygramAccount, text: i18n("Settings.AccountData.Header", lang), badge: nil))
     entries.append(.iconDisclosure(id: id.count, section: .zenlygramAccount, link: .linkAccount, title: i18n("Settings.LinkAccount", lang), value: isEntitlementLinked ? i18n("Settings.LinkAccount.Linked", lang) : i18n("Settings.LinkAccount.NotLinked", lang), iconName: "person.badge.key.fill", iconColor: .blue, isNew: false))
@@ -543,6 +543,7 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     // the section: it sells nothing and shows no Pro surface (`sgProSurfacesVisible`, 2026-11-18).
     // Without SG_PAYMENTS the section is not compiled in: the build sells nothing (Guideline 5.6).
     #if SG_PAYMENTS
+    let entitlementState = SGEntitlement.shared.state
     if showsProSurfaces {
         entries.append(.header(id: id.count, section: .zenlygramPro, text: i18n("Settings.Pro.Header", lang), badge: nil))
         // While the signed monetization policy is free the row says "Free" — no countdown and no
@@ -638,28 +639,24 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.header(id: id.count, section: .privacyHiddenChats, text: i18n("Settings.SecretVault.Title", lang).uppercased(), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .privacyHiddenChats, settingName: .secretVaultEnabled, value: vaultIsUsable, title: i18n("Settings.SecretVault.Title", lang), description: i18n("Settings.SecretVault.Desc", lang), iconName: "eye.slash.fill", iconColor: .purple, isNew: SGNewBadgeTracker.shouldShow("secretVaultEnabled"), enabled: true, enableInteractiveChanges: false))
         if vaultIsUsable {
-            // Keep the retired Open entry's position so the remaining rows retain their stable ids.
-            id.increment(1)
-            entries.append(.iconToggle(id: id.count, section: .privacyHiddenChats, settingName: .secretVaultUseSecretCode, value: SGSimpleSettings.shared.secretVaultUseSecretCode, title: i18n("Settings.SecretVault.UseSecretCode", lang), description: i18n("Settings.SecretVault.UseSecretCode.Desc", lang), iconName: "character.cursor.ibeam", iconColor: .teal, isNew: SGNewBadgeTracker.shouldShow("secretVaultUseSecretCode"), enabled: true, enableInteractiveChanges: false))
+            // Zenlygram — "Open Secret Vault" (5.6 round 4): the visible way in, shown whenever a vault PIN is set
+            // and usable. The vault PIN, then the vault list above the Chats tab — as holding the "Chats" title
+            // does, which stays as a shortcut.
+            entries.append(.iconDisclosure(id: id.count, section: .privacyHiddenChats, link: .secretVaultOpen, title: i18n("Settings.SecretVault.Open", lang), value: "", iconName: "lock.open.fill", iconColor: .purple, isNew: SGNewBadgeTracker.shouldShow("secretVaultOpen")))
             entries.append(.iconDisclosure(id: id.count, section: .privacyHiddenChats, link: .secretVaultChangePin, title: i18n("Settings.SecretVault.ChangePin", lang), value: "", iconName: "key.fill", iconColor: .gray, isNew: SGNewBadgeTracker.shouldShow("secretVaultChangePin")))
-            entries.append(.notice(id: id.count, section: .privacyHiddenChats, text: i18n("Settings.SecretVault.UseSecretCode.Notice", lang)))
-        } else if protectionStatus.vaultNeedsRecovery && SGSimpleSettings.shared.secretVaultEnabled {
-            // Zenlygram — audit batch 4 (the post-migration dead search, Settings half): while the vault waits
-            // for recovery this row used to DISAPPEAR, so nothing on screen connected a chat search that no
-            // longer searches to the vault, and a user who dismissed the launch notice with "Later" had no
-            // discoverable explanation. The row stays — not as a switch that cannot be armed, but as a disclosure
-            // that says why it is paused and opens the recovery sheet. (The toast on a refused Search tap is the
-            // chat-list side of this report and lives in the search gate, not here.)
-            entries.append(.iconDisclosure(id: id.count, section: .privacyHiddenChats, link: .protectionRecovery, title: i18n("Settings.SecretVault.UseSecretCode", lang), value: SGProtectionStrings.secretCodePausedValue, iconName: "character.cursor.ibeam", iconColor: .gray, isNew: false))
-            entries.append(.notice(id: id.count, section: .privacyHiddenChats, text: SGProtectionStrings.secretCodePausedNotice(searchPaused: SGSimpleSettings.shared.secretVaultUseSecretCode)))
-            // Keep the same four-position span, including the retired Open slot.
-            id.increment(2)
         } else {
+            // Open and Change PIN keep their ids in every state. Stable ids include the entry kind, so rows of
+            // different kinds at one position never reuse incompatible list nodes.
+            id.increment(2)
+        }
+        if protectionStatus.vaultNeedsRecovery && SGSimpleSettings.shared.secretVaultEnabled {
+            // While the vault waits for recovery the recovery block below says what to do; this notice would
+            // point at a PIN that is not on this iPhone.
+            id.increment(1)
+        } else {
+            // How the vault works, how to open it and what it changes in the Telegram account — the same text
+            // with the vault off (before it is turned on) and on.
             entries.append(.notice(id: id.count, section: .privacyHiddenChats, text: i18n("Settings.SecretVault.Notice", lang)))
-            // Reserve the retired Open slot, secret-code toggle, Change PIN and notice in every state.
-            // Stable ids include the entry kind, so a notice and a disclosure at the same
-            // position cannot reuse incompatible list nodes.
-            id.increment(3)
         }
         // Only the vault's half of the recovery block lives here: the Chat Lock row and its recovery row are
         // on the hub (both rows open the same sheet).
@@ -671,6 +668,12 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
             // list below when they appear or disappear.
             id.increment(2)
         }
+        // MARK: Zenlygram — Phone Recents (5.6 round 4): its own switch, default OFF, shown in every state. The
+        // vault alone no longer changes Recents; while this is on, no call of this app goes into the Phone app's
+        // Recents (CallKitIntegration).
+        entries.append(.header(id: id.count, section: .phoneRecents, text: strings.Calls_TabTitle.uppercased(), badge: nil))
+        entries.append(.iconToggle(id: id.count, section: .phoneRecents, settingName: .hideCallsFromRecents, value: SGSimpleSettings.shared.hideCallsFromRecents, title: i18n("Settings.HideCallsFromRecents", lang), description: nil, iconName: "phone.fill", iconColor: .green, isNew: SGNewBadgeTracker.shouldShow("hideCallsFromRecents"), enabled: true))
+        entries.append(.notice(id: id.count, section: .phoneRecents, text: i18n("Settings.HideCallsFromRecents.Notice", lang)))
     case .history:
         // MARK: Zenlygram — Deleted & Edited Messages: the local retention features (#50/#68), each a
         // user's consent to keep data on this device, never a billing gate.
@@ -678,7 +681,8 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.iconToggle(id: id.count, section: .deletedMessages, settingName: .showDeletedMessages, value: SGSimpleSettings.shared.showDeletedMessages && !state.pendingRetentionDisable.contains(.keptDeleted), title: i18n("Settings.ShowDeletedMessages", lang), description: i18n(sgShowDeletedMessagesDescKey(showsProSurfaces), lang), iconName: "trash.slash.fill", iconColor: .orange, isNew: SGNewBadgeTracker.shouldShow("showDeletedMessages"), enabled: true))
         entries.append(.notice(id: id.count, section: .deletedMessages, text: i18n("Settings.ShowDeletedMessages.Notice", lang)))
         // MARK: Edit History
-        // Zenlygram — opt-in local edit history (#50); a new key, off by default (the old contextShowEditedHistory defaulted to true).
+        // Zenlygram — local edit history (#50) has its own key (`editHistoryEnabled`); upstream's context-menu switch
+        // for it, which no code read, is gone (5.6 round 4).
         // A feature switch, not a menu-placement toggle, so it has its own group right above the Message Menu
         // instead of sitting under the "Disabled entries … sub-menu" notice.
         entries.append(.header(id: id.count, section: .editHistory, text: i18n("ContextMenu.EditedHistory", lang).uppercased(), badge: nil))
@@ -882,16 +886,6 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
             }
         }
         entries.append(.notice(id: id.count, section: .accountColors, text: i18n("Settings.CustomColors.Saturation.Notice", lang)))
-
-        // MARK: Zenlygram — seasonal (New Year) styles at the bottom.
-        if SGSimpleSettings.shared.canUseNY {
-            entries.append(.header(id: id.count, section: .trending, text: i18n("Settings.NY.Header", lang), badge: nil))
-            entries.append(.toggle(id: id.count, section: .trending, settingName: .nyStyleSnow, value: SGSimpleSettings.shared.nyStyle == SGSimpleSettings.NYStyle.snow.rawValue, text: i18n("Settings.NY.Style.snow", lang), enabled: true))
-            entries.append(.toggle(id: id.count, section: .trending, settingName: .nyStyleLightning, value: SGSimpleSettings.shared.nyStyle == SGSimpleSettings.NYStyle.lightning.rawValue, text: i18n("Settings.NY.Style.lightning", lang), enabled: true))
-            entries.append(.notice(id: id.count, section: .trending, text: i18n("Settings.NY.Notice", lang)))
-        } else {
-            id.increment(3)
-        }
     case .callsAdvanced:
         // MARK: Calls & Voice
         entries.append(.header(id: id.count, section: .calls, text: strings.Calls_TabTitle.uppercased(), badge: nil))
@@ -1068,7 +1062,7 @@ private func sgConfirmRetentionDisable(_ feature: SGRetentionFeature, context: A
 /// Audit #27/#90: every vault check made from Settings goes through exactly this setup —
 /// `verifyVaultCredential` (SCREENS ONLY: `ChatPincodeViewController` does the throttle bookkeeping for its
 /// own screen, so calling `checkVault` here would count every wrong entry twice) and the `.vault` throttle
-/// scope, so these switches and the chat-list secret-code gate share ONE brute-force budget.
+/// scope, so these switches and every other vault PIN screen share ONE brute-force budget.
 private func sgPresentVaultVerify(context: AccountContext, presentPincode: ((UIViewController) -> Void)?, onSuccess: @escaping () -> Void, onForgot: (() -> Void)?, onCancel: @escaping () -> Void) {
     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
     let meta = ChatPincodeManager.shared.getVaultMetadata()
@@ -1150,9 +1144,6 @@ private func sgPerformVaultDisable(context: AccountContext, refresh: @escaping (
         // Emptied last: the membership above is what tells which chats still have to be unmuted.
         SecretVaultManager.shared.clearVault()
     })
-    // The reveal gesture goes back to the long press: a secret code without a vault behind it would keep
-    // holding whatever is typed into the chat-list search (audit #27/#73).
-    SGSimpleSettings.shared.secretVaultUseSecretCode = false
     SGSimpleSettings.shared.secretVaultEnabled = false
     SecretVaultManager.shared.invalidateFeatureEnabledCache()
     refresh()
@@ -1316,6 +1307,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     var pushControllerImpl: ((ViewController) -> Void)?
     // MARK: Swiftgram — presents a UIKit modal (Chat Lock pincode nav) over the key window.
     var presentPincodeControllerImpl: ((UIViewController) -> Void)?
+    // Zenlygram — this screen's controller, for flows another module runs over it ("Open Secret Vault").
+    var getControllerImpl: (() -> ViewController?)?
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -1378,9 +1371,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             // Refreshes the list, which re-reads SGSimpleSettings. A rebuild alone can NOT move a UISwitch
             // the user already flipped: on a cancelled / refused path the entries come out identical, the
             // diff applies nothing, and the switch stayed flipped against the real value (QA 10004: Vault
-            // drawn Off while it was On). That is why this row and the secret-code row are controlled
-            // switches (`enableInteractiveChanges: false`): a tap only asks, and the switch moves when the
-            // setting does.
+            // drawn Off while it was On). That is why this row is a controlled switch
+            // (`enableInteractiveChanges: false`): a tap only asks, and the switch moves when the setting does.
             let refreshVaultRows: () -> Void = {
                 SecretVaultManager.shared.invalidateFeatureEnabledCache()
                 simplePromise.set(true)
@@ -1422,9 +1414,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                             }
                         case .cancelled:
                             // NOT `revertVault()`: the feature flag is what keeps this vault in recovery
-                            // rather than silently off (audit #70), and the secret-code search gate fails
-                            // closed on it (#73). The switch already renders OFF while recovery is pending,
-                            // so a rebuild is all the UI needs.
+                            // rather than silently off (audit #70). The switch already renders OFF while
+                            // recovery is pending, so a rebuild is all the UI needs.
                             refreshVaultRows()
                         case .unavailable:
                             sgPresentDeviceAuthUnavailable(context: context, present: { c, a in presentControllerImpl?(c, a) })
@@ -1435,9 +1426,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 }
                 // Zenlygram — audit #41: turning the vault back ON when a credential already exists (it
                 // survives delete + reinstall, and a vault turned off without removing it) must PROVE that
-                // credential — otherwise anyone holding the phone could re-enable the vault and then use the
-                // "Reveal with a secret code" switch below it. Which prompt is right depends on whether the
-                // stored credential can be checked at all.
+                // credential — otherwise anyone holding the phone could arm a vault on a PIN they never
+                // entered. Which prompt is right depends on whether the stored credential can be checked at
+                // all.
                 switch ChatPincodeManager.shared.vaultCredentialHealth() {
                 case .ready:
                     if ChatLockSession.shared.hasRecentVaultCredentialProof {
@@ -1479,26 +1470,24 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     revertVault()
                 case .absent:
                     // MARK: Zenlygram — the Secret Vault's CREATE path in Settings: there is no credential
-                    // yet, so this is a first-time setup, not a return to chats the user already hid. The
-                    // `.ready` / `.unverifiable` / recovery branches above are deliberately NOT gated —
-                    // they restore access to existing hidden chats, and invariant I1 says the server is
-                    // never on that path.
+                    // yet, so this is a first-time setup, not a return to chats the user already hid. A build
+                    // that sells nothing has no gate here; in a build that sells this is the CREATE gate.
+                    // The `.ready` / `.unverifiable` / recovery branches above are never gated — they restore
+                    // access to existing hidden chats, and invariant I1 says the server is never on that path.
+                    #if SG_PAYMENTS
                     guard sgEntitlementGate(.createVaultEntry, context: context, present: { c in presentControllerImpl?(c, nil) }) else {
                         revertVault()
                         break
                     }
+                    #endif
                     // No credential yet: create one now and only enable after the PIN is set (revert on cancel).
                     let pincodeVC = ChatPincodeViewController(mode: .set(onSuccess: { code, passwordType, biometricEnabled in
                         ChatPincodeManager.shared.setVaultPincode(code, type: passwordType, biometricEnabled: biometricEnabled)
                         enableVault()
-                        // One-time explainer: the reveal gesture is otherwise invisible after its
-                        // single teaching, so tell the user exactly how to bring hidden chats back,
-                        // matching whichever reveal method is currently active.
+                        // One-time explainer after the first setup: the two ways in — the "Open Secret
+                        // Vault" row that has just appeared on this page, and holding the "Chats" title.
                         let vaultLang = vaultPresentationData.strings.baseLanguageCode
-                        let revealHintText = SGSimpleSettings.shared.secretVaultUseSecretCode
-                            ? i18n("Settings.SecretVault.RevealHint.SecretCode", vaultLang)
-                            : i18n("Settings.SecretVault.RevealHint.LongTap", vaultLang)
-                        presentControllerImpl?(textAlertController(context: context, title: i18n("Settings.SecretVault.RevealHint.Title", vaultLang), text: revealHintText, actions: [TextAlertAction(type: .defaultAction, title: vaultPresentationData.strings.Common_OK, action: {})]), nil)
+                        presentControllerImpl?(textAlertController(context: context, title: i18n("Settings.SecretVault.RevealHint.Title", vaultLang), text: i18n("Settings.SecretVault.RevealHint.LongTap", vaultLang), actions: [TextAlertAction(type: .defaultAction, title: vaultPresentationData.strings.Common_OK, action: {})]), nil)
                     }), presentationData: vaultPresentationData)
                     pincodeVC.onCancel = {
                         revertVault()
@@ -1550,36 +1539,11 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     })
                 }
             }
-        case .secretVaultUseSecretCode:
-            // Zenlygram — audit #27: this switch changes HOW the vault is opened (typing the PIN into the
-            // chat-list search), so BOTH directions must prove the vault PIN. It used to apply for free,
-            // which let anyone holding the phone arm or disarm the secret code.
-            let applySecretCode: () -> Void = {
-                SGSimpleSettings.shared.secretVaultUseSecretCode = value
-                simplePromise.set(true)
-            }
-            if ChatLockSession.shared.hasRecentVaultCredentialProof {
-                applySecretCode()
-            } else if ChatPincodeManager.shared.vaultCredentialHealth() != .ready {
-                // No PIN screen could be satisfied right now: send the user to the recovery sheet (or the
-                // "cannot be read" alert) instead of a dead end. The switch snaps back.
-                sgPresentProtectionRecovery(context: context, present: { c, a in presentControllerImpl?(c, a) }, push: { c in pushControllerImpl?(c) }, presentPincode: presentPincodeControllerImpl, refresh: { simplePromise.set(true) })
-                simplePromise.set(true)
-            } else {
-                // Zenlygram — audit batch 4: `onForgot: nil` hides the screen's Forgot button entirely
-                // (`ChatPincodeViewController.syncVisibility`), so a user who forgot the vault PIN had NO
-                // rung at all here: the secret code could not be disarmed, and every wrong try fed the
-                // shared `.vault` budget until the screen locked out. The screen's own ladder (biometrics,
-                // then the gated master rung, then an honest refusal) is the way out, exactly as at the
-                // enable/disable and Change-PIN call sites.
-                sgPresentVaultVerify(context: context, presentPincode: presentPincodeControllerImpl, onSuccess: {
-                    applySecretCode()
-                }, onForgot: {
-                    applySecretCode()
-                }, onCancel: {
-                    simplePromise.set(true)
-                })
-            }
+        case .hideCallsFromRecents:
+            // Zenlygram — its own switch (5.6 round 4): while on, CallKit adds no call of this app to the Phone
+            // app's Recents — every call, not only vault chats. The setter tells the CallKit provider, which
+            // re-applies its configuration at once (CallKitIntegration).
+            SGSimpleSettings.shared.hideCallsFromRecents = value
         // MARK: Swiftgram
         case .autoDownloadDisabled:
             SGSimpleSettings.shared.autoDownloadDisabled = value
@@ -1694,10 +1658,11 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             // Zenlygram — turning off deletes the stored revisions after a confirmation (#50).
             // The pending flag keeps the row off while the alert is open; refresh clears it (see pendingRetentionDisable).
             if value {
-                // MARK: Zenlygram — this toggle is the user's consent, not a billing gate. In paid mode
-                // without a grant, NEW capture is stopped in the replay (`createRetainedHistoryRecord`,
-                // mirrored to `editHistoryCaptureBlocked`); what was retained stays readable. Turning the
-                // feature OFF (the branch below, which also offers to delete it) is never gated either.
+                // MARK: Zenlygram — this toggle is the user's consent, not a billing gate: in a build that
+                // sells nothing it alone decides. In a build that sells, paid mode without a grant stops NEW
+                // capture in the replay (`createRetainedHistoryRecord`, mirrored to
+                // `editHistoryCaptureBlocked`); what was retained stays readable. Turning the feature OFF
+                // (the branch below, which also offers to delete it) is never gated either.
                 updateState { var s = $0; s.pendingRetentionDisable.remove(.editHistory); return s }
                 SGSimpleSettings.shared.editHistoryEnabled = true
                 recordFeatureToggle(.editHistory, true)
@@ -1823,12 +1788,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     }
                 )
             ).start()
-        case .nyStyleSnow:
-            SGSimpleSettings.shared.nyStyle = value ? SGSimpleSettings.NYStyle.snow.rawValue : SGSimpleSettings.NYStyle.default.rawValue
-            simplePromise.set(true) // Trigger update for 'enabled' field of other toggles
-        case .nyStyleLightning:
-            SGSimpleSettings.shared.nyStyle = value ? SGSimpleSettings.NYStyle.lightning.rawValue : SGSimpleSettings.NYStyle.default.rawValue
-            simplePromise.set(true) // Trigger update for 'enabled' field of other toggles
         }
         // The retired NEW badge only disappears on an entries rebuild; not every branch above
         // pings simplePromise, so force one (duplicate emissions are deduped by entry equality).
@@ -1886,18 +1845,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
 
                 for value in SGSimpleSettings.DownloadSpeedBoostValues.allCases {
                     items.append(ActionSheetButtonItem(title: i18n("Settings.DownloadsBoost.\(value.rawValue)", presentationData.strings.baseLanguageCode), color: .accent, action: { [weak actionSheet] in
-                        actionSheet?.dismissAnimated()
-                        setAction(value.rawValue)
-                    }))
-                }
-            case .bottomTabStyle:
-                let setAction: (String) -> Void = { value in
-                    SGSimpleSettings.shared.bottomTabStyle = value
-                    simplePromise.set(true)
-                }
-
-                for value in SGSimpleSettings.BottomTabStyleValues.allCases {
-                    items.append(ActionSheetButtonItem(title: i18n("Settings.Folders.BottomTabStyle.\(value.rawValue)", presentationData.strings.baseLanguageCode), color: .accent, action: { [weak actionSheet] in
                         actionSheet?.dismissAnimated()
                         setAction(value.rawValue)
                     }))
@@ -1971,18 +1918,6 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                         setAction(value.rawValue)
                     }))
                 }
-            case .nyStyle:
-                let setAction: (String) -> Void = { value in
-                    SGSimpleSettings.shared.nyStyle = value
-                    simplePromise.set(true)
-                }
-
-                for value in SGSimpleSettings.NYStyle.allCases {
-                    items.append(ActionSheetButtonItem(title: i18n("Settings.NY.Style.\(value.rawValue)", presentationData.strings.baseLanguageCode), color: .accent, action: { [weak actionSheet] in
-                        actionSheet?.dismissAnimated()
-                        setAction(value.rawValue)
-                    }))
-                }
         }
         
         actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
@@ -2034,6 +1969,14 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 // Zenlygram — audit #70/#71: everything the user can do about a protection whose credential
                 // did not come along with a device migration lives here.
                 sgPresentProtectionRecovery(context: context, present: { c, a in presentControllerImpl?(c, a) }, push: { c in pushControllerImpl?(c) }, presentPincode: presentPincodeControllerImpl, refresh: { simplePromise.set(true) })
+            case .secretVaultOpen:
+                // Zenlygram — "Open Secret Vault" (5.6 round 4). The vault list is a chat list (ChatListUI), so the
+                // root chat list of the Chats tab runs it: the vault PIN over this page (a cancel stays here),
+                // then the vault list above the Chats tab, exactly as holding the "Chats" title does.
+                guard let host = getControllerImpl?(), let rootController = context.sharedContext.mainWindow?.viewController as? TelegramRootControllerInterface, let chatListController = rootController.getChatsController() as? ChatListController else {
+                    break
+                }
+                chatListController.sgOpenSecretVault(from: host)
             case .secretVaultChangePin:
                 let changePresentationData = context.sharedContext.currentPresentationData.with { $0 }
                 // Present the "set a new vault PIN" screen. Reached by verifying the current PIN, by the
@@ -2336,6 +2279,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     }
     presentPincodeControllerImpl = { [weak controller] navVC in
         controller?.view.window?.rootViewController?.present(navVC, animated: true)
+    }
+    getControllerImpl = { [weak controller] in
+        return controller
     }
 //    getRootControllerImpl = { [weak controller] in
 //        return controller?.view.window?.rootViewController

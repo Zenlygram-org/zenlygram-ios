@@ -46,9 +46,6 @@ struct SGEntitlementStatusContent: View {
     let degradedReason: SGEntitlementDegradedReason?
     let degradedMessage: SGEntitlementMessage?
     let actions: SGEntitlementStatusActions
-    /// The build links accounts automatically after consent (`sgPayWallConsentRequired`): the Link
-    /// row's detail says so instead of "optional".
-    var consentRequired: Bool = false
 
     var body: some View {
         let palette = SGPayWallPalette(self.colorScheme)
@@ -205,7 +202,7 @@ struct SGEntitlementStatusContent: View {
                 SGPayWallActionRow(
                     symbol: "link",
                     title: "LinkAccount.Title".i18n(lang),
-                    detail: (screen.isLinked ? "Entitlement.Status.Linked" : SGPayWallFunnel.linkNoticeKey(consentRequired: consentRequired)).i18n(lang),
+                    detail: (screen.isLinked ? "Entitlement.Status.Linked" : SGPayWallFunnel.linkNoticeKey).i18n(lang),
                     action: openLinkAccount
                 )
             }
@@ -382,7 +379,6 @@ struct SGEntitlementStatusView: View {
 
     @State private var snapshot: SGEntitlementStatusSnapshot
     @State private var restoreFlow = SGProStatusRestoreFlow()
-    @State private var consentRequired = false
 
     private let changePub = NotificationCenter.default.publisher(for: SGEntitlement.didChangeNotification, object: nil)
     private let iapPub = NotificationCenter.default.publisher(for: .SGIAPStateDidChangeNotification, object: nil)
@@ -417,12 +413,10 @@ struct SGEntitlementStatusView: View {
                 restore: startRestore,
                 openLinkAccount: guarded(openLinkAccount),
                 openManageSubscription: guarded(openManageSubscription)
-            ),
-            consentRequired: consentRequired
+            )
         )
         .onAppear {
             reload()
-            consentRequired = sgPayWallConsentRequired()
             SGAnalytics.screen(.zgPro, accountPeerId: accountPeerId)
             // Opening the Pro screen asks for the current monetization policy (same 60 s cooldown
             // as launch / foreground); a change arrives as `SGEntitlementDidChange`, which reloads.

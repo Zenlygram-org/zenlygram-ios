@@ -3,6 +3,11 @@ import CryptoKit
 import Security
 @testable import SGEntitlement
 
+// The refresh of a build that sells: the non-rotating GET, the rotation that delivers the APNs token,
+// the silent refresh hint and its answer to UIKit. A build that sells nothing has the session
+// rotation alone (`SGEntitlementNoPurchaseTests`); the rules both builds share are at the end.
+#if SG_PAYMENTS
+
 /// Per-account scheduling: one account's refresh never swallows another's, while the budget and the
 /// backoff stay device-wide (the server buckets on the install's `X-Device-Id`).
 final class SGEntitlementSchedulerAccountTests: XCTestCase {
@@ -163,12 +168,6 @@ final class SGEntitlementPushHintTests: XCTestCase {
         XCTAssertFalse(SGEntitlement.isRefreshPush(["zenlypay": ["reason": "refresh"]]))
         XCTAssertFalse(SGEntitlement.isRefreshPush(["p": "telegram"]))
         XCTAssertFalse(SGEntitlement.isRefreshPush(["aps": ["content-available": 1]]))
-    }
-
-    func test_targetsAreTheActiveAccountThenEveryOtherOnce() {
-        XCTAssertEqual(SGEntitlement.refreshTargets(active: 2, known: [1, 2, 3]), [2, 1, 3])
-        XCTAssertEqual(SGEntitlement.refreshTargets(active: nil, known: [1, 3]), [1, 3])
-        XCTAssertEqual(SGEntitlement.refreshTargets(active: 4, known: []), [4])
     }
 
     func test_pushTokenReceiptIsPerBindingAndNeverTheToken() {
@@ -548,31 +547,6 @@ final class SGEntitlementRefreshSessionTests: XCTestCase {
         XCTAssertEqual(self.stored(), self.current)
     }
 
-    /// What a refused linked purchase relies on (`SGIAPStoreKitEngine.purchase` applies the prepare's
-    /// session failure under the credential it captured): the session-loss family drops THIS
-    /// session's refresh token — the account reads as unlinked, so the paywall's Link row returns —
-    /// while the token keeps governing; a transient session failure keeps the session.
-    func test_applyingASessionLossUnderTheCapturedCredentialUnlinksTheAccount_butKeepsItsToken() {
-        for failure in [SGEntitlementSessionFailure.invalidToken, .expiredToken, .sessionRevoked, .deviceRevoked, .refreshReuse] {
-            let current = self.current
-            _ = self.store.updateSession(accountPeerId: self.account) { $0 = current }
-            XCTAssertTrue(self.entitlement.isLinked(accountPeerId: self.account), "premise: linked")
-            self.entitlement.apply(SGEntitlementRequestError(failure: .session(failure)), credential: self.credential)
-            XCTAssertFalse(self.entitlement.isLinked(accountPeerId: self.account), "\(failure) must drop the captured session")
-            XCTAssertNil(self.entitlement.sessionCredential(accountPeerId: self.account))
-            XCTAssertEqual(self.store.session(accountPeerId: self.account).entitlement, current.entitlement, "\(failure): the token keeps governing")
-        }
-    }
-
-    func test_applyingATransientSessionFailureKeepsTheSession() {
-        for failure in [SGEntitlementSessionFailure.unauthenticated, .nonceReplayed, .clockSkew] {
-            let current = self.current
-            _ = self.store.updateSession(accountPeerId: self.account) { $0 = current }
-            self.entitlement.apply(SGEntitlementRequestError(failure: .session(failure)), credential: self.credential)
-            XCTAssertTrue(self.entitlement.isLinked(accountPeerId: self.account), "\(failure) must not unlink: re-linking would not help")
-            XCTAssertEqual(self.entitlement.sessionCredential(accountPeerId: self.account), self.credential)
-        }
-    }
 }
 
 /// A refresh push that arrives before the app has published its accounts waits for them.
@@ -643,5 +617,72 @@ final class SGEntitlementAccountsReadinessTests: XCTestCase {
         self.wait(for: [answered], timeout: 2.0)
         self.settle(0.3)
         XCTAssertEqual(outcomes, [.noData], "no linked account: nothing sent")
+    }
+}
+
+#endif
+
+/// The refresh rules both builds share: who is refreshed, and what a session failure does to the
+/// session it happened to.
+final class SGEntitlementRefreshTargetsTests: XCTestCase {
+    func test_targetsAreTheActiveAccountThenEveryOtherOnce() {
+        XCTAssertEqual(SGEntitlement.refreshTargets(active: 2, known: [1, 2, 3]), [2, 1, 3])
+        XCTAssertEqual(SGEntitlement.refreshTargets(active: nil, known: [1, 3]), [1, 3])
+        XCTAssertEqual(SGEntitlement.refreshTargets(active: 4, known: []), [4])
+    }
+}
+
+final class SGEntitlementSessionFailureTests: XCTestCase {
+    private let account: Int64 = 69_229_542_146
+    private let current = SGEntitlementSessionMaterial(refreshToken: "current-session", entitlement: "previous-good-token", accountId: "01JB8Q", deviceId: "01JB8R")
+    private var schedulerSuite = ""
+    private var storeSuite = ""
+    private var store: SGEntitlementStore!
+    private var entitlement: SGEntitlement!
+
+    override func setUp() {
+        super.setUp()
+        self.schedulerSuite = "SGEntitlementSessionFailureTests.scheduler.\(UUID().uuidString)"
+        self.storeSuite = "SGEntitlementSessionFailureTests.store.\(UUID().uuidString)"
+        self.store = SGEntitlementOwnedStore.make(suiteName: self.storeSuite)
+        self.entitlement = SGEntitlement(store: self.store, scheduler: SGEntitlementScheduler(defaults: UserDefaults(suiteName: self.schedulerSuite)))
+    }
+
+    override func tearDown() {
+        self.store.clearSession(accountPeerId: self.account)
+        UserDefaults(suiteName: self.storeSuite)?.removePersistentDomain(forName: self.storeSuite)
+        UserDefaults(suiteName: self.schedulerSuite)?.removePersistentDomain(forName: self.schedulerSuite)
+        self.entitlement = nil
+        self.store = nil
+        super.tearDown()
+    }
+
+    private var credential: SGEntitlementSessionCredential {
+        return SGEntitlementSessionCredential(accountPeerId: self.account, refreshToken: "current-session")
+    }
+
+    /// The session-loss family drops THIS session's refresh token — the account reads as unlinked,
+    /// so the Link row returns — while the stored token stays (what a refused linked purchase also
+    /// relies on, in a build that sells); a transient session failure keeps the session.
+    func test_applyingASessionLossUnderTheCapturedCredentialUnlinksTheAccount_butKeepsItsToken() {
+        for failure in [SGEntitlementSessionFailure.invalidToken, .expiredToken, .sessionRevoked, .deviceRevoked, .refreshReuse] {
+            let current = self.current
+            _ = self.store.updateSession(accountPeerId: self.account) { $0 = current }
+            XCTAssertTrue(self.entitlement.isLinked(accountPeerId: self.account), "premise: linked")
+            self.entitlement.apply(SGEntitlementRequestError(failure: .session(failure)), credential: self.credential)
+            XCTAssertFalse(self.entitlement.isLinked(accountPeerId: self.account), "\(failure) must drop the captured session")
+            XCTAssertNil(self.entitlement.sessionCredential(accountPeerId: self.account))
+            XCTAssertEqual(self.store.session(accountPeerId: self.account).entitlement, current.entitlement, "\(failure): the stored token stays")
+        }
+    }
+
+    func test_applyingATransientSessionFailureKeepsTheSession() {
+        for failure in [SGEntitlementSessionFailure.unauthenticated, .nonceReplayed, .clockSkew] {
+            let current = self.current
+            _ = self.store.updateSession(accountPeerId: self.account) { $0 = current }
+            self.entitlement.apply(SGEntitlementRequestError(failure: .session(failure)), credential: self.credential)
+            XCTAssertTrue(self.entitlement.isLinked(accountPeerId: self.account), "\(failure) must not unlink: re-linking would not help")
+            XCTAssertEqual(self.entitlement.sessionCredential(accountPeerId: self.account), self.credential)
+        }
     }
 }

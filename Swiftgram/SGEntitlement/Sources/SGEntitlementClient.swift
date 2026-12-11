@@ -35,14 +35,13 @@ public actor SGEntitlementClient {
         /// (`SGEntitlementBackendOrigin`).
         ///
         /// Returns nil — i.e. the app never contacts ANY entitlement server — unless this build ships
-        /// at least one pinned signing key AND `api_url` is a canonical HTTPS root that is not
-        /// upstream Swiftgram's default. Both halves are load-bearing, and one alone is not enough:
-        /// `SGConfig`'s defaults still point `apiUrl` at upstream Swiftgram's host, so a config that set
-        /// only some other field would otherwise send this install's device id, its Secure Enclave
-        /// public key and its device name to somebody else's server — and could not verify a token from
-        /// it anyway. An unsafe value (HTTP, userinfo, a query, a fragment, a path, a bad port) is
-        /// refused the same way, never repaired. Everything the user owns keeps working; only the
-        /// network half is inert.
+        /// at least one pinned signing key AND `api_url` is a canonical HTTPS root. Both halves are
+        /// load-bearing, and one alone is not enough: a config that named no `api_url` leaves `apiUrl`
+        /// at `SGConfig.defaultApiUrl`, which is empty and refused, so the network half stays inert
+        /// rather than sending this install's device id, its Secure Enclave public key and its device
+        /// name anywhere. An unsafe value (HTTP, userinfo, a query, a fragment, a path, a bad port) is
+        /// refused the same way, never repaired; Make refuses an `api_url` on upstream Swiftgram's host
+        /// in every build. Everything the user owns keeps working; only the network half is inert.
         public static func shipped(appVersion: String?, osVersion: String?) -> Configuration? {
             guard !SGEntitlementPinnedKeys.shipped.isEmpty, let origin = Configuration.shippedOrigin else {
                 return nil
@@ -261,6 +260,10 @@ public actor SGEntitlementClient {
 
     // MARK: - Entitlement
 
+    // `GET /v1/entitlement` fetches the server's entitlement decision, so only a build that sells makes
+    // it (`SG_PAYMENTS`). A build that sells nothing never asks the server what the account may use: its
+    // one call here is the session rotation below.
+    #if SG_PAYMENTS
     /// `GET /v1/entitlement` — 60/h/device, does NOT rotate. Prefer this for routine refreshes.
     public func fetchEntitlement(credential: SGEntitlementSessionCredential) async -> Result<SGEntitlementFetchResult, SGEntitlementRequestError> {
         return await self.request(path: "entitlement", method: "GET", body: nil, auth: .device(credential, proof: nil), idempotencyKey: nil)
@@ -312,13 +315,7 @@ public actor SGEntitlementClient {
         guard self.store.session(accountPeerId: account).refreshToken == credential.refreshToken else {
             return .sessionChanged
         }
-        var body: [String: Any] = [:]
-        if let appVersion = self.configuration.appVersion {
-            body["app_version"] = appVersion
-        }
-        if let osVersion = self.configuration.osVersion {
-            body["os_version"] = osVersion
-        }
+        var body = self.rotationBody()
         if let pushToken {
             body["push_token"] = pushToken
         }
@@ -342,16 +339,90 @@ public actor SGEntitlementClient {
             return .failed(error)
         }
     }
+    #else
+    /// `POST /v1/entitlement/refresh` — 20/h/device, ROTATES: the session's refresh token is replaced,
+    /// which is what keeps a linked session alive (the server ends a refresh token 90 days after it
+    /// was issued). The body carries `app_version` and `os_version` and nothing else: a build that
+    /// sells nothing sends no push token, so the server can push nothing to it.
+    ///
+    /// The old refresh token stays valid for a 60 s overlap; presenting it after that is the theft
+    /// signal and the WHOLE binding is revoked. So the new token is persisted — and proven persisted
+    /// by a read-back — before this function returns it. If persisting fails the response is
+    /// DISCARDED and the old token is kept.
+    ///
+    /// The successor is stored only while `credential`'s token — the one this request presented — is
+    /// STILL the stored one: a logout (`clearSession`) or a re-bind that landed while the request was
+    /// in flight owns the slot now. The caller adopts the response's JWS — the signed record of the
+    /// session — under the credential of the NEW token (`SGEntitlementRefreshResult.refreshToken`).
+    public func refreshEntitlement(credential: SGEntitlementSessionCredential) async -> Result<SGEntitlementRefreshResult, SGEntitlementRequestError> {
+        switch await self.rotateEntitlement(credential: credential) {
+        case let .rotated(result):
+            return .success(result)
+        case .sessionChanged, .notPersisted:
+            // Do not adopt a response for a replaced session or an unpersisted successor.
+            return .failure(SGEntitlementRequestError(failure: .offline(.unknown), message: "rotation not persisted"))
+        case let .failed(error):
+            return .failure(error)
+        }
+    }
+
+    /// `refreshEntitlement` with the outcome of persisting the successor kept apart, so a rotation
+    /// that a logout or re-bind made obsolete is not mistaken for a transport failure.
+    func rotateEntitlement(credential: SGEntitlementSessionCredential) async -> SGEntitlementRotationOutcome {
+        // Shared with the Tasks transport: wait for an in-flight Tasks attempt on this account, then
+        // rotate only if the token is still the stored one (a logout or re-bind owns the slot now).
+        let account = credential.accountPeerId
+        await self.accountGate.acquire(accountPeerId: account)
+        defer {
+            self.accountGate.release(accountPeerId: account)
+        }
+        guard self.store.session(accountPeerId: account).refreshToken == credential.refreshToken else {
+            return .sessionChanged
+        }
+        let result: Result<SGEntitlementRefreshEnvelope, SGEntitlementRequestError> = await self.request(
+            path: "entitlement/refresh",
+            method: "POST",
+            body: self.rotationBody(),
+            auth: .device(credential, proof: nil),
+            idempotencyKey: nil
+        )
+        switch result {
+        case let .success(envelope):
+            let answer = SGEntitlementRefreshResult(
+                entitlement: envelope.entitlement,
+                refreshToken: envelope.refreshToken,
+                expiresAt: envelope.expiresAt
+            )
+            return SGEntitlementClient.persistRotation(answer, presented: credential, store: self.store)
+        case let .failure(error):
+            return .failed(error)
+        }
+    }
+    #endif
+
+    /// The rotation's body in every build: the installed app and OS version (the server measures
+    /// client adoption by them before it rotates its signing key).
+    private func rotationBody() -> [String: Any] {
+        var body: [String: Any] = [:]
+        if let appVersion = self.configuration.appVersion {
+            body["app_version"] = appVersion
+        }
+        if let osVersion = self.configuration.osVersion {
+            body["os_version"] = osVersion
+        }
+        return body
+    }
 
     /// Persists a rotation the server answered: the successor refresh token is written only while
     /// `credential`'s token — the one the request presented — is still the account's stored one.
-    /// The same write records the receipt for `deliveredPushToken` (its digest, never the token),
-    /// so the receipt can only ever describe the binding that received it; a rotation that carried
-    /// no token keeps the receipt the binding already holds.
+    /// In a build that sells, the same write records the receipt for `deliveredPushToken` (its
+    /// digest, never the token), so the receipt can only ever describe the binding that received it;
+    /// a rotation that carried no token keeps the receipt the binding already holds.
     ///
     /// One immediate retry: a Keychain refusal is usually transient, and the window in which the OLD
     /// token is still accepted is only 60 s wide. A refused precondition is not transient — the
     /// session changed hands (logout, re-bind) — so it is not retried and is reported as such.
+    #if SG_PAYMENTS
     static func persistRotation(_ answer: SGEntitlementRefreshResult, presented credential: SGEntitlementSessionCredential, deliveredPushToken: String?, store: SGEntitlementStore) -> SGEntitlementRotationOutcome {
         let receipt = deliveredPushToken.map(SGEntitlementPushTelemetry.digest)
         let persist: () -> Result<SGEntitlementSessionMaterial, SGEntitlementStoreError> = {
@@ -364,6 +435,24 @@ public actor SGEntitlementClient {
                 }
             })
         }
+        return SGEntitlementClient.persistRotation(answer, with: persist)
+    }
+    #else
+    /// A build that sells nothing delivers no push token, so the write is the successor alone.
+    static func persistRotation(_ answer: SGEntitlementRefreshResult, presented credential: SGEntitlementSessionCredential, store: SGEntitlementStore) -> SGEntitlementRotationOutcome {
+        let persist: () -> Result<SGEntitlementSessionMaterial, SGEntitlementStoreError> = {
+            return store.updateSession(accountPeerId: credential.accountPeerId, if: { material in
+                return material.refreshToken == credential.refreshToken
+            }, { material in
+                material.refreshToken = answer.refreshToken
+            })
+        }
+        return SGEntitlementClient.persistRotation(answer, with: persist)
+    }
+    #endif
+
+    /// The write with its one retry, and what became of it.
+    private static func persistRotation(_ answer: SGEntitlementRefreshResult, with persist: () -> Result<SGEntitlementSessionMaterial, SGEntitlementStoreError>) -> SGEntitlementRotationOutcome {
         var stored = persist()
         if case let .failure(error) = stored, error != .preconditionFailed {
             stored = persist()
@@ -388,12 +477,15 @@ public actor SGEntitlementClient {
     }
     #endif
 
+    #if SG_PAYMENTS
     /// `POST /v1/assertions` `{audience}` — auth: device. A one-time, audience-bound assertion for the
     /// account this session is bound to (`SGEntitlementFeatureAssertion.swift` has the contract).
-    /// Never retried with the same answer: every call mints a new single-use assertion.
+    /// Never retried with the same answer: every call mints a new single-use assertion. Lenta's
+    /// sign-in is its only caller, so a build that sells nothing does not contain it.
     public func featureAssertion(credential: SGEntitlementSessionCredential, audience: String) async -> Result<SGEntitlementFeatureAssertion, SGEntitlementRequestError> {
         return await self.request(path: "assertions", method: "POST", body: ["audience": audience], auth: .device(credential, proof: nil), idempotencyKey: nil)
     }
+    #endif
 
     // MARK: - Apple (a build that sells only)
 
@@ -438,10 +530,13 @@ public actor SGEntitlementClient {
     }
     #endif
 
-    /// `GET /v1/health`. Optional; never gate anything on it and never call it on launch.
+    #if SG_PAYMENTS
+    /// `GET /v1/health`. Optional; never gate anything on it and never call it on launch. The app
+    /// itself never calls it; a build that sells nothing does not contain it.
     public func health() async -> Result<SGEntitlementHealth, SGEntitlementRequestError> {
         return await self.request(path: "health", method: "GET", body: nil, auth: .none, idempotencyKey: nil)
     }
+    #endif
 
     /// What the Tasks and customer-data transports (`SGTasksTransport`, `SGCustomerDataTransport`)
     /// share with this client: the endpoint and the request timeout. Nothing of the generic
@@ -702,7 +797,10 @@ private struct SGEntitlementRefreshEnvelope: Decodable {
     let entitlement: String
     let refreshToken: String
     let expiresAt: String?
+    #if SG_PAYMENTS
+    /// The subscription horizon beside the token. A build that sells nothing does not read it.
     let until: String?
+    #endif
 }
 
 private struct SGEntitlementBindPollEnvelope: Decodable {

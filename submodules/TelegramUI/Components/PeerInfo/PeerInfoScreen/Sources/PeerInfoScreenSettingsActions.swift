@@ -62,10 +62,8 @@ extension PeerInfoScreenNode {
             // is also at Settings ▸ Zenlygram ▸ ZENLYGRAM PRO.
             //
             // It used to open `makeSGProController` — upstream Swiftgram's free-extras screen (App
-            // Icons, App Badge, Accounts Backup), which contains no subscription state, no Subscribe
-            // button, no Restore and none of the four features Zenlygram Pro sells. The branch it sat
-            // behind was dead anyway: `SGStatus.minimumStatus` is 2 and every writer clamps to it, so
-            // `immediateSGStatus.status > 1` is statically true and the paywall arm never ran.
+            // Icons, Accounts Backup), which contains no subscription state, no Subscribe button, no
+            // Restore and none of the four features Zenlygram Pro sells.
             #if SG_PAYMENTS
             if let proEntryController = self.context.sharedContext.makeSGProEntryController(context: self.context) {
                 self.controller?.push(proEntryController)

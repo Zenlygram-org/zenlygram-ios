@@ -1,4 +1,3 @@
-import SGStrings
 import Foundation
 import UIKit
 import Display
@@ -885,14 +884,8 @@ private final class PremiumGiftScreenComponent: CombinedComponent {
         }
         
         func buy() {
-            // MARK: Swiftgram
-            // Zenlygram — never steer to buying Premium elsewhere in App Store builds (3.1.3).
-            if GlobalExperimentalSettings.isAppStoreBuild {
-                return
-            }
-            let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
-            let alertController = textAlertController(context: self.context, title: i18n("Common.OpenTelegram", presentationData.strings.baseLanguageCode), text: i18n("Common.UseTelegramForPremium", presentationData.strings.baseLanguageCode), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})])
-            self.present(alertController)
+            // MARK: Zenlygram — Telegram Premium is not sold in this app and nothing points to buying it
+            // elsewhere (3.1.1 / 3.1.3). Upstream's purchase flow stays commented out.
             /*
             
             guard let inAppPurchaseManager = self.context.inAppPurchaseManager, !self.inProgress else {

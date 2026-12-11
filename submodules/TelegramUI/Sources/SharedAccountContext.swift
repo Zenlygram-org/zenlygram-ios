@@ -300,16 +300,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     private var experimentalUISettingsDisposable: Disposable?
 
-    // MARK: Swiftgram
-    private var immediateSGStatusValue = Atomic<SGStatus>(value: SGStatus.default)
-    public var immediateSGStatus: SGStatus {
-        return self.immediateSGStatusValue.with { $0 }
-    }
-    private var sgStatusDisposable: Disposable?
     // MARK: Zenlygram — entitlement plumbing (see the wiring in init).
     private var sgEntitlementAccountDisposable: Disposable?
-    private var sgEntitlementChangeObserver: NSObjectProtocol?
     #if SG_PAYMENTS
+    private var sgEntitlementChangeObserver: NSObjectProtocol?
     public var SGIAP: SGIAPManager?
     #endif
     
@@ -568,35 +562,21 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 GlassBackgroundView.useCustomGlassImpl = settings.fakeGlass
             }
         })
-        // MARK: Swiftgram
-        let immediateSGStatusValue = self.immediateSGStatusValue
-        self.sgStatusDisposable = (self.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.sgStatus])
-        |> deliverOnMainQueue).start(next: { sharedData in
-            if let settings = sharedData.entries[ApplicationSpecificSharedDataKeys.sgStatus]?.get(SGStatus.self) {
-                let _ = immediateSGStatusValue.swap(settings)
-                SGSimpleSettings.shared.ephemeralStatus = settings.status
-                SGSimpleSettings.shared.status = settings.status
-            } else {
-                // MARK: Zenlygram — upstream Swiftgram's extras (app icons, custom badge, input
-                // toolbar, message filter, notification exceptions) are free here, so with no stored
-                // entry still mirror the forced-Pro default and let the UserDefaults-based checks
-                // unlock on a fresh install. This is NOT the Zenlygram subscription — see SGStatus.
-                SGSimpleSettings.shared.ephemeralStatus = SGStatus.default.status
-                SGSimpleSettings.shared.status = SGStatus.default.status
-            }
-        })
-        // MARK: Zenlygram — the entitlement, which is a different thing from SGStatus above.
+        // MARK: Zenlygram — the entitlement.
         //
-        // Two wires, both of them off the launch critical path (no network call happens here):
-        //  1. the Telegram accounts, because each carries its own binding, refresh token and JWS.
-        //     Without this the state stays `.degraded(.noToken)` forever and nothing ever refreshes.
-        //     BOTH the primary and the whole SET go across: Tasks, Chat Lock pincodes and the
-        //     edit-history flag are one store per install, so their gate is the union over every
-        //     account (`SGEntitlementCapability.isDeviceGlobal`) and it has to move when an account
-        //     is added or removed, not only when the primary changes.
-        //  2. the evaluated decision, mirrored into the app-group suite for the one gate that lives
-        //     on the Postbox replay path (edit-history capture, read by TelegramCore and by the
-        //     extensions). It is written as "blocked", so an unreadable suite means "capture".
+        // Two wires in a build that sells, the first alone in a build that sells nothing; both off the
+        // launch critical path (no network call happens here):
+        //  1. the Telegram accounts, because each carries its own binding, refresh token and JWS: the
+        //     linked sessions are kept alive per account. BOTH the primary and the whole SET go
+        //     across. In a build that sells, Tasks, Chat Lock pincodes and the edit-history flag are
+        //     also one store per install, so their gate is the union over every account
+        //     (`SGEntitlementCapability.isDeviceGlobal`) and it has to move when an account is added
+        //     or removed, not only when the primary changes.
+        //  2. in a build that sells, the edit-history capture flag the Postbox replay reads
+        //     (TelegramCore and the extensions): it mirrors the evaluated decision, written as
+        //     "blocked" so an unreadable suite means "capture" (`sgUpdateEntitlementMirroredFlags`).
+        //     A build that sells nothing has no decision and no such flag: the user's own settings
+        //     alone decide what the replay keeps.
         if applicationBindings.isMainApp {
             self.sgEntitlementAccountDisposable = (self.activeAccountContexts
             |> map { primary, accounts, _ -> SGEntitlementAccounts in
@@ -609,10 +589,12 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             |> deliverOnMainQueue).start(next: { accounts in
                 SGEntitlement.shared.setAccounts(accounts)
             })
+            #if SG_PAYMENTS
             sgUpdateEntitlementMirroredFlags()
             self.sgEntitlementChangeObserver = NotificationCenter.default.addObserver(forName: SGEntitlement.didChangeNotification, object: nil, queue: nil, using: { _ in
                 sgUpdateEntitlementMirroredFlags()
             })
+            #endif
         }
         #if SG_PAYMENTS
         self.initSGIAP(isMainApp: applicationBindings.isMainApp)
@@ -1203,9 +1185,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         assertionFailure("SharedAccountContextImpl is not supposed to be deallocated")
         // MARK: Zenlygram — entitlement plumbing (see init).
         self.sgEntitlementAccountDisposable?.dispose()
+        #if SG_PAYMENTS
         if let sgEntitlementChangeObserver = self.sgEntitlementChangeObserver {
             NotificationCenter.default.removeObserver(sgEntitlementChangeObserver)
         }
+        #endif
         self.registeredNotificationTokensDisposable.dispose()
         self.presentationDataDisposable.dispose()
         self.automaticMediaDownloadSettingsDisposable.dispose()
@@ -4981,7 +4965,7 @@ extension SharedAccountContextImpl {
             openProFeatures: { [weak self, weak context] in
                 // "Use Pro features" lands where the four features the subscription sells actually
                 // live: Settings ▸ Zenlygram. It used to open `makeSGProController` — upstream
-                // Swiftgram's free extras (App Icons, App Badge, Accounts Backup), which mention
+                // Swiftgram's free extras (App Icons, Accounts Backup), which mention
                 // neither the subscription nor anything the user just bought. And it is PUSHED onto
                 // the navigation stack, not window-presented: `sgProController`-style ItemLists push
                 // their sub-screens through `controller.navigationController`, which is nil for a
@@ -4995,11 +4979,4 @@ extension SharedAccountContextImpl {
         )
     }
     #endif
-
-    public func makeSGUpdateIOSController() -> ViewController {
-        let presentationData = self.currentPresentationData.with { $0 }
-        let controller = textAlertController(sharedContext: self, title: nil, text: "Common.UpdateOS".i18n(presentationData.strings.baseLanguageCode), actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {
-        })])
-        return controller
-    }
 }

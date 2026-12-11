@@ -9,7 +9,7 @@ What it scans
     scanned. A non-Tasks declaration (none is left in SGTasksL10n.swift since the inherited
     `settings_*`, `about_*`, `tips_*`, … texts were removed) is not gated;
   * the three `Tasks.Cloud.LogoutNotice` values of `SGLocalizable.strings` (en, uz, ru);
-  * rule (b) of §15.4 (WP-I0b): the 15 consent-flow summaries of owner item O6b in the same three
+  * rule (b) of §15.4 (WP-I0b): the consent-flow summaries of owner item O6b (O6B_KEYS) in the same three
     tables, for the cloud words only (bulut, cloud, облак, облач) — their "shu qurilmada" /
     "on this device" say where the app keeps working, not a Tasks scope;
   * rule (a) of §15.4 (WP-I2b, F19): every string literal of every `*.swift` file under
@@ -78,16 +78,13 @@ LOGOUT_NOTICE_KEY = "Tasks.Cloud.LogoutNotice"
 # Rule (b) of §15.4 (WP-I0b): the SGStrings summaries around consent (owner item O6b, §19) name the
 # category by what the user sees — "sinxronlangan vazifalar" / "synced tasks" — never the cloud.
 # Reverting WP-I0b (counsel wants the v1 term) means reverting that one commit, this list included.
+# The required consent mode's summaries, decline texts and logout warning went with that mode (the app has one
+# consent mode, optional), and their keys with them.
 O6B_KEYS = (
     "LinkAccount.Intro",
     "LinkAccount.Intro.Free",
-    "Consent.Wall.Summary",
-    "Consent.Wall.Summary.Free",
     "Consent.Wall.Summary.Optional",
     "Consent.Wall.ModeNote.Optional",
-    "Consent.Declined.Text",
-    "Consent.Declined.Text.Free",
-    "Consent.Declined.Logout.LastAccount",
     "DataConsent.Status.None",
     "DataConsent.Status.Declined",
     "DataConsent.Withdraw.Confirm.Text",

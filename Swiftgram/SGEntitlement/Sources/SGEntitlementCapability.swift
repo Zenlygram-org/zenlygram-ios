@@ -1,11 +1,19 @@
 import Foundation
 
+// The entitlement's capability vocabulary — what a subscription grants, the CREATE actions it gates
+// and the actions it never gates — exists only in a build that sells (`SG_PAYMENTS`,
+// //Telegram:paymentsSetting). A build that sells nothing has no gate at all: it compiles none of
+// these types and reads no capability a server sends, so no entitlement answer switches a feature of
+// it on or off (App Store Guideline 5.6). Two answers of our server can still stop something there,
+// both disclosed: the app-update minimum, and the Tasks server's refusal to sync a new list or task
+// (`tasks_creation_not_permitted`; the draft stays on the device).
+#if SG_PAYMENTS
 /// Zenlygram — the capability strings the entitlement server emits (`config/zenlypay.php:56-61`).
 ///
-/// The server sends a LIST of strings, not a bitmask, so the set of features a subscription grants
-/// can change without a new binary — within what this build accepts: `refusedByThisBuild` filters
-/// out, centrally, every capability the shipped privacy disclosure does not cover. Unknown strings
-/// are ignored.
+/// The server sends a LIST of strings, not a bitmask. This build acts only on the cases below: a
+/// string it does not name is ignored, and `refusedByThisBuild` is refused whatever the server sends.
+/// Which features exist is decided by this binary; the server's list can only say which of them a
+/// subscription covers.
 public enum SGEntitlementCapability: String, CaseIterable, Hashable {
     case vault = "vault"
     case chatLock = "chatlock"
@@ -20,9 +28,13 @@ public enum SGEntitlementCapability: String, CaseIterable, Hashable {
     /// string can never switch anything on.
     case ai = "ai"
 
-    /// The operator escape hatch: `ent: ["*"]` grants everything, including strings this build has
-    /// never heard of. A client that does not implement it makes the hatch inert for exactly the
-    /// population it exists to rescue.
+    /// `ent: ["*"]` comes from the server's operator switch `ent_wildcard` (`ENT_WILDCARD`,
+    /// docs/entitlement.md §11.9): while it is on, every token the server mints carries it — for every
+    /// account at once, and with the effective policy forced to free — so access can be restored
+    /// without an app release. It is never a per-account grant: paid, trial, manual and VIP rights are
+    /// explicit lists (`account_ent`), never `"*"`. A build that sells reads it as every case above
+    /// except `refusedByThisBuild`, so it can never name a feature this binary does not contain; a
+    /// build that sells nothing compiles none of this and does not read `ent` at all.
     public static let wildcard = "*"
 
     /// What `storeKitFallback()` and the local grace grant: the four shipped features, never `"*"`,
@@ -138,3 +150,4 @@ public enum SGEntitlementUnrestrictedAction: String, CaseIterable, Hashable {
     case completeTask
     case deleteTask
 }
+#endif

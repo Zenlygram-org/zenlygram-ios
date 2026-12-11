@@ -43,35 +43,6 @@ import EdgeEffect
 import ComponentFlow
 import ComponentDisplayAdapters
 
-// SG: Secret Vault — outcome of checking the raw search text against the vault secret code.
-enum ChatListFenixSecretCodeCheck {
-    /// Ordinary search: local and remote results.
-    case search
-    /// The text could be (part of) the vault code: show LOCAL results only and keep it away from
-    /// Telegram's servers until the user explicitly taps Search on the keyboard.
-    case holdRemote
-    /// Like `holdRemote`, but the user explicitly asked for a server search and will not get one, so the
-    /// refusal must be visible instead of silent (audit batch 4 round 2).
-    case holdRemoteExplained
-    /// The text was the code and the vault opened: drop the query.
-    case revealed
-}
-
-// SG: Secret Vault — outcome of asking the gate to release the remote hold for an EXPLICIT search request
-// (keyboard Search key, paid global-post Search button). Three outcomes, not a Bool: folding `.revealed` into
-// "refused" made the paid-search path put the neutral "search unavailable" toast on top of the vault that the
-// very same keystroke had just opened.
-enum ChatListFenixReleaseOutcome {
-    /// The text is proven not to be the vault credential: the hold is released and the remote query may run.
-    case released
-    /// The text WAS the credential and the vault opened: the query is gone, so there is nothing to search and
-    /// nothing to tell the user.
-    case revealed
-    /// The gate refused: no remote query will be made, so the caller must not charge for one and must show
-    /// the neutral "unavailable" toast.
-    case refused
-}
-
 // SG: Secret Vault — per-search-session state shared by the search container and every pane.
 final class ChatListSearchFenixScope {
     /// This search runs on the vault screen: results show ONLY vaulted chats (inverse of the
@@ -79,48 +50,10 @@ final class ChatListSearchFenixScope {
     let vaultMode: Bool
     /// SG: Secret Vault — the account this search runs in: vault membership is per account (audit #19 / #47).
     let accountPeerId: EnginePeer.Id
-    /// Remote (server) search is withheld for the current text; local results still show.
-    /// Audit batch 4 (round 2): deliberately NOT mirrored into a synchronous flag any more — the empty-results
-    /// text must never branch on it, or it becomes an oracle for "this install has a vault" (audit #89).
-    let remoteHeld = ValuePromise<Bool>(false, ignoreRepeated: true)
-    /// SG: Secret Vault — asked before a hold is released: true only once the text is PROVEN not to be the
-    /// vault credential (audit #27 / #73). Every release goes through requestRelease, never straight to
-    /// setRemoteHeld(false), so no entry point can hand a possible credential to the server.
-    var releaseRequest: ((String) -> ChatListFenixSecretCodeCheck)?
 
     init(vaultMode: Bool, accountPeerId: EnginePeer.Id) {
         self.vaultMode = vaultMode
         self.accountPeerId = accountPeerId
-    }
-
-    func setRemoteHeld(_ value: Bool) {
-        self.remoteHeld.set(value)
-    }
-
-    /// SG: Secret Vault — an explicit "search Telegram" request for `text` (keyboard Search, paid-search
-    /// button). Releases the hold only when the gate allows it; with no gate installed there is nothing to
-    /// protect and the release goes through.
-    ///
-    /// Returns `.refused` ONLY when the gate refused, i.e. the remote query will not be made. Callers that
-    /// charge the user for that query (paid global-post search) must treat this as a precondition — audit
-    /// batch 4 round 2, defect D: round 1 ignored it and told the user "N Stars sent" for a query never sent.
-    /// `.revealed` means the text was the credential and the vault is already open: the caller must simply
-    /// stop, with no toast (the query no longer exists, nothing was refused).
-    @discardableResult
-    func requestRelease(_ text: String?) -> ChatListFenixReleaseOutcome {
-        guard let text, !text.isEmpty else {
-            // Nothing is held back for an empty query, so nothing was refused.
-            return .released
-        }
-        switch self.releaseRequest?(text) ?? .search {
-        case .search:
-            self.setRemoteHeld(false)
-            return .released
-        case .revealed:
-            return .revealed
-        case .holdRemote, .holdRemoteExplained:
-            return .refused
-        }
     }
 
     /// True when a peer must not appear in this search's results.
@@ -280,14 +213,6 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
         
     private var searchQueryValue: String?
     private let searchQuery = Promise<String?>(nil)
-    // SG: Secret Vault — observe raw search text so the vault can be revealed by typing its code.
-    // The result decides whether the text is searched normally, searched locally only (it could be
-    // the code, which must never reach Telegram's servers), or dropped because the vault opened.
-    var fenixSearchTextChanged: ((String) -> ChatListFenixSecretCodeCheck)?
-    // SG: Secret Vault — the user explicitly submitted the text (keyboard Search / paid-search button).
-    // Unlike the per-keystroke hook this one MAY verify a complete candidate, so it is the only path that
-    // can decide a held text is safe to send to Telegram.
-    var fenixSearchTextSubmitted: ((String) -> ChatListFenixSecretCodeCheck)?
     let fenixScope: ChatListSearchFenixScope
     private var searchOptionsValue: ChatListSearchOptions?
     private let searchOptions = Promise<ChatListSearchOptions?>(nil)
@@ -369,16 +294,6 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
         self.paneContainerNode.clipsToBounds = true
         
         super.init()
-        
-        // SG: Secret Vault — every release of the remote hold asks the code gate first (audit #27 / #73).
-        self.fenixScope.releaseRequest = { [weak self] text in
-            guard let self else {
-                return .search
-            }
-            // Hand the gate's own answer back untouched: the caller has to tell a refusal (toast) apart from
-            // a successful reveal (vault already open — say nothing).
-            return self.fenixSearchTextSubmitted?(text) ?? .search
-        }
         
         if let folder {
             self.searchOptionsValue = self.currentSearchOptions.withUpdatedFolder(folder)
@@ -882,80 +797,16 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
     }
     
     override public func searchTextUpdated(text: String) {
-        // SG: Secret Vault reveal-by-code — check BEFORE propagating so the vault code (or any
-        // prefix of it) is never sent to Telegram's servers. On reveal, drop the text. On hold,
-        // still search locally so the user's own chats/contacts appear while typing.
-        let codeCheck = self.fenixSearchTextChanged?(text) ?? .search
-        if case .revealed = codeCheck {
-            self.searchQuery.set(.single(nil))
-            self.searchQueryValue = nil
-            return
-        }
-        let holdRemote: Bool
-        switch codeCheck {
-        case .holdRemote, .holdRemoteExplained:
-            holdRemote = true
-        case .search, .revealed:
-            holdRemote = false
-        }
-        // Ordering keeps every intermediate (query, held) pair conservative: engage the hold
-        // BEFORE publishing held text, release it only AFTER publishing releasable text.
-        if holdRemote {
-            self.fenixScope.setRemoteHeld(true)
-        }
-
         let searchQuery: String? = !text.isEmpty ? text : nil
 
         if !text.hasPrefix("#") && self.paneContainerNode.currentPaneKey == .publicPosts {
             self.paneContainerNode.requestSelectPane(.chats)
         }
-
+        
         self.searchQuery.set(.single(searchQuery))
         self.searchQueryValue = searchQuery
-        if !holdRemote {
-            self.fenixScope.setRemoteHeld(false)
-        }
-
+        
         self.suggestedDates.set(.single(suggestDates(for: text, strings: self.presentationData.strings, dateTimeFormat: self.presentationData.dateTimeFormat)))
-    }
-    
-    // SG: Secret Vault — tapping Search on the keyboard is an explicit request to search Telegram. It is
-    // also the moment a complete candidate (a text password, or a 4-digit code the user did not wait out)
-    // is worth one throttled check. The hold is released ONLY for text the gate proved is not the vault
-    // credential; while the credential cannot be checked at all (restored iPhone, lockout) the text stays
-    // on this device (audit #27 / #73).
-    override public func searchTextReturned(text: String) {
-        guard !text.isEmpty, text == self.searchQueryValue else {
-            return
-        }
-        switch self.fenixSearchTextSubmitted?(text) ?? .search {
-        case .revealed:
-            self.searchQuery.set(.single(nil))
-            self.searchQueryValue = nil
-        case .search:
-            self.fenixScope.setRemoteHeld(false)
-        case .holdRemote:
-            break
-        case .holdRemoteExplained:
-            // The user pressed Search and no request will be made. Round 1 did nothing here, which on a
-            // restored iPhone left global search permanently and silently dead (audit batch 4 round 2).
-            self.fenixPresentSearchUnavailable()
-        }
-    }
-
-    // SG: Secret Vault — the one toast for "you asked for a server search and this device will not make one".
-    // The copy is intentionally indistinguishable from an ordinary Telegram hiccup (see
-    // SecretVaultStrings.searchUnavailable): a borrower typing random text can trigger it, so it must not
-    // reveal that a vault exists.
-    private func fenixPresentSearchUnavailable() {
-        let controller = UndoOverlayController(
-            presentationData: self.presentationData,
-            content: .info(title: nil, text: SecretVaultStrings.searchUnavailable, timeout: nil, customUndoText: nil),
-            elevatedLayout: false,
-            animateInAsReplacement: false,
-            action: { _ in return true }
-        )
-        (self.navigationController?.topViewController as? ViewController)?.present(controller, in: .current)
     }
 
     private func currentPaneUpdated(_ key: ChatListSearchPaneKey, transitionFraction: CGFloat = 0.0, transition: ContainedViewLayoutTransition) {

@@ -184,12 +184,12 @@ struct SGCustomerAlert {
     }
 
     /// The withdraw confirmation (design 40 §11.2 step 1, ui-strings §4): the text, the unsent Tasks changes (a count
-    /// by `SGCustomerPlural`; "unknown" when they cannot be read; nothing for none), what happens in this build's mode,
-    /// and — with no binding on this device — that the withdrawal cannot be sent from here. "Delete instead" opens the
-    /// deletion and withdraws nothing. `textKey` is the caller's `sgWithdrawConfirmTextKey(...)`: in a build that
-    /// cannot sell through the App Store the text says that the account link stays, without naming a subscription
-    /// it does not have (the only text a build without SG_PAYMENTS has).
-    static func withdrawConfirmation(lang: String, unsentChanges: Int?, mode: SGConsentMode, isLinked: Bool, textKey: String = sgWithdrawConfirmTextKey(true), withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
+    /// by `SGCustomerPlural`; "unknown" when they cannot be read; nothing for none), that the app keeps working (consent
+    /// is optional), and — with no binding on this device — that the withdrawal cannot be sent from here. "Delete
+    /// instead" opens the deletion and withdraws nothing. `textKey` is the caller's `sgWithdrawConfirmTextKey(...)`: in
+    /// a build that cannot sell through the App Store the text says that the account link stays, without naming a
+    /// subscription it does not have (the only text a build without SG_PAYMENTS has).
+    static func withdrawConfirmation(lang: String, unsentChanges: Int?, isLinked: Bool, textKey: String = sgWithdrawConfirmTextKey(true), withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
         let c = SGCustomerCaptions(lang)
         var parts = [c(textKey)]
         if let unsent = unsentChanges {
@@ -208,7 +208,7 @@ struct SGCustomerAlert {
         } else {
             parts.append(c("DataConsent.Withdraw.Confirm.UnsentUnknown"))
         }
-        parts.append(c(mode == .required ? "DataConsent.Withdraw.Required" : "DataConsent.Withdraw.Optional"))
+        parts.append(c("DataConsent.Withdraw.Optional"))
         if !isLinked {
             parts.append(c("DataConsent.Withdraw.PendingUpload"))
         }
@@ -226,28 +226,6 @@ struct SGCustomerAlert {
         return SGCustomerAlert(title: c("AccountDelete.Confirm2.Title"), message: c("AccountDelete.Confirm2.Text"), actions: [
             Action(title: c("Common.Cancel"), style: .cancel, handler: {}),
             Action(title: c("AccountDelete.Confirm2.Action"), style: .destructive, handler: delete),
-        ])
-    }
-
-    /// "Log out of this account" on the decline page (design 40 §5.4): Telegram's own logout confirmation (`title`,
-    /// `text`, `cancel`, `confirm` from the app's strings), then the Tasks notice when something is unsent, the
-    /// last-account warning when this is the only signed-in account, and the not-delivered withdrawal when there is no
-    /// binding to send it with.
-    static func logoutConfirmation(lang: String, title: String, text: String, cancel: String, confirm: String, tasksNotice: String?, isLastAccount: Bool, withdrawalNotDeliverable: Bool, logout: @escaping () -> Void) -> SGCustomerAlert {
-        let c = SGCustomerCaptions(lang)
-        var parts = [text]
-        if let tasksNotice = tasksNotice, !tasksNotice.isEmpty {
-            parts.append(tasksNotice)
-        }
-        if isLastAccount {
-            parts.append(c("Consent.Declined.Logout.LastAccount"))
-        }
-        if withdrawalNotDeliverable {
-            parts.append(c("DataConsent.Withdraw.PendingUpload"))
-        }
-        return SGCustomerAlert(title: title, message: parts.joined(separator: "\n\n"), actions: [
-            Action(title: cancel, style: .cancel, handler: {}),
-            Action(title: confirm, style: .destructive, handler: logout),
         ])
     }
 }
@@ -614,29 +592,5 @@ func sgWithdrawConfirmTextKey(_ namesSubscription: Bool) -> String {
     return namesSubscription ? "DataConsent.Withdraw.Confirm.Text" : "DataConsent.Withdraw.Confirm.Text.Free"
     #else
     return "DataConsent.Withdraw.Confirm.Text.Free"
-    #endif
-}
-
-/// The consent page's summary of what is kept. The required wall's summary makes consent the condition of using
-/// Zenlygram with the account; the optional prompt can be declined with the app working as before (its mode note says
-/// so), so its summary only says what agreeing keeps — `Consent.Wall.Summary.Optional`, in every build, naming no
-/// subscription (as the current consent text names none). App Store Guideline 5.1.1: never "we need your consent" on
-/// a screen whose "I don't agree" keeps the app usable.
-func sgConsentSummaryKey(mode: SGConsentMode, namesSubscription: Bool) -> String {
-    if mode == .optional {
-        return "Consent.Wall.Summary.Optional"
-    }
-    #if SG_PAYMENTS
-    return namesSubscription ? "Consent.Wall.Summary" : "Consent.Wall.Summary.Free"
-    #else
-    return "Consent.Wall.Summary.Free"
-    #endif
-}
-
-func sgConsentDeclinedTextKey(_ namesSubscription: Bool) -> String {
-    #if SG_PAYMENTS
-    return namesSubscription ? "Consent.Declined.Text" : "Consent.Declined.Text.Free"
-    #else
-    return "Consent.Declined.Text.Free"
     #endif
 }

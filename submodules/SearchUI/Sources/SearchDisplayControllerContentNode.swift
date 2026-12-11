@@ -33,10 +33,6 @@ open class SearchDisplayControllerContentNode: ASDisplayNode {
     
     open func searchTextUpdated(text: String) {
     }
-
-    // SG: the keyboard Search/Return key was tapped (Secret Vault uses it to release its remote-search hold).
-    open func searchTextReturned(text: String) {
-    }
     
     open func searchTokensUpdated(tokens: [SearchBarToken]) {
     }

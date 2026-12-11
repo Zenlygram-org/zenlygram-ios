@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "إظهار أسماء التبويبات";
 
 "Settings.Folders.BottomTab" = "المجلدات في الأسفل";
-"Settings.Folders.BottomTabStyle" = "نمط المجلدات السفلية";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "إخفاء \"%@\"";
 "Settings.Folders.RememberLast" = "فتح المجلد الأخير";
@@ -38,7 +33,7 @@
 "Stories.Warning.Author" = "الكاتب";
 "Stories.Warning.ViewStory" = "عرض القصة؟";
 /* Author will be able to see that you viewed their Story */
-"Stories.Warning.Notice" = "%@ WILL BE يتم إخبارهم بأنك شاهدت قصتهم.";
+"Stories.Warning.Notice" = "%@ سيتمكن من رؤية أنك شاهدت قصته.";
 "Stories.Warning.NoticeStealth" = "%@ لن يتمكن من رؤية أنك شاهدت قصته.";
 
 "Settings.Photo.Quality.Notice" = "جودة الصور والصور الصادرة والقصص.";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "استخدم DNS النظام";
 "ProxySettings.UseSystemDNS.Notice" = "استخدم نظام DNS لتجاوز المهلة إذا لم تكن لديك حق الوصول إلى Google DNS";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "أنت **لا تحتاج** %@!";
 "Common.RestartRequired" = "إعادة التشغيل مطلوب";
 "Common.RestartNow" = "إعادة التشغيل الآن";
 "Common.OpenTelegram" = "افتح Telegram";
-"Common.UseTelegramForPremium" = "لا يمكن شراء Telegram Premium في Zenlygram.";
 "Common.StarsUnavailable" = "لا يمكن شراء نجوم Telegram (Telegram Stars) في Zenlygram.";
 
 
 "Auth.AccountBackupReminder" = "تأكد من أن لديك طريقة الوصول إلى النسخ الاحتياطي. حافظ على شريحة SIM للرسائل القصيرة أو جلسة إضافية لتسجيل الدخول لتجنب أن تكون مغفلة.";
 "Auth.UnofficialAppCodeTitle" = "يمكنك الحصول على الرمز فقط من خلال التطبيق الرسمي";
 
-"Settings.SmallReactions" = "ردود أفعال صغيرة";
 "Settings.HideReactions" = "إخفاء الردود";
 
 "ContextMenu.SaveToCloud" = "الحفظ في السحابة";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "قوة ميكروفون الجهاز";
 "Settings.forceBuiltInMic.Notice" = "إذا تم تمكينه، سيستخدم التطبيق فقط ميكروفون الجهاز حتى لو كانت سماعات الرأس متصلة.";
-
-"Settings.hideChannelBottomButton" = "إخفاء لوحة قاعدة القناة";
 
 "Settings.CallConfirmation" = "تأكيد الاتصال";
 "Settings.CallConfirmation.Notice" = "سيطلب Zenlygram تأكيدك قبل إجراء مكالمة.";

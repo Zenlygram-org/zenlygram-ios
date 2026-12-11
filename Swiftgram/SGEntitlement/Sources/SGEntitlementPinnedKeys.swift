@@ -12,13 +12,12 @@ import Foundation
 /// because a one-key config cannot say which kid it is. As soon as `entitlement_keys` is non-empty
 /// it is authoritative and an unlisted `kid` is unknown.
 ///
-/// **`public_key` only counts when it parses as a P-256 key.** That slot is not a dormant legacy
-/// field in this fork: `SGIQTP` reads the SAME `sg_config.public_key` as a Curve25519/Ed25519 key
-/// for the inline-query token protocol, so a production config that keeps inline queries working
-/// MUST carry it — and a 32-byte Ed25519 key is not an entitlement trust anchor. Counting it anyway
-/// made `isEmpty` false, which brought the transport live against whatever `api_url` said (upstream
-/// Swiftgram's host, by default) and then failed every token as `.malformed`. One `p256X963` parse
-/// keeps the two algorithms from sharing a trust decision.
+/// **`public_key` only counts when it parses as a P-256 key.** A config written for upstream
+/// Swiftgram can carry a 32-byte Curve25519/Ed25519 key in that slot (upstream's signed inline-query
+/// answers read it; this fork has no such protocol), and that is not an entitlement trust anchor.
+/// Counting it anyway made `isEmpty` false, which brought the transport live against whatever
+/// `api_url` said (upstream Swiftgram's host, by default) and then failed every token as
+/// `.malformed`. One `p256X963` parse keeps another algorithm's key out of the trust decision.
 public struct SGEntitlementPinnedKeys: Equatable {
     /// `kid` -> PEM or base64 SPKI DER.
     public let keysByKid: [String: String]

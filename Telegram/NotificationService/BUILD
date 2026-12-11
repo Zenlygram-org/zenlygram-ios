@@ -6,10 +6,12 @@ sgdeps = [
     # Deduplicated through TelegramUIFramework (TelegramUI already links it).
     "//Swiftgram/SGProtectedStore:SGProtectedStore",
     # Zenlygram — audit #49: "Keep deleted messages" (app-group suite, read uncached in extensions).
-    # It also carries `editHistoryCaptureBlocked`, the entitlement flag the Postbox replay reads here.
+    # In a build that sells it also carries `editHistoryCaptureBlocked`, the entitlement flag the Postbox
+    # replay reads here; a build that sells nothing has no such flag.
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
-    # Zenlygram — the cached entitlement, read from the App Group. The extension uses ONLY
-    # `SGEntitlementMirrorStore.evaluate()`; it must never construct `SGEntitlementClient`.
+    # Zenlygram — the cached entitlement, read from the App Group, in a build that sells only (SG_PAYMENTS):
+    # the extension uses ONLY `SGEntitlementMirrorStore` there; it must never construct `SGEntitlementClient`.
+    # A build that sells nothing reads no entitlement in the extension.
     "//Swiftgram/SGEntitlement:SGEntitlement",
 ]
 
@@ -19,6 +21,12 @@ swift_library(
     srcs = glob([
         "Sources/*.swift",
     ]),
+    # Zenlygram — SG_PAYMENTS (//Telegram:paymentsSetting) compiles the entitlement mirror read; a build that
+    # sells nothing has none (App Store Guideline 5.6).
+    copts = select({
+        "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
+        "//conditions:default": [],
+    }),
     deps = sgdeps + [
         "//submodules/Postbox:Postbox",
         "//submodules/TelegramCore:TelegramCore",

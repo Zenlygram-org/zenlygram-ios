@@ -1,9 +1,10 @@
 import Foundation
 
-/// Zenlygram — WHEN an optional build shows its consent prompt (wf15 §6.2, D1 "bir marta").
+/// Zenlygram — WHEN the consent prompt is shown (wf15 §6.2, D1 "bir marta"). Consent is optional: the
+/// app has no other consent screen.
 ///
-/// An optional build's account root prompts at most once per attach. Before wf15 that one prompt
-/// went up at attach (the first evaluation after the root was added). Now the account's FIRST
+/// An account root prompts at most once per attach. Before wf15 that one prompt went up at attach
+/// (the first evaluation after the root was added). Now the account's FIRST
 /// prompt — `.prompt(.none)`, the record in state `none`, the account never decided — waits until
 /// Vazifalar is opened for the first time (`armed`), so the one consent screen appears where the
 /// data it asks about is used; it is still shown at most once per attach. Every other prompt
@@ -14,9 +15,9 @@ import Foundation
 /// Pure: the presenter feeds it the entry's two flags and what the wall policy asks, and stores
 /// the answer's `decided` back. Nothing here reads a store or a screen.
 public enum SGOptionalPromptTiming {
-    /// What the wall policy asks of an optional build, with no wall or prompt on screen.
+    /// What the prompt policy (`SGConsentWallPolicy`) asks, with no prompt on screen.
     public enum Ask: Equatable {
-        /// `.none` presentation: nothing to ask (granted and usable, declined, withdrawn, deleted).
+        /// `.none` presentation: nothing to ask (granted and usable, declined, withdrawn).
         case nothing
         /// `.prompt(.none)`: the account's first prompt (state `none`).
         case firstPrompt

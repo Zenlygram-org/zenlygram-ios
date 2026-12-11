@@ -32,11 +32,20 @@ public class SGSimpleSettings {
     
     private func setDefaultValues() {
         UserDefaults.standard.register(defaults: SGSimpleSettings.defaultValues)
+        #if SG_APP_UPDATE_DEBUG_OVERRIDE
+        // Zenlygram — "none": the signed app-update policy decides (see `appUpdateDebugOverride`).
+        UserDefaults.standard.register(defaults: [Keys.appUpdateDebugOverride.rawValue: "none"])
+        #endif
         // Just in case group defaults will be nil
         UserDefaults.standard.register(defaults: SGSimpleSettings.groupDefaultValues)
         if let groupUserDefaults = UserDefaults(suiteName: APP_GROUP_IDENTIFIER) {
             groupUserDefaults.register(defaults: SGSimpleSettings.groupDefaultValues)
         }
+        #if DEBUG
+        // Zenlygram — the debug menu's two switches, off (see `forceSystemSharing`): a debug build only.
+        UserDefaults.standard.register(defaults: [Keys.forceSystemSharing.rawValue: false, Keys.legacyNotificationsFix.rawValue: false])
+        UserDefaults(suiteName: APP_GROUP_IDENTIFIER)?.register(defaults: [Keys.legacyNotificationsFix.rawValue: false])
+        #endif
     }
     
     private func migrate() {
@@ -112,7 +121,6 @@ public class SGSimpleSettings {
             { let _ = self.tabBarSearchEnabled },
             { let _ = self.allChatsHidden },
             { let _ = self.hideTabBar },
-            { let _ = self.bottomTabStyle },
             { let _ = self.compactChatList },
             { let _ = self.chatListLines },
             { let _ = self.compactFolderNames },
@@ -126,10 +134,7 @@ public class SGSimpleSettings {
             { let _ = self.disableSendAsButton },
             { let _ = self.disableSnapDeletionEffect },
             { let _ = self.startTelescopeWithRearCam },
-            { let _ = self.hideRecordingButton },
-            { let _ = self.inputToolbar },
-            { let _ = self.dismissedSGSuggestions },
-            { let _ = self.customAppBadge }
+            { let _ = self.hideRecordingButton }
         ]
 
         tasks.forEach { task in
@@ -149,20 +154,16 @@ public class SGSimpleSettings {
     
     public enum Keys: String, CaseIterable {
         case hidePhoneInSettings
-        case contextShowEditedHistory
         case showTabNames
         case startTelescopeWithRearCam
         case accountColorsSaturation
         case uploadSpeedBoost
         case downloadSpeedBoost
-        case bottomTabStyle
         case rememberLastFolder
         case lastAccountFolders
         case localDNSForProxyHost
         case sendLargePhotos
         case outgoingPhotoQuality
-        case storyStealthMode
-        case canUseStealthMode
         case disableSwipeToRecordStory
         case quickTranslateButton
         case outgoingLanguageTranslation
@@ -195,7 +196,6 @@ public class SGSimpleSettings {
         case showDC
         case showCreationDate
         case showRegDate
-        case regDateCache
         case compactChatList
         case chatListLines
         case compactFolderNames
@@ -209,26 +209,22 @@ public class SGSimpleSettings {
         case forceBuiltInMic
         case secondsInMessages
         case hideChannelBottomButton
+        // MARK: Zenlygram — the debug menu's two switches (SGDebugUI: "Force System Share Sheet", "[OLD] Fix empty
+        // notifications") exist in a debug build only, with the menu (Swiftgram/SGDebugUI/debug_ui.bzl): a release build
+        // has neither the keys nor a reader of them.
+        #if DEBUG
         case forceSystemSharing
+        #endif
         case confirmCalls
         case videoPIPSwipeDirection
+        #if DEBUG
         case legacyNotificationsFix
-        case messageFilterKeywords
-        case inputToolbar
-        case pinnedMessageNotifications
-        case mentionsAndRepliesNotifications
-        case primaryUserId
-        case status
-        case dismissedSGSuggestions
+        #endif
         case secretVaultEnabled
         case secretVaultPeerIds
         case secretVaultMutedPeerIds
-        case duckyAppIconAvailable
         case transcriptionBackend
         case translationBackend
-        case customAppBadge
-        case canUseNY
-        case nyStyle
         case wideTabBar
         case tabBarSearchEnabled
         case hideStories
@@ -243,10 +239,10 @@ public class SGSimpleSettings {
         case sendRoundVideoFromGallery
         case autoDownloadDisabled
         case autoAcceptRequests
-        case folderDisplayStyle
         case showViewFirstMessage
         case showDeletedMessages
-        case secretVaultUseSecretCode
+        // MARK: Zenlygram — the Secret Vault page's "Hide Calls from Phone Recents" switch.
+        case hideCallsFromRecents
         case newBadgeFirstSeen
         case newBadgeInteracted
         case deletedMessagesRegistry
@@ -254,24 +250,25 @@ public class SGSimpleSettings {
         case editHistoryEnabled
         case editHistoryPurgeBefore
         case keptDeletedPurgeBefore
+        #if SG_PAYMENTS
+        // MARK: Zenlygram — the entitlement's retained-history capture flag: a build that sells only.
         case editHistoryCaptureBlocked
+        #endif
         // MARK: Zenlygram — local call recording (SGCallRecording).
         case callRecordingConsentAccepted
         case callRecordingNotifyOtherParty
         case callRecordingSendToSavedMessages
-        // MARK: Zenlygram — QA override of the app-update decision (update_policy_spec §4h).
+        #if SG_APP_UPDATE_DEBUG_OVERRIDE
+        // MARK: Zenlygram — QA override of the app-update decision (update_policy_spec §4h): debug builds of a
+        // non-store configuration only (Swiftgram/SGAppUpdate/debug_override.bzl).
         case appUpdateDebugOverride
+        #endif
     }
     
     public enum DownloadSpeedBoostValues: String, CaseIterable {
         case none
         case medium
         case maximum
-    }
-    
-    public enum BottomTabStyleValues: String, CaseIterable {
-        case telegram
-        case ios
     }
     
     public enum AllChatsTitleLengthOverride: String, CaseIterable {
@@ -317,41 +314,19 @@ public class SGSimpleSettings {
         case system
         // Make sure to update TranslationConfiguration
     }
-        
-    public enum PinnedMessageNotificationsSettings: String, CaseIterable {
-        case `default`
-        case silenced
-        case disabled
-    }
-    
-    public enum MentionsAndRepliesNotificationsSettings: String, CaseIterable {
-        case `default`
-        case silenced
-        case disabled
-    }
-
-    public enum NYStyle: String, CaseIterable {
-        case `default`
-        case snow
-        case lightning
-    }
     
     public static let defaultValues: [String: Any] = [
         Keys.hidePhoneInSettings.rawValue: true,
-        Keys.contextShowEditedHistory.rawValue: true,
         Keys.showTabNames.rawValue: true,
         Keys.startTelescopeWithRearCam.rawValue: false,
         Keys.accountColorsSaturation.rawValue: 100,
         Keys.uploadSpeedBoost.rawValue: false,
         Keys.downloadSpeedBoost.rawValue: DownloadSpeedBoostValues.none.rawValue,
         Keys.rememberLastFolder.rawValue: false,
-        Keys.bottomTabStyle.rawValue: BottomTabStyleValues.telegram.rawValue,
         Keys.lastAccountFolders.rawValue: [:],
         Keys.localDNSForProxyHost.rawValue: false,
         Keys.sendLargePhotos.rawValue: false,
         Keys.outgoingPhotoQuality.rawValue: 70,
-        Keys.storyStealthMode.rawValue: false,
-        Keys.canUseStealthMode.rawValue: true,
         Keys.disableSwipeToRecordStory.rawValue: false,
         Keys.quickTranslateButton.rawValue: false,
         Keys.outgoingLanguageTranslation.rawValue: [:],
@@ -383,7 +358,6 @@ public class SGSimpleSettings {
         Keys.showDC.rawValue: false,
         Keys.showCreationDate.rawValue: true,
         Keys.showRegDate.rawValue: true,
-        Keys.regDateCache.rawValue: [:],
         Keys.compactChatList.rawValue: false,
         Keys.chatListLines.rawValue: ChatListLines.defaultValue.rawValue,
         Keys.compactFolderNames.rawValue: false,
@@ -396,21 +370,12 @@ public class SGSimpleSettings {
         Keys.forceEmojiTab.rawValue: false,
         Keys.hideChannelBottomButton.rawValue: false,
         Keys.secondsInMessages.rawValue: false,
-        Keys.forceSystemSharing.rawValue: false,
         Keys.confirmCalls.rawValue: true,
         Keys.videoPIPSwipeDirection.rawValue: VideoPIPSwipeDirection.up.rawValue,
-        Keys.messageFilterKeywords.rawValue: [],
-        Keys.inputToolbar.rawValue: false,
-        Keys.primaryUserId.rawValue: "",
-        Keys.dismissedSGSuggestions.rawValue: [],
         Keys.secretVaultPeerIds.rawValue: [],
         Keys.secretVaultMutedPeerIds.rawValue: [],
-        Keys.duckyAppIconAvailable.rawValue: true,
         Keys.transcriptionBackend.rawValue: TranscriptionBackend.default.rawValue,
         Keys.translationBackend.rawValue: TranslationBackend.default.rawValue,
-        Keys.customAppBadge.rawValue: "",
-        Keys.canUseNY.rawValue: false,
-        Keys.nyStyle.rawValue: NYStyle.default.rawValue,
         Keys.wideTabBar.rawValue: false,
         Keys.tabBarSearchEnabled.rawValue: true,
         Keys.hideStories.rawValue: false,
@@ -425,7 +390,6 @@ public class SGSimpleSettings {
         Keys.sendRoundVideoFromGallery.rawValue: true,
         Keys.autoDownloadDisabled.rawValue: false,
         Keys.autoAcceptRequests.rawValue: false,
-        Keys.folderDisplayStyle.rawValue: "auto",
         Keys.showViewFirstMessage.rawValue: false,
         Keys.newBadgeFirstSeen.rawValue: [:],
         Keys.newBadgeInteracted.rawValue: [:],
@@ -436,19 +400,15 @@ public class SGSimpleSettings {
         Keys.callRecordingNotifyOtherParty.rawValue: true,
         // OFF: nothing is uploaded until the user turns this on and reads what turning it on means.
         Keys.callRecordingSendToSavedMessages.rawValue: false,
-        // Zenlygram — "none": the signed app-update policy decides (see `appUpdateDebugOverride`).
-        Keys.appUpdateDebugOverride.rawValue: "none"
+        // MARK: Zenlygram — OFF: every call goes into the Phone app's Recents, as in Telegram, until the user
+        // turns "Hide Calls from Phone Recents" on (Secret Vault page). The vault itself never changes Recents.
+        Keys.hideCallsFromRecents.rawValue: false
     ]
     
     public static let groupDefaultValues: [String: Any] = [
-        Keys.legacyNotificationsFix.rawValue: false,
-        Keys.pinnedMessageNotifications.rawValue: PinnedMessageNotificationsSettings.default.rawValue,
-        Keys.mentionsAndRepliesNotifications.rawValue: MentionsAndRepliesNotificationsSettings.default.rawValue,
-        Keys.status.rawValue: 1,
         Keys.showRepostToStoryV2.rawValue: true,
         // Zenlygram — shared with the app extensions (audit batch 3): Secret Vault flags, kept-deleted messages.
         Keys.secretVaultEnabled.rawValue: false,
-        Keys.secretVaultUseSecretCode.rawValue: false,
         // Zenlygram — ON by default (2026-09-24). The migration in `migrate()` also persists it,
         // because an extension that never builds `SGSimpleSettings.shared` never installs this
         // registration domain.
@@ -459,9 +419,6 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.hidePhoneInSettings.rawValue)
     public var hidePhoneInSettings: Bool
 
-    @UserDefault(key: Keys.contextShowEditedHistory.rawValue)
-    public var contextShowEditedHistory: Bool
-    
     @UserDefault(key: Keys.showTabNames.rawValue)
     public var showTabNames: Bool
     
@@ -480,15 +437,6 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.rememberLastFolder.rawValue)
     public var rememberLastFolder: Bool
     
-    // Disabled while Telegram is migrating to Glass
-    // @UserDefault(key: Keys.bottomTabStyle.rawValue)
-    public var bottomTabStyle: String {
-        set {}
-        get {
-            return BottomTabStyleValues.ios.rawValue
-        }
-    }
-    
     public var lastAccountFolders = UserDefaultsBackedDictionary<String, Int32>(userDefaultsKey: Keys.lastAccountFolders.rawValue, threadSafe: false)
     
     @UserDefault(key: Keys.localDNSForProxyHost.rawValue)
@@ -505,12 +453,6 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.warnOnStoriesOpen.rawValue)
     public var warnOnStoriesOpen: Bool
-    
-    @UserDefault(key: Keys.storyStealthMode.rawValue)
-    public var storyStealthMode: Bool
-    
-    @UserDefault(key: Keys.canUseStealthMode.rawValue)
-    public var canUseStealthMode: Bool    
     
     @UserDefault(key: Keys.disableSwipeToRecordStory.rawValue)
     public var disableSwipeToRecordStory: Bool   
@@ -610,8 +552,6 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.showRegDate.rawValue)
     public var showRegDate: Bool
-
-    public var regDateCache = UserDefaultsBackedDictionary<String, Data>(userDefaultsKey: Keys.regDateCache.rawValue, threadSafe: false)
     
     @UserDefault(key: Keys.compactChatList.rawValue)
     public var compactChatList: Bool
@@ -651,8 +591,14 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.hideChannelBottomButton.rawValue)
     public var hideChannelBottomButton: Bool
 
+    #if DEBUG
+    // MARK: Zenlygram — the debug menu's switches (SGDebugUI), compiled into a debug build only, with the menu. On, the
+    // first makes ShareController open the system share sheet at once; the second keeps empty notifications as
+    // passive placeholders the extension removes later (NotificationService) and turns CallKit off
+    // (CallKitIntegration). A release build always behaves as with both off.
     @UserDefault(key: Keys.forceSystemSharing.rawValue)
     public var forceSystemSharing: Bool
+    #endif
 
     @UserDefault(key: Keys.confirmCalls.rawValue)
     public var confirmCalls: Bool
@@ -660,20 +606,11 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.videoPIPSwipeDirection.rawValue)
     public var videoPIPSwipeDirection: String
 
+    #if DEBUG
     @UserDefault(key: Keys.legacyNotificationsFix.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     public var legacyNotificationsFix: Bool
+    #endif
     
-    @UserDefault(key: Keys.status.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
-    public var status: Int64
-
-    public var ephemeralStatus: Int64 = 1
-    
-    @UserDefault(key: Keys.messageFilterKeywords.rawValue)
-    public var messageFilterKeywords: [String]
-    
-    @UserDefault(key: Keys.inputToolbar.rawValue)
-    public var inputToolbar: Bool
-
     @UserDefault(key: Keys.sendWithReturnKey.rawValue)
     public var sendWithReturnKey: Bool
 
@@ -716,10 +653,12 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.callRecordingSendToSavedMessages.rawValue)
     public var callRecordingSendToSavedMessages: Bool
 
+    #if SG_APP_UPDATE_DEBUG_OVERRIDE
     // MARK: Zenlygram — QA override of the app-update DECISION (update_policy_spec §4h).
     //
-    // Read by non-App-Store builds only (`GlobalExperimentalSettings.isAppStoreBuild` false; a store build never
-    // reads it). The Debug Settings row ("App update override", Zenlygram Debug) writes it, and QA can set it before
+    // Compiled into a DEBUG build of a non-App-Store configuration only (`SG_APP_UPDATE_DEBUG_OVERRIDE`,
+    // Swiftgram/SGAppUpdate/debug_override.bzl): a release build and a store build have neither this key nor its
+    // name. The Debug Settings row ("App update override", Zenlygram Debug) writes it, and QA can set it before
     // launch — it lives in the app's own defaults domain (the bundle id), not the app group:
     //
     //   xcrun simctl spawn <udid> defaults write <bundle id> appUpdateDebugOverride block
@@ -734,15 +673,13 @@ public class SGSimpleSettings {
     // the three values reads as "none".
     @UserDefault(key: Keys.appUpdateDebugOverride.rawValue)
     public var appUpdateDebugOverride: String
+    #endif
 
     @UserDefault(key: Keys.autoDownloadDisabled.rawValue)
     public var autoDownloadDisabled: Bool
 
     @UserDefault(key: Keys.autoAcceptRequests.rawValue)
     public var autoAcceptRequests: Bool
-
-    @UserDefault(key: Keys.folderDisplayStyle.rawValue)
-    public var folderDisplayStyle: String
 
     @UserDefault(key: Keys.showViewFirstMessage.rawValue)
     public var showViewFirstMessage: Bool
@@ -765,21 +702,24 @@ public class SGSimpleSettings {
         }
     }
 
-    // Zenlygram — in the app-group suite (audit batch 3).
-    @UserDefault(key: Keys.secretVaultUseSecretCode.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
-    public var secretVaultUseSecretCode: Bool
+    // Zenlygram — "Hide Calls from Phone Recents" (Settings ▸ Zenlygram ▸ Secret Vault, its own switch, default
+    // OFF): while on, the CallKit provider adds no call of this app to the Phone app's Recents — every call, not
+    // only vault chats. Main app only (the provider lives there). Setting it posts
+    // `hideCallsFromRecentsDidChangeNotification`, so the provider follows the switch without a relaunch.
+    @UserDefault(key: Keys.hideCallsFromRecents.rawValue)
+    private var storedHideCallsFromRecents: Bool
 
-    @UserDefault(key: Keys.pinnedMessageNotifications.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
-    public var pinnedMessageNotifications: String
-    
-    @UserDefault(key: Keys.mentionsAndRepliesNotifications.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
-    public var mentionsAndRepliesNotifications: String
-    
-    @UserDefault(key: Keys.primaryUserId.rawValue)
-    public var primaryUserId: String
+    public var hideCallsFromRecents: Bool {
+        get {
+            return self.storedHideCallsFromRecents
+        }
+        set {
+            self.storedHideCallsFromRecents = newValue
+            NotificationCenter.default.post(name: SGSimpleSettings.hideCallsFromRecentsDidChangeNotification, object: nil)
+        }
+    }
 
-    @UserDefault(key: Keys.dismissedSGSuggestions.rawValue)
-    public var dismissedSGSuggestions: [String]
+    public static let hideCallsFromRecentsDidChangeNotification = Notification.Name("SGHideCallsFromRecentsDidChange")
 
     // Zenlygram — in the app-group suite (audit batch 3): SGProtectedStore and the extensions read it uncached.
     @UserDefault(key: Keys.secretVaultEnabled.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
@@ -791,23 +731,11 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.secretVaultMutedPeerIds.rawValue)
     public var secretVaultMutedPeerIds: [String]
 
-    @UserDefault(key: Keys.duckyAppIconAvailable.rawValue)
-    public var duckyAppIconAvailable: Bool
-
     @UserDefault(key: Keys.transcriptionBackend.rawValue)
     public var transcriptionBackend: String
 
     @UserDefault(key: Keys.translationBackend.rawValue)
     public var translationBackend: String
-
-    @UserDefault(key: Keys.customAppBadge.rawValue)
-    public var customAppBadge: String
-
-    @UserDefault(key: Keys.canUseNY.rawValue)
-    public var canUseNY: Bool
-
-    @UserDefault(key: Keys.nyStyle.rawValue)
-    public var nyStyle: String
 
     @UserDefault(key: Keys.wideTabBar.rawValue)
     public var wideTabBar: Bool
@@ -848,16 +776,21 @@ public class SGSimpleSettings {
         }
     }
 
-    /// MARK: Zenlygram — the entitlement's only reach into the Postbox replay path.
+    // MARK: Zenlygram — a build that sells nothing (no `SG_PAYMENTS`, App Store Guideline 5.6) has no
+    // capture flag: neither the key nor this property is compiled, and the Postbox replay keeps deleted and
+    // edited messages by the user's own settings (`showDeletedMessages`, `editHistoryEnabled`) and the keep
+    // policy alone. A value another kind of build left in the App Group is never read there.
+    #if SG_PAYMENTS
+    /// MARK: Zenlygram — the entitlement's only reach into the Postbox replay path (a build that sells).
     ///
-    /// Recording NEW retained history (a kept copy of a message someone else deleted, a previous
-    /// version of one they edited) is a create gated by `SGEntitlementGatedAction
-    /// .createRetainedHistoryRecord` (monetization policy `saved_history`). The replay runs inside
-    /// `TelegramCore` (no UIKit module, so no `SGEntitlement`), in the app AND in the Notification
-    /// Service, so the decision is mirrored here: by the main app (`sgUpdateEntitlementMirroredFlags`)
-    /// and by the Notification Service from the App Group mirror before its replay. Both apply
-    /// `SGEntitlementRetainedHistoryCapture`, and an unknown decision leaves the value alone.
-    /// Reading or removing history that was already retained never reads this flag.
+    /// Recording NEW retained history (a kept copy of a message someone else deleted, a previous version
+    /// of one they edited) is a create gated by `SGEntitlementGatedAction.createRetainedHistoryRecord`
+    /// (monetization policy `saved_history`). The replay runs inside `TelegramCore` (no UIKit module, so
+    /// no `SGEntitlement`), in the app AND in the Notification Service, so the decision is mirrored here:
+    /// by the main app (`sgUpdateEntitlementMirroredFlags`) and by the Notification Service from the App
+    /// Group mirror before its replay. Both apply `SGEntitlementRetainedHistoryCapture`, and an unknown
+    /// decision leaves the value alone. Reading or removing history that was already retained never reads
+    /// this flag.
     ///
     /// The sense is inverted on purpose: the stored flag is "BLOCKED", so an absent key, an
     /// unreadable suite and a device before first unlock all read `false` = capture allowed, the
@@ -870,6 +803,7 @@ public class SGSimpleSettings {
             SGSimpleSettings.sharedGroupDefaults.set(newValue, forKey: Keys.editHistoryCaptureBlocked.rawValue)
         }
     }
+    #endif
 
     /// Edit-history revisions captured at or before this Unix time are purged (0 = none).
     public var editHistoryPurgeBefore: Int32 {
@@ -1038,10 +972,6 @@ public class SGSimpleSettings {
 }
 
 extension SGSimpleSettings {
-    public var isStealthModeEnabled: Bool {
-        return storyStealthMode && canUseStealthMode
-    }
-    
     public static func makeOutgoingLanguageTranslationKey(accountId: Int64, peerId: Int64) -> String {
         return "\(accountId):\(peerId)"
     }
@@ -1054,12 +984,6 @@ extension SGSimpleSettings {
     
     public var transcriptionBackendEnum: SGSimpleSettings.TranscriptionBackend {
         return TranscriptionBackend(rawValue: transcriptionBackend) ?? .default
-    }
-}
-
-extension SGSimpleSettings {
-    public var isNYEnabled: Bool {
-        return canUseNY && NYStyle(rawValue: nyStyle) != .default
     }
 }
 

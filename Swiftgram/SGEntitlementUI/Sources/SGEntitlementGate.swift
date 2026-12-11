@@ -8,21 +8,27 @@ import SGEntitlement
 import SGStrings
 import SGCustomerSyncCore
 
-// MARK: Zenlygram — the UI half of the entitlement gate.
+// MARK: Zenlygram — the UI half of the entitlement gate, in a build that sells only.
 //
-// `SGEntitlement` answers the predicate and knows nothing about controllers (it is linked into the
-// Notification Service Extension). This file is the only place that turns a "no" into something a
-// user sees, so the three rules of design §4.7 are enforced once instead of at every call site:
+// A build that sells nothing (no `SG_PAYMENTS`, App Store Guideline 5.6) has no gate: its call sites
+// compile no gate call and this module is empty there, so no entitlement answer allows, blocks or
+// changes a feature of such a build. Two answers of our server can still stop something there, both
+// disclosed: the app-update minimum, and the Tasks server's refusal to sync a new list or task
+// (`tasks_creation_not_permitted`; the draft stays on the device).
+//
+// In a build that sells, `SGEntitlement` answers the predicate and knows nothing about controllers
+// (it is linked into the Notification Service Extension). This file is the only place that turns a
+// "no" into something a user sees, so the three rules of design §4.7 are enforced once instead of at
+// every call site:
 //
 //  1. A blocked CREATE shows the PAYWALL — never an error alert, never a retry loop, never
 //     "contact support", and never a link or call to action to a purchase outside the App Store
 //     (guideline 3.1.3(b)).
-//  2. A capability the subscription simply does not include (today only `ai`) is `.unavailable`:
-//     the feature is HIDDEN, because a paywall there would sell something that would not change
-//     the answer.
+//  2. `.unavailable` — a capability the subscription does not include; today only `ai`, which has
+//     no feature in this binary — shows nothing: there is nothing to sell, and nothing to open.
 //  3. Nothing here ever touches reads, un-hides, unlocks or deletes. Those are
 //     `SGEntitlementUnrestrictedAction`, they always answer `true`, and they never reach this file.
-
+#if SG_PAYMENTS
 /// Answers the gate and, when the answer is no, shows the paywall.
 ///
 /// Returns `true` when the caller may proceed with the create. Synchronous and non-blocking: the
@@ -37,23 +43,15 @@ public func sgEntitlementGate(
     case .allowed:
         return true
     case .unavailable:
-        // The subscription is live and this capability is not in it. There is nothing to sell, so
-        // say nothing: a feature in this state must not have had a visible entry point to begin with.
+        // The subscription is live and this capability is not in it (today only `ai`, which no
+        // action of this binary creates). There is nothing to sell, so say nothing.
         return false
-    #if SG_PAYMENTS
     case let .blocked(reason):
         sgPresentPayWall(context: context, degradedReason: reason, present: present)
         return false
-    #else
-    case .blocked:
-        // Never the answer in a build that sells nothing: its decision cannot degrade, so no create
-        // is ever blocked — and there is no paywall, notice or purchase copy to present.
-        return false
-    #endif
     }
 }
 
-#if SG_PAYMENTS
 /// The paywall, plus the one-line reason the user is seeing it.
 ///
 /// The reason is shown as a toast rather than folded into the paywall copy: the paywall is upstream
@@ -94,10 +92,10 @@ public func sgPresentPayWall(
     SGAnalytics.notePaywallEntry(.featureGate)
     present(payWallController)
 }
-#endif
 
 /// Renders an `SGEntitlementMessage` with the user's language. The module deliberately carries only
 /// the key, so every string stays in `SGStrings` (en + ru + uz).
 public func sgEntitlementMessageText(_ message: SGEntitlementMessage, presentationData: PresentationData) -> String {
     return message.localizationKey.i18n(presentationData.strings.baseLanguageCode)
 }
+#endif

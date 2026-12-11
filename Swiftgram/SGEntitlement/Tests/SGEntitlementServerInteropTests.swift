@@ -56,8 +56,11 @@ final class SGEntitlementServerInteropTests: XCTestCase {
         XCTAssertEqual(claims.dev, self.boundDeviceId)
         XCTAssertEqual(claims.sub, "01m380a3dx3bq1fex586w930sd")
         XCTAssertEqual(claims.tgid, 123_456_789)
+        #if SG_PAYMENTS
+        // Only a build that sells reads what the token grants (`SGEntitlementClaims`).
         XCTAssertEqual(Set(claims.ent), ["vault", "chatlock", "tasks", "edithistory"])
         XCTAssertEqual(claims.graceDays, 14)
+        #endif
     }
 
     /// The PEM and the bare-base64 forms must be interchangeable, because the docs hand out the

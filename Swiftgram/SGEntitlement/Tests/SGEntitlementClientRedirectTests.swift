@@ -77,6 +77,9 @@ final class SGEntitlementClientRedirectTests: XCTestCase {
 
     // MARK: - The client refuses
 
+    #if SG_PAYMENTS
+    /// `health()`, the one unauthenticated route that needs no device identity, exists only in a build
+    /// that sells; the `bind/poll` cases below cover every build.
     func test_anUnauthenticatedRequestIsNeverRedirected() async {
         self.redirect(302, path: "health", body: ["ok": true, "version": "elsewhere"])
         let result = await self.client().health()
@@ -86,6 +89,7 @@ final class SGEntitlementClientRedirectTests: XCTestCase {
         XCTAssertEqual(self.requestedHosts.first, self.origin, "premise: the client's session reached the stub origin")
         XCTAssertEqual(self.requestedHosts, [self.origin], "a request left for the redirect's host")
     }
+    #endif
 
     func test_a301NeverCarriesABearerToTheRedirectHost() async {
         // A `.device` (refresh-token) route signs DeviceAuth with `SGEntitlementDeviceIdentity.shared`,
@@ -112,8 +116,8 @@ final class SGEntitlementClientRedirectTests: XCTestCase {
     }
 
     func test_a308IsNeverFollowedEither() async {
-        self.redirect(308, path: "health", body: ["ok": true])
-        _ = await self.client().health()
+        self.redirect(308, path: "bind/poll", body: ["status": "pending"])
+        _ = await self.client().bindPoll(pollToken: String(repeating: "q", count: 64), registeredPublicKey: nil)
         XCTAssertEqual(self.requestedHosts.first, self.origin, "premise: the client's session reached the stub origin")
         XCTAssertEqual(self.requestedHosts, [self.origin])
     }

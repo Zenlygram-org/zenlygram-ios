@@ -1,6 +1,8 @@
 import XCTest
 @testable import SGEntitlement
 
+#if SG_PAYMENTS // whole file: paid mode's account-claims request exists only in a build that sells
+
 /// Zenlygram — the paid-mode "this token has no account claims, ask for one that does" request
 /// (fallback review M1). A request is only spent when the scheduler actually ADMITS it: a skip, a
 /// wait or a transport failure keeps it due, so a server-paid user holding a fresh legacy token is
@@ -61,3 +63,5 @@ final class SGEntitlementAccountClaimsLedgerTests: XCTestCase {
         XCTAssertEqual(ledger.due(firstIdlePassed: true), [self.request(self.b, "legacy-b")], "accounts are independent")
     }
 }
+
+#endif

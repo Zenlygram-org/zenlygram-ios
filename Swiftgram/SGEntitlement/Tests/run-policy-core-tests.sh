@@ -24,10 +24,11 @@ target="$(uname -m)-apple-macos13.0"
 
 
 # One pass: the core and its tests compiled with the given swiftc flags, then run. The purchase rules
-# (the monetization policy, the paid-mode evaluator, the StoreKit fallback, the local grace, the attach
-# outbox) exist only under `-D SG_PAYMENTS` (//Telegram:paymentsSetting, App Store Guideline 5.6); a
-# build that sells nothing compiles none of them, so the suite runs twice: every purchase suite is
-# `#if SG_PAYMENTS`, `SGEntitlementNoPurchaseCoreTests` is the reverse, the rest runs in both.
+# (the monetization policy, the evaluator and the capability gate, the StoreKit fallback, the local grace,
+# the attach outbox, the claims that say what an account may use) exist only under `-D SG_PAYMENTS`
+# (//Telegram:paymentsSetting, App Store Guideline 5.6); a build that sells nothing compiles none of them,
+# so the suite runs twice: every purchase suite is `#if SG_PAYMENTS`, `SGEntitlementNoPurchaseCoreTests`
+# is the reverse, the rest runs in both.
 run_pass() {
     name=$1
     shift

@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Sekme isimlerini göster";
 
 "Settings.Folders.BottomTab" = "Altta klasörler";
-"Settings.Folders.BottomTabStyle" = "Alt klasör stili";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "\"%@\" Gizle";
 "Settings.Folders.RememberLast" = "Son klasörü aç";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Sistem DNS'sini kullan";
 "ProxySettings.UseSystemDNS.Notice" = "Google DNS'ye erişiminiz yoksa, zaman aşımını aşmak için sistem DNS'sini kullanın";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "%@ **gerekmez**!";
 "Common.RestartRequired" = "Yeniden başlatma gerekli";
 "Common.RestartNow" = "Şimdi Yeniden Başlat";
 "Common.OpenTelegram" = "Telegram'ı Aç";
-"Common.UseTelegramForPremium" = "Telegram Premium, Zenlygram'da satın alınamaz.";
 "Common.StarsUnavailable" = "Telegram Stars, Zenlygram'da satın alınamaz.";
 
 
 "Auth.AccountBackupReminder" = "Yedek erişim yönteminiz olduğundan emin olun. Kilitlenmeden kaçınmak için bir SIM kartı saklayın veya ek bir oturum açın.";
 "Auth.UnofficialAppCodeTitle" = "Kodu yalnızca resmi uygulamadan edinebilirsiniz";
 
-"Settings.SmallReactions" = "Küçük tepkiler";
 "Settings.HideReactions" = "Tepkileri Gizle";
 
 "ContextMenu.SaveToCloud" = "Buluta Kaydet";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Cihaz Mikrofonunu Zorla";
 "Settings.forceBuiltInMic.Notice" = "Etkinleştirildiğinde, uygulama kulaklıklar bağlı olsa bile sadece cihaz mikrofonunu kullanacaktır.";
-
-"Settings.hideChannelBottomButton" = "Kanal Alt Panelini Gizle";
 
 "Settings.CallConfirmation" = "Arama Onayı";
 "Settings.CallConfirmation.Notice" = "Zenlygram, arama yapmadan önce onayınızı isteyecek.";

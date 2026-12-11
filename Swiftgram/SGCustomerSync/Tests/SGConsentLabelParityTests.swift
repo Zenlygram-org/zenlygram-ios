@@ -39,7 +39,7 @@ final class SGConsentLabelParityTests: XCTestCase {
         for locale in Self.locales {
             let table = try self.table(locale.rawValue)
             let delete = try XCTUnwrap(table["DataConsent.Delete"], "\(locale)")
-            for key in ["Consent.Declined.Delete", "DataConsent.Withdraw.DeleteInstead"] {
+            for key in ["DataConsent.Withdraw.DeleteInstead"] {
                 let label = try XCTUnwrap(table[key], "\(locale): \(key) is missing")
                 if locale == .en {
                     XCTAssertEqual(label.lowercased(), delete.lowercased(), "en: \(key)")
@@ -63,7 +63,7 @@ final class SGConsentLabelParityTests: XCTestCase {
 
     func testConsentKeysKeepTheirPlaceholdersInEveryLocale() throws {
         let tables = try Self.locales.map { try self.table($0.rawValue) }
-        let prefixes = ["Consent.", "DataConsent.", "Settings.Data.", "AccountDelete.", "MyData.", "LinkAccount.AttestDisclosure", "PayWall.LinkAccount.Notice.Required"]
+        let prefixes = ["Consent.", "DataConsent.", "Settings.Data.", "AccountDelete.", "MyData.", "LinkAccount.AttestDisclosure"]
         let english = tables[2]
         let keys = english.keys.filter { key in prefixes.contains { key.hasPrefix($0) } }
         XCTAssertGreaterThan(keys.count, 100)
@@ -77,15 +77,15 @@ final class SGConsentLabelParityTests: XCTestCase {
         }
     }
 
-    /// A build that cannot sell through the App Store shows the `.Free` variant of the three consent captions that
-    /// name a subscription. Each variant is its original minus that wording: it names no subscription in any of the
-    /// three languages, and the original still does (otherwise the variant would have nothing to leave out).
+    /// A build that cannot sell through the App Store shows the `.Free` variant of the consent caption that names a
+    /// subscription. The variant is its original minus that wording: it names no subscription in any of the three
+    /// languages, and the original still does (otherwise the variant would have nothing to leave out).
     func testTheCaptionsOfABuildThatCannotSellNameNoSubscription() throws {
         let words: [SGConsentLocale: String] = [.en: "subscri", .ru: "подписк", .uz: "obuna"]
         for locale in Self.locales {
             let table = try self.table(locale.rawValue)
             let word = try XCTUnwrap(words[locale])
-            for key in ["Consent.Wall.Summary", "Consent.Declined.Text", "DataConsent.Withdraw.Confirm.Text"] {
+            for key in ["DataConsent.Withdraw.Confirm.Text"] {
                 let original = try XCTUnwrap(table[key], "\(locale): \(key) is missing")
                 let free = try XCTUnwrap(table[key + ".Free"], "\(locale): \(key).Free is missing")
                 XCTAssertTrue(original.lowercased().contains(word), "\(locale): \(key) no longer names a subscription")
@@ -96,11 +96,11 @@ final class SGConsentLabelParityTests: XCTestCase {
         }
     }
 
-    /// The optional prompt's summary (`sgConsentSummaryKey`, every build). "I don't agree" keeps the app working there,
-    /// so the summary only says what agreeing keeps: never the required wall's condition of use ("To use Zenlygram
-    /// with this account, we need your consent…", App Store Guideline 5.1.1), no subscription (the current text names
-    /// none) and no cloud word (the consent-flow summaries of SGTasks' check_strings.py rule b).
-    func testTheOptionalSummaryNeverMakesConsentAConditionOfUse() throws {
+    /// The consent prompt's summary (every build). "I don't agree" keeps the app working, so the summary only says what
+    /// agreeing keeps: never a condition of use (the summary of the removed "consent required" mode made it one, App
+    /// Store Guideline 5.1.1; ipa_check.py's texts line fails on that sentence under any key), no subscription (the
+    /// current text names none) and no cloud word (the consent-flow summaries of SGTasks' check_strings.py rule b).
+    func testTheSummaryNeverMakesConsentAConditionOfUse() throws {
         let conditions: [SGConsentLocale: String] = [.en: "to use zenlygram", .ru: "чтобы пользоваться", .uz: "foydalanish uchun"]
         let subscription: [SGConsentLocale: String] = [.en: "subscri", .ru: "подписк", .uz: "obuna"]
         let cloud = ["bulut", "cloud", "облак", "облач"]
@@ -108,8 +108,6 @@ final class SGConsentLabelParityTests: XCTestCase {
             let table = try self.table(locale.rawValue)
             let condition = try XCTUnwrap(conditions[locale])
             let word = try XCTUnwrap(subscription[locale])
-            let required = try XCTUnwrap(table["Consent.Wall.Summary.Free"], "\(locale): Consent.Wall.Summary.Free is missing")
-            XCTAssertTrue(required.lowercased().contains(condition), "\(locale): the required summary no longer reads '\(condition)'; update this test")
             let optional = try XCTUnwrap(table["Consent.Wall.Summary.Optional"], "\(locale): Consent.Wall.Summary.Optional is missing (the optional prompt would show its key)")
             XCTAssertFalse(optional.isEmpty, "\(locale): Consent.Wall.Summary.Optional is empty")
             XCTAssertFalse(optional.lowercased().contains(condition), "\(locale): Consent.Wall.Summary.Optional makes consent a condition of use")
@@ -117,6 +115,23 @@ final class SGConsentLabelParityTests: XCTestCase {
             for banned in cloud {
                 XCTAssertFalse(optional.lowercased().contains(banned), "\(locale): Consent.Wall.Summary.Optional says '\(banned)'")
             }
+        }
+    }
+
+    /// The app has one consent mode, optional: the copy of the mode that made consent a condition of use (its note,
+    /// its summaries, the decline page and its logout warning, its withdraw sentence) is in no table.
+    func testTheCopyOfTheRemovedRequiredModeIsInNoTable() throws {
+        let removed = [
+            "Consent.Wall.ModeNote.Required", "Consent.Wall.Summary", "Consent.Wall.Summary.Free", "DataConsent.Withdraw.Required",
+            "PayWall.LinkAccount.Notice.Required",
+        ]
+        for locale in Self.locales {
+            let table = try self.table(locale.rawValue)
+            for key in removed {
+                XCTAssertNil(table[key], "\(locale): \(key) is the removed required mode's copy")
+            }
+            XCTAssertEqual(table.keys.filter { $0.hasPrefix("Consent.Declined.") }.sorted(), [], "\(locale): the decline page is gone")
+            XCTAssertNotNil(table["Consent.Wall.Back"], "\(locale): the prompt's Back caption")
         }
     }
 

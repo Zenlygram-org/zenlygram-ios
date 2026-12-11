@@ -51,11 +51,11 @@ final class SGCustomerSyncPreviewHostSceneDelegate: UIResponder, UIWindowSceneDe
         self.window = nil
     }
 
-    /// The wall is full screen as in the app; the Settings screens sit in a navigation controller.
+    /// The prompt is full screen as in the app; the Settings screens sit in a navigation controller.
     static func screen(_ scenario: SGCustomerSyncPreviewScenario, lang: String) -> UIViewController {
         let controller = sgCustomerSyncPreviewController(scenario: scenario, lang: lang)
         switch scenario.screen {
-        case .wall, .prompt:
+        case .prompt:
             return controller
         case .dataConsent, .withdrawAlert, .delete, .myData:
             return UINavigationController(rootViewController: controller)

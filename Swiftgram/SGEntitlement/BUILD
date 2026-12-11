@@ -3,20 +3,22 @@ load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 
 # Zenlygram — the purchase-code boundary (App Store Guideline 5.6). The monetization policy, the trial,
-# the App Store purchase requests, the StoreKit snapshot, the Apple provenance ledger, the attach outbox
-# and the local grace are compiled only into a build that sells (`#if SG_PAYMENTS`,
-# //Telegram:paymentsSetting = --//Telegram:enablePayments or --//Telegram:enableLenta). A build that
-# sells nothing decides from the cached token and the shipped set alone and carries none of that code.
-# The test libraries take the same define, so each suite is compiled for the module it links: the
-# purchase suites only with payments, the rest in both.
+# the App Store purchase requests, the StoreKit snapshot, the Apple provenance ledger, the attach outbox,
+# the local grace, the capability gate with its decision and mirror, the account claims and the server's
+# push channel are compiled only into a build that sells (`#if SG_PAYMENTS`, //Telegram:paymentsSetting =
+# --//Telegram:enablePayments or --//Telegram:enableLenta). A build that sells nothing makes no decision:
+# it keeps the linked session (bind, rotation without a push token, logout) and the app-update policy,
+# and carries none of that code. The test libraries take the same define, so each suite is compiled for
+# the module it links: the purchase suites only with payments, the rest in both.
 SG_PAYMENTS_COPTS = select({
     "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
     "//conditions:default": [],
 })
 
 # Zenlygram — the entitlement: JWS verification against the pinned keys, Keychain storage, the clock
-# high-water mark, grace evaluation, the degraded-mode predicate, the App Group mirror for the NSE
-# and the bind / refresh / trial / Apple client.
+# high-water mark, the bind / session-rotation client and the app-update policy; in a build that sells
+# also grace evaluation, the degraded-mode predicate, the App Group mirror for the NSE and the trial /
+# Apple client.
 #
 # Extension-safe, like SGProtectedStore: Foundation + Security + CryptoKit + notify, and UIKit only
 # for notification NAMES (never UIApplication.shared). Keep the dependency list minimal — the NSE

@@ -13,7 +13,6 @@ public class SGLocalizationManager {
     
     private let appBundle: Bundle
     private var localizations: [String: [String: String]] = [:]
-    private var webLocalizations: [String: [String: String]] = [:]
     private let fallbackMappings: [String: String] = [
         // "from": "to"
         "zh-hant": "zh-hans",
@@ -23,7 +22,8 @@ public class SGLocalizationManager {
         "sdh": "ku"
     ]
     
-    private init(fetchLocale: String = SGFallbackLocale) {
+    // MARK: Zenlygram — only the bundled SGLocalizable.strings tables: nothing is downloaded at run time.
+    private init() {
         self.appBundle = getAppBundle()
         // Iterating over all the app languages and loading SGLocalizable.strings
         self.appBundle.localizations.forEach { locale in
@@ -31,8 +31,6 @@ public class SGLocalizationManager {
                 localizations[locale] = loadLocalDictionary(for: locale)
             }
         }
-        // Downloading one specific locale
-        self.downloadLocale(fetchLocale)
     }
     
     public func localizedString(_ key: String, _ locale: String = SGFallbackLocale, args: CVarArg...) -> String {
@@ -64,12 +62,6 @@ public class SGLocalizationManager {
         return dictionary
     }
     
-    public func downloadLocale(_ locale: String) {
-        // MARK: Zenlygram — strings are never downloaded at runtime (the upstream source was
-        // the Swiftgram GitHub repo, a foreign identity). Only bundled SGLocalizable.strings
-        // are used.
-    }
-    
     private func sanitizeLocale(_ locale: String) -> String {
         var sanitizedLocale = locale
         let rawSuffix = "-raw"
@@ -87,9 +79,6 @@ public class SGLocalizationManager {
     }
 
     private func findLocalizedString(forKey key: String, inLocale locale: String) -> String? {
-        if let string = self.webLocalizations[locale]?[key], !string.isEmpty {
-            return string
-        }
         if let string = self.localizations[locale]?[key], !string.isEmpty {
             return string
         }

@@ -2,17 +2,23 @@ import Foundation
 import SGEntitlement
 import SGSimpleSettings
 
-// MARK: Zenlygram — mirroring the evaluated entitlement into the app-group suite.
+// MARK: Zenlygram — a build that sells only (`SG_PAYMENTS`, App Store Guideline 5.6).
 //
-// `SGEntitlement` mirrors its whole decision for the extensions (`SGEntitlementMirrorStore`). This
-// file mirrors the one derived flag a place that cannot link `SGEntitlement` needs: new retained-
-// history capture (`createRetainedHistoryRecord`) runs inside `TelegramCore`'s Postbox replay, in
-// the app and in the Notification Service, and `TelegramCore` must not pull in a UIKit module.
-// The flag only stops NEW capture; reading or removing what was already retained never reads it.
+// A build that sells nothing has no entitlement decision and no capture flag (`SGSimpleSettings` and
+// `TelegramCore` compile `editHistoryCaptureBlocked` only with `SG_PAYMENTS`): whether deleted and edited
+// messages are kept is decided by the user's own settings alone, and this file compiles to nothing there.
 //
-// Called once at startup and again on every `SGEntitlement.didChangeNotification`. Nothing here
-// touches the network. An unknown decision (no account yet) leaves the stored value alone — see
-// `SGEntitlementRetainedHistoryCapture`.
+// In a build that sells, this is the one app-group flag the Postbox replay reads before it keeps a NEW
+// deleted or edited message (`SGSimpleSettings.editHistoryCaptureBlocked`). Reading or removing what was
+// already kept never reads it, and nothing here touches the network. `SGEntitlement` mirrors its whole
+// decision for the extensions (`SGEntitlementMirrorStore`), and this file mirrors the one derived flag a
+// place that cannot link `SGEntitlement` needs: new retained-history capture (`createRetainedHistoryRecord`)
+// runs inside `TelegramCore`'s Postbox replay, in the app and in the Notification Service, and
+// `TelegramCore` must not pull in a UIKit module. An unknown decision (no account yet) leaves the stored
+// value alone — see `SGEntitlementRetainedHistoryCapture`.
+//
+// Called once at startup and again on every `SGEntitlement.didChangeNotification`.
+#if SG_PAYMENTS
 func sgUpdateEntitlementMirroredFlags() {
     guard let blocked = SGEntitlement.shared.retainedHistoryCaptureBlockedFlag else {
         return
@@ -21,3 +27,4 @@ func sgUpdateEntitlementMirroredFlags() {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = blocked
     }
 }
+#endif

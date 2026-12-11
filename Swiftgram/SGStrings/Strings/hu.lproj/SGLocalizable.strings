@@ -5,12 +5,7 @@
 "Settings.Tabs.ShowNames" = "Feliratcsík nevek megjelenítése";
 
 "Settings.Folders.BottomTab" = "Könyvtárak az alján";
-"Settings.Folders.BottomTabStyle" = "Alsó könyvtár stílus";
 
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.ios" = "iOS";
-/* Do not translate */
-"Settings.Folders.BottomTabStyle.telegram" = "Telegram";
 /* Example: Hide "All Chats" */
 "Settings.Folders.AllChatsHidden" = "Elrejtése \"%@\"";
 "Settings.Folders.RememberLast" = "Utolsó mappa megnyitása";
@@ -77,19 +72,15 @@
 "ProxySettings.UseSystemDNS" = "Rendszer DNS használata";
 "ProxySettings.UseSystemDNS.Notice" = "Használja a rendszer DNS-t, ha nem fér hozzá a Google DNS-hez";
 
-/* Preserve markdown asterisks! Example: You **don't** need Telegram Premium! */
-"Common.NoTelegramPremiumNeeded" = "Nem **szükséges** %@!";
 "Common.RestartRequired" = "Újraindítás szükséges";
 "Common.RestartNow" = "Újraindítás most";
 "Common.OpenTelegram" = "Telegram megnyitása";
-"Common.UseTelegramForPremium" = "A Telegram Premium nem vásárolható meg a Zenlygramban.";
 "Common.StarsUnavailable" = "A Telegram Stars nem vásárolható meg a Zenlygramban.";
 
 
 "Auth.AccountBackupReminder" = "Győződjön meg róla, hogy van biztonsági másolat hozzáférési módszere. Tartsa meg a SMS-hez használt SIM-et vagy egy másik bejelentkezett munkamenetet, hogy elkerülje a kizárást.";
 "Auth.UnofficialAppCodeTitle" = "A kódot csak a hivatalos alkalmazással szerezheti meg";
 
-"Settings.SmallReactions" = "Kis reakciók";
 "Settings.HideReactions" = "Reakciók Elrejtése";
 
 "ContextMenu.SaveToCloud" = "Mentés a Felhőbe";
@@ -133,8 +124,6 @@
 
 "Settings.forceBuiltInMic" = "Eszköz mikrofonjának kényszerítése";
 "Settings.forceBuiltInMic.Notice" = "Ha engedélyezve van, az alkalmazás csak az eszköz mikrofonját fogja használni, még akkor is, ha a fejhallgató csatlakoztatva van.";
-
-"Settings.hideChannelBottomButton" = "Kanal Alsó Panel Elrejtése";
 
 "Settings.CallConfirmation" = "Hívás megerősítése";
 "Settings.CallConfirmation.Notice" = "A Zenlygram megkéri a megerősítését, mielőtt hívást indítana.";

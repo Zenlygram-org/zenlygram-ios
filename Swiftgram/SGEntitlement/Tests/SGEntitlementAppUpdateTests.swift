@@ -389,22 +389,14 @@ final class SGEntitlementAppUpdateTests: XCTestCase {
         XCTAssertEqual(nextAppPolicy.fetches(), 1)
     }
     #else
-    /// A build that sells nothing has ONE public policy. The silent push asks for no policy at all;
-    /// the foreground and the periodic tick ask for the app-update policy only; and no request ever
-    /// goes to the monetization path, from any of the three.
+    /// A build that sells nothing has ONE public policy, and no push from our server reaches it (it
+    /// has no silent-push handler at all). The foreground and the periodic tick ask for the
+    /// app-update policy only, and no request ever goes to the monetization path.
     func test_inABuildThatSellsNothing_noTriggerEverAsksForAMonetizationPolicy() async {
         let entitlement = self.makeEntitlement()
         let appPolicy = self.counting(self.appPolicy(revision: 1), description: "the app-update policy was fetched")
         entitlement.installAppUpdatePolicyTransportForTesting(appPolicy.transport)
         entitlement.setAccounts(SGEntitlementAccounts(primary: nil, all: []))
-
-        let answered = self.expectation(description: "the push answered")
-        entitlement.handleSilentPush(completion: { _ in
-            answered.fulfill()
-        })
-        await self.fulfillment(of: [answered], timeout: 5)
-        await self.settle(0.5)
-        XCTAssertEqual(appPolicy.fetches(), 0, "NEVER the app-update policy: a background wake spends nothing on a block the user cannot see")
 
         // Before the first idle window nothing reaches the network (invariant I1).
         entitlement.applicationDidBecomeActive()

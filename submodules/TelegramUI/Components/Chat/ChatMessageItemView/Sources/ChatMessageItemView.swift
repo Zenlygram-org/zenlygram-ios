@@ -1,4 +1,3 @@
-import SGSimpleSettings
 import SGStrings
 import Foundation
 import UIKit
@@ -668,9 +667,6 @@ open class ChatMessageItemView: ListViewItemNode, ChatMessageItemNodeProtocol {
     public var playedEffectAnimation: Bool = false
     public var effectAnimationNodes: [ChatMessageTransitionNode.DecorationItemNode] = []
     
-    private var wasFilteredKeywordTested: Bool = false
-    private var matchedFilterKeyword: String? = nil
-    
     public required init(rotated: Bool) {
         super.init(layerBacked: false, rotated: rotated)
         if rotated {
@@ -691,25 +687,10 @@ open class ChatMessageItemView: ListViewItemNode, ChatMessageItemNodeProtocol {
         
         self.item = nil
         self.frame = CGRect()
-        self.wasFilteredKeywordTested = false
-        self.matchedFilterKeyword = nil
     }
     
     open func setupItem(_ item: ChatMessageItem, synchronousLoad: Bool) {
         self.item = item
-        
-        // Zenlygram — #101: official sponsored messages (adAttribute) are never faded by the
-        // Message Filter; Telegram API ToS §3 forbids altering or hiding them.
-        if !self.wasFilteredKeywordTested && !SGSimpleSettings.shared.messageFilterKeywords.isEmpty && SGSimpleSettings.shared.ephemeralStatus > 1 && item.message.adAttribute == nil {
-            let incomingMessage = item.message.effectivelyIncoming(item.context.account.peerId)
-            if incomingMessage {
-                if let matchedKeyword = SGSimpleSettings.shared.messageFilterKeywords.first(where: { item.message.text.contains($0) }) {
-                     self.matchedFilterKeyword = matchedKeyword
-                     self.alpha = item.presentationData.theme.theme.overallDarkAppearance ? 0.2 : 0.3
-                }
-            }
-        }
-        self.wasFilteredKeywordTested = true
     }
     
     open func updateAccessibilityData(_ accessibilityData: ChatMessageAccessibilityData) {

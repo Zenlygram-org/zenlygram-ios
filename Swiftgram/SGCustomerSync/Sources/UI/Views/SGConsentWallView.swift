@@ -3,71 +3,43 @@ import SwiftUI
 import UIKit
 import SGCustomerSyncCore
 
-// MARK: Zenlygram — the data-consent wall and prompt of one Telegram account (design 40 §5.3–5.5, ui-strings §1–2), with
-// its own navigation: the consent page → the consent text page (the full document and the language control), the
-// decline page (required mode), the rights rows (My data, Withdraw, deletion, privacy policy), so nothing of the app is
-// ever presented above it.
+// MARK: Zenlygram — the data-consent prompt of one Telegram account (design 40 §5.3–5.5, ui-strings §1–2), with its own
+// navigation: the consent page → the consent text page (the full document and the language control), the rights rows
+// (My data, Withdraw, deletion, privacy policy), so nothing of the app is ever presented above it. Consent is optional
+// (the app has one consent mode): "I don't agree" and the close glyph keep the app working.
 //
-// - The consent page is MINIMAL (owner decision 2026-11-11): the title, the account line, a notice when there is one,
-//   a one-paragraph summary of what is kept (`Consent.Wall.Summary`; the optional prompt's never makes consent a
-//   condition of use: `sgConsentSummaryKey`), a "Consent text" row that opens the full document, the age checkbox, the
-//   mode note, a prominent "I agree", a quiet "I don't agree" under it and the small "Data & privacy" link. At the
-//   default text size on an iPhone 17 it fits without scrolling when there is no notice.
+// - The consent page is MINIMAL (owner decision 2026-11-11): the close glyph, the title, the account line, a notice
+//   when there is one, a one-paragraph summary of what agreeing keeps (`Consent.Wall.Summary.Optional`, never a
+//   condition of use), a "Consent text" row that opens the full document, the age checkbox, the mode note, a prominent
+//   "I agree", a quiet "I don't agree" under it and the small "Data & privacy" link. At the default text size on an
+//   iPhone 17 it fits without scrolling when there is no notice.
 // - Every caption is in the selected TEXT locale (the language control on the text page; "Oʻzbekcha", "Русский",
 //   "English"), so the screen is in one language; the default is the app language when it is uz, ru or en, else uz
 //   (U rule 1.8). The language chosen on the text page stays selected on the consent page: it is the locale of the
 //   text "I agree" records (`SGConsentRenderedText.locale`).
 // - The age checkbox starts unticked and its label is the age statement of the hashed text; "I agree" stays disabled
 //   until it is ticked (U rule 1.1). "I don't agree" is always offered, as a plain text button under "I agree".
-// - Required mode: "I don't agree" opens the decline page (a view state, never stored). Optional mode (the prompt):
-//   "I don't agree" and the close glyph record `declined` (U rule 1.3); there is no "Not now".
-// - `.textUnavailable`: no text, no summary, no "Consent text" row and no "I agree"; the rights link stays.
+// - "I don't agree" and the close glyph record `declined` (U rule 1.3); there is no "Not now".
+// - A text this build cannot show (not bundled, no age statement): no summary, no "Consent text" row and no "I agree",
+//   `Consent.Wall.TextUnavailable` instead; the rights link stays.
 // - Identifiers `zg.consent.*` are stable (the ios-ui scenarios and the preview UI tests use them).
 
 final class SGConsentWallViewModel: ObservableObject {
-    enum Kind: Equatable {
-        /// Required mode: cannot be dismissed by the user.
-        case wall(SGConsentWallNotice)
-        /// Optional mode: closing it is a decline.
-        case prompt(SGConsentWallNotice)
-        /// The bundled text is retired: no text, no "I agree".
-        case textUnavailable
-
-        var notice: SGConsentWallNotice {
-            switch self {
-            case let .wall(notice), let .prompt(notice):
-                return notice
-            case .textUnavailable:
-                return .none
-            }
-        }
-
-        var isPrompt: Bool {
-            if case .prompt = self {
-                return true
-            }
-            return false
-        }
-    }
-
     enum Page {
         case consent
         /// The full consent text with the language control.
         case text
-        case declined
         case rights
         case myData(SGMyDataViewModel)
         case delete(SGAccountDeleteViewModel)
     }
 
-    /// What the wall asks of the app; every effect leaves through here.
+    /// What the prompt asks of the app; every effect leaves through here.
     struct Actions {
         /// "I agree" with exactly the rendered text on screen (`text_sha256`, `locale`).
         var agree: (SGConsentRenderedText) -> Void = { _ in }
         /// The prompt's "I don't agree" or close glyph.
         var declinePrompt: () -> Void = {}
-        var logout: () -> Void = {}
-        var switchAccount: () -> Void = {}
         /// Shows the withdraw confirmation.
         var withdraw: () -> Void = {}
         var retryWithdrawal: () -> Void = {}
@@ -90,19 +62,13 @@ final class SGConsentWallViewModel: ObservableObject {
         }
     }
 
-    let mode: SGConsentMode
     /// The bundled current text in each locale (missing: that locale cannot be shown).
     let texts: [SGConsentLocale: SGConsentRenderedText]
     let privacyPolicyURL: URL?
     var actions = Actions()
-    #if SG_PAYMENTS
-    /// Whether the wall's own captions may name a subscription. False in a build that cannot sell through the App
-    /// Store (the app sets it from `SGEntitlement.isAppleBackendEnabled`): such a build has no subscription and shows
-    /// no Pro surface, so the summary and the decline page name none. The hashed consent text is not affected.
-    var namesSubscription = true
-    #endif
 
-    @Published var kind: Kind
+    /// Why the prompt asks (the notice line).
+    @Published var notice: SGConsentWallNotice
     /// The text locale: the language of every caption, of the text page and of the text "I agree" records.
     @Published var locale: SGConsentLocale
     /// `Consent.Wall.Account`'s value; appears when the local read finishes.
@@ -113,16 +79,14 @@ final class SGConsentWallViewModel: ObservableObject {
     @Published var decidedAt: Date?
     /// A withdrawal made on this device: its delivery.
     @Published var delivery: SGWithdrawalDelivery?
-    @Published var otherAccounts = 0
     /// The server still holds the grant this device knows of (design 40 §5.4).
     @Published var canWithdraw = false
-    /// The account root's safe insets (the app hosts the wall with the safe area ignored).
+    /// The account root's safe insets (the app hosts the prompt with the safe area ignored).
     @Published var insets = EdgeInsets()
     @Published private(set) var pages: [Page] = [.consent]
 
-    init(kind: Kind, mode: SGConsentMode, texts: [SGConsentLocale: SGConsentRenderedText], locale: SGConsentLocale, privacyPolicyURL: URL?) {
-        self.kind = kind
-        self.mode = mode
+    init(notice: SGConsentWallNotice, texts: [SGConsentLocale: SGConsentRenderedText], locale: SGConsentLocale, privacyPolicyURL: URL?) {
+        self.notice = notice
         self.texts = texts
         self.locale = locale
         self.privacyPolicyURL = privacyPolicyURL
@@ -136,9 +100,9 @@ final class SGConsentWallViewModel: ObservableObject {
         return self.pages.last ?? .consent
     }
 
-    /// The text on screen; nil while unavailable (`.textUnavailable`, no age statement, not bundled).
+    /// The text on screen; nil while unavailable (no age statement, not bundled).
     var text: SGConsentRenderedText? {
-        guard self.kind != .textUnavailable, let text = self.texts[self.locale], text.document.ageStatement != nil else {
+        guard let text = self.texts[self.locale], text.document.ageStatement != nil else {
             return nil
         }
         return text
@@ -151,12 +115,9 @@ final class SGConsentWallViewModel: ObservableObject {
         self.actions.agree(text)
     }
 
+    /// "I don't agree" or the close glyph: a decline (U rule 1.3).
     func decline() {
-        if self.kind.isPrompt {
-            self.actions.declinePrompt()
-        } else {
-            self.push(.declined)
-        }
+        self.actions.declinePrompt()
     }
 
     /// The "Consent text" row: the full document on its own page.
@@ -208,7 +169,7 @@ final class SGConsentWallViewModel: ObservableObject {
     }
 }
 
-/// The whole wall: opaque, full screen, one page at a time.
+/// The whole prompt: opaque, full screen, one page at a time.
 struct SGConsentWallRoot: View {
     @ObservedObject var model: SGConsentWallViewModel
 
@@ -224,14 +185,12 @@ struct SGConsentWallRoot: View {
     }
 
     private var page: AnyView {
-        let back = SGCustomerCaptions(self.model.lang)("Consent.Declined.Back")
+        let back = SGCustomerCaptions(self.model.lang)("Consent.Wall.Back")
         switch self.model.page {
         case .consent:
             return AnyView(SGConsentPage(model: self.model))
         case .text:
             return AnyView(SGConsentWallTextPage(model: self.model))
-        case .declined:
-            return AnyView(SGConsentDeclinedPage(model: self.model))
         case .rights:
             return AnyView(SGConsentRightsPage(model: self.model))
         case let .myData(myData):
@@ -244,28 +203,26 @@ struct SGConsentWallRoot: View {
 
 // MARK: - The consent page
 
-/// Top to bottom: the close glyph (prompt only), the title and the account line, the notice, the summary, the
-/// "Consent text" row, the decision block, the "Data & privacy" link. Short enough to fit an iPhone without scrolling.
+/// Top to bottom: the close glyph, the title and the account line, the notice, the summary, the "Consent text" row,
+/// the decision block, the "Data & privacy" link. Short enough to fit an iPhone without scrolling.
 private struct SGConsentPage: View {
     @ObservedObject var model: SGConsentWallViewModel
 
     var body: some View {
         let c = SGCustomerCaptions(self.model.lang)
         return SGCustomerPage(identifier: "zg.consent.page") {
-            if self.model.kind.isPrompt {
-                HStack {
-                    Spacer()
-                    Button(action: self.model.decline) {
-                        Image(systemName: "xmark")
-                            .font(Font.body.weight(.semibold))
-                            .foregroundColor(.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PlainButtonStyle())
-                    .accessibility(label: Text(verbatim: c("Consent.Wall.Decline")))
-                    .accessibility(identifier: "zg.consent.close")
+            HStack {
+                Spacer()
+                Button(action: self.model.decline) {
+                    Image(systemName: "xmark")
+                        .font(Font.body.weight(.semibold))
+                        .foregroundColor(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(PlainButtonStyle())
+                .accessibility(label: Text(verbatim: c("Consent.Wall.Decline")))
+                .accessibility(identifier: "zg.consent.close")
             }
             VStack(alignment: .leading, spacing: 6) {
                 SGCustomerTitle(text: c("Consent.Wall.Title"), identifier: "zg.consent.title")
@@ -275,11 +232,9 @@ private struct SGConsentPage: View {
             }
             SGConsentNoticeView(model: self.model)
             if let text = self.model.text, let age = text.document.ageStatement {
-                #if SG_PAYMENTS
-                SGCustomerParagraph(text: c(sgConsentSummaryKey(mode: self.model.mode, namesSubscription: self.model.namesSubscription)), identifier: "zg.consent.summary")
-                #else
-                SGCustomerParagraph(text: c(sgConsentSummaryKey(mode: self.model.mode, namesSubscription: false)), identifier: "zg.consent.summary")
-                #endif
+                // What agreeing keeps, never a condition of use (App Store Guideline 5.1.1) and no subscription (the
+                // current consent text names none), in every build.
+                SGCustomerParagraph(text: c("Consent.Wall.Summary.Optional"), identifier: "zg.consent.summary")
                 SGConsentTextRow(title: c("DataConsent.ReadText"), identifier: "zg.consent.text", action: self.model.openText)
                 SGConsentDecisionView(model: self.model, ageStatement: age)
             } else {
@@ -290,7 +245,7 @@ private struct SGConsentPage: View {
     }
 }
 
-/// "Consent text ›": a row in the accent colour that opens the full document on the wall's own text page.
+/// "Consent text ›": a row in the accent colour that opens the full document on the prompt's own text page.
 private struct SGConsentTextRow: View {
     let title: String
     let identifier: String
@@ -363,20 +318,18 @@ private struct SGConsentLanguageControl: View {
     }
 }
 
-/// Why the wall is asking again (the notice line) and, after a withdrawal on this device, where its delivery stands.
+/// Why the prompt is asking again (the notice line) and, after a withdrawal on this device, where its delivery stands.
 private struct SGConsentNoticeView: View {
     @ObservedObject var model: SGConsentWallViewModel
 
     var body: some View {
         let c = SGCustomerCaptions(self.model.lang)
-        let notice = self.model.kind.notice
+        let notice = self.model.notice
         let date = SGCustomerSyncFormat.decisionDate(self.model.decidedAt, lang: c.lang)
         let text: Text?
         switch notice {
         case .none:
             text = nil
-        case .deleted:
-            text = Text(verbatim: c("AccountDelete.Done.Title")).bold() + Text(verbatim: "\n" + c("AccountDelete.Done.Text"))
         case .linkEnded:
             text = Text(verbatim: c("Consent.Wall.Notice.LinkEnded"))
         case .reconsent, .operatorChanged:
@@ -481,7 +434,7 @@ private struct SGConsentDecisionView: View {
                         .padding(.leading, 36)
                 }
             }
-            SGCustomerParagraph(text: c(self.model.mode == .required ? "Consent.Wall.ModeNote.Required" : "Consent.Wall.ModeNote.Optional"), font: .footnote, color: .secondary, identifier: "zg.consent.modenote")
+            SGCustomerParagraph(text: c("Consent.Wall.ModeNote.Optional"), font: .footnote, color: .secondary, identifier: "zg.consent.modenote")
             VStack(spacing: 4) {
                 Button(action: self.model.agree) {
                     Text(verbatim: c("Consent.Wall.Agree"))
@@ -528,7 +481,7 @@ private struct SGConsentWallTextPage: View {
     var body: some View {
         let c = SGCustomerCaptions(self.model.lang)
         return SGCustomerPage(identifier: "zg.consent.text.page") {
-            SGCustomerBackButton(back: SGCustomerBack(title: c("Consent.Declined.Back"), identifier: "zg.consent.text.back", action: self.model.backFromText))
+            SGCustomerBackButton(back: SGCustomerBack(title: c("Consent.Wall.Back"), identifier: "zg.consent.text.back", action: self.model.backFromText))
             SGCustomerTitle(text: c("DataConsent.ReadText"))
             SGConsentLanguageControl(model: self.model)
             if let text = self.model.text {
@@ -542,49 +495,7 @@ private struct SGConsentWallTextPage: View {
     }
 }
 
-// MARK: - The decline page and the rights rows (design 40 §5.4)
-
-private struct SGConsentDeclinedPage: View {
-    @ObservedObject var model: SGConsentWallViewModel
-
-    var body: some View {
-        let c = SGCustomerCaptions(self.model.lang)
-        return SGCustomerPage(identifier: "zg.consent.declined") {
-            SGCustomerTitle(text: c("Consent.Declined.Title"))
-            #if SG_PAYMENTS
-            SGCustomerParagraph(text: c(sgConsentDeclinedTextKey(self.model.namesSubscription)))
-            #else
-            SGCustomerParagraph(text: c(sgConsentDeclinedTextKey(false)))
-            #endif
-            // ui-strings §2: Back, Delete, Log out and (Use another account) as rows of the same size and style.
-            SGCustomerSection {
-                SGCustomerRowButton(title: c("Consent.Declined.Back"), identifier: "zg.consent.declined.back", action: self.model.back)
-                SGCustomerRowDivider()
-                SGCustomerRowButton(title: c("Consent.Declined.Delete"), identifier: "zg.consent.rights.delete", action: self.model.openDelete)
-                SGCustomerRowDivider()
-                SGCustomerRowButton(title: c("Consent.Declined.Logout"), identifier: "zg.consent.declined.logout", action: self.model.actions.logout)
-                if self.model.otherAccounts > 0 {
-                    SGCustomerRowDivider()
-                    SGCustomerRowButton(title: c("Consent.Declined.SwitchAccount"), identifier: "zg.consent.declined.switch", action: self.model.actions.switchAccount)
-                }
-            }
-            // The rest of the rights, usable without consenting; the privacy policy as a link row.
-            SGCustomerSection(header: c("Settings.Data.Header")) {
-                SGCustomerRowButton(title: c("DataConsent.MyData"), identifier: "zg.consent.rights.mydata", action: self.model.openMyData)
-                if self.model.canWithdraw {
-                    SGCustomerRowDivider()
-                    SGCustomerRowButton(title: c("DataConsent.Withdraw"), identifier: "zg.consent.rights.withdraw", action: self.model.actions.withdraw)
-                }
-                if let url = self.model.privacyPolicyURL {
-                    SGCustomerRowDivider()
-                    SGCustomerRowButton(title: c("Consent.Declined.PrivacyPolicy"), identifier: "zg.consent.rights.policy", role: .link, action: {
-                        self.model.actions.openURL(url)
-                    })
-                }
-            }
-        }
-    }
-}
+// MARK: - The rights rows (design 40 §5.4)
 
 private struct SGConsentRightsPage: View {
     @ObservedObject var model: SGConsentWallViewModel
@@ -592,7 +503,7 @@ private struct SGConsentRightsPage: View {
     var body: some View {
         let c = SGCustomerCaptions(self.model.lang)
         return SGCustomerPage(identifier: "zg.consent.rights.page") {
-            SGCustomerBackButton(back: SGCustomerBack(title: c("Consent.Declined.Back"), identifier: "zg.consent.rights.back", action: self.model.back))
+            SGCustomerBackButton(back: SGCustomerBack(title: c("Consent.Wall.Back"), identifier: "zg.consent.rights.back", action: self.model.back))
             SGCustomerTitle(text: c("Settings.Data.Header"))
             SGCustomerSection {
                 SGCustomerRowButton(title: c("DataConsent.MyData"), identifier: "zg.consent.rights.mydata", action: self.model.openMyData)

@@ -21,7 +21,7 @@ private enum TestSection: Int32, SGItemListSection {
 private enum TestBool: String {
     case secretVaultEnabled
     case showDeletedMessages
-    case nyStyleSnow
+    case hideStories
     case forceBuiltInMic
 }
 
@@ -130,7 +130,7 @@ private func secondPage(base: Int) -> [Entry] {
         .oneFromManySelector(id: id.count, section: .second, settingName: .translationBackend, text: "Service", value: "Google", enabled: true),
         .disclosure(id: id.count, section: .second, link: .languageSettings, text: "Translate entire chats"),
         .percentageSlider(id: id.count, section: .second, settingName: .stickerSize, value: 100),
-        .toggle(id: id.count, section: .second, settingName: .nyStyleSnow, value: false, text: "Snow", enabled: true),
+        .toggle(id: id.count, section: .second, settingName: .hideStories, value: false, text: "Hide Stories", enabled: true),
     ]
 }
 
@@ -152,7 +152,7 @@ private func translationPage(base: Int) -> [Entry] {
 final class SGItemListUIEntryTagTests: XCTestCase {
     func testTagKeyIsTheCaseNameOfTheSettingOrLink() {
         XCTAssertEqual(vaultToggle(id: 1).tagKey, "secretVaultEnabled")
-        XCTAssertEqual(Entry.toggle(id: 2, section: .first, settingName: .nyStyleSnow, value: false, text: "Snow", enabled: true).tagKey, "nyStyleSnow")
+        XCTAssertEqual(Entry.toggle(id: 2, section: .first, settingName: .hideStories, value: false, text: "Hide Stories", enabled: true).tagKey, "hideStories")
         XCTAssertEqual(chatLockRow(id: 3).tagKey, "chatLock")
         XCTAssertEqual(Entry.disclosure(id: 4, section: .first, link: .languageSettings, text: "Translate").tagKey, "languageSettings")
         XCTAssertEqual(Entry.oneFromManySelector(id: 5, section: .first, settingName: .translationBackend, text: "Service", value: "Google", enabled: true).tagKey, "translationBackend")
@@ -177,7 +177,7 @@ final class SGItemListUIEntryTagTests: XCTestCase {
         let rows: [Entry] = [
             vaultToggle(id: 1),
             chatLockRow(id: 2),
-            .toggle(id: 3, section: .first, settingName: .nyStyleSnow, value: false, text: "Snow", enabled: true),
+            .toggle(id: 3, section: .first, settingName: .hideStories, value: false, text: "Hide Stories", enabled: true),
             .disclosure(id: 4, section: .first, link: .languageSettings, text: "Translate"),
             .oneFromManySelector(id: 5, section: .first, settingName: .translationBackend, text: "Service", value: "Google", enabled: true),
             .percentageSlider(id: 6, section: .first, settingName: .stickerSize, value: 100),
@@ -205,7 +205,7 @@ final class SGItemListUIEntryTagTests: XCTestCase {
         XCTAssertFalse(chatLockRow(id: 2, isNew: false).isNew)
         let plainRows: [Entry] = [
             .header(id: 1, section: .first, text: "HEADER", badge: "3"),
-            .toggle(id: 2, section: .first, settingName: .nyStyleSnow, value: true, text: "Snow", enabled: true),
+            .toggle(id: 2, section: .first, settingName: .hideStories, value: true, text: "Hide Stories", enabled: true),
             .notice(id: 3, section: .first, text: "notice"),
             .oneFromManySelector(id: 4, section: .first, settingName: .translationBackend, text: "Service", value: "Google", enabled: true),
             .percentageSlider(id: 5, section: .first, settingName: .stickerSize, value: 100),

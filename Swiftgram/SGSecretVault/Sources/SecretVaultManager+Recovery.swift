@@ -1,50 +1,11 @@
 import Foundation
 import Postbox
-import SGChatLock
-import SGSimpleSettings
 import SGProtectedStore
 
-/// How the chat-list search may treat what the user types while the secret-code reveal is on (audit #27 /
-/// #73 / #89).
-public enum SecretVaultSecretCodeMode: Equatable {
-    /// The secret code is off: the search behaves exactly like Telegram's.
-    case off
-    /// A vault credential can be checked: candidates are verified (throttled) and a match reveals the vault.
-    case armed
-    /// The credential cannot be checked right now (restored device, recovery pending, unreadable state):
-    /// candidate text is HELD locally and never verified — and above all never sent to the server as a search
-    /// query, which is exactly how the vault PIN leaked after a migration (audit #73).
-    case holdOnly
-}
-
 public extension SecretVaultManager {
-    /// Recomputed on every call (the underlying state is uncached and may change between keystrokes).
-    /// Both inputs it starts from — the user's intent (`secretVaultUseSecretCode`, `secretVaultEnabled`) —
-    /// live in the app-group defaults and therefore SURVIVE a restore, so a migrated device lands in
-    /// `.holdOnly`, never in `.off`.
-    var secretCodeMode: SecretVaultSecretCodeMode {
-        let store = SGProtectedStore.shared
-        guard SGSimpleSettings.shared.secretVaultUseSecretCode, store.isVaultFeatureEnabled else {
-            return .off
-        }
-        if !store.recovery.intersection(.vaultAny).isEmpty {
-            return .holdOnly
-        }
-        if !store.isMembershipKnown {
-            // The shared state cannot be read: revealing (or releasing the text) would be a guess either way.
-            return .holdOnly
-        }
-        switch ChatPincodeManager.shared.vaultCredentialHealth() {
-        case .ready:
-            return .armed
-        case .absent, .unreadable, .unverifiable:
-            return .holdOnly
-        }
-    }
-
     /// The vault may be opened and changed: it is active AND no vault-side recovery is pending. Every
-    /// mutating or revealing entry point (context menu "Add to Vault", the vault list, the reveal gesture)
-    /// asks this instead of `isActive`.
+    /// mutating or revealing entry point (context menu "Add to Vault", the vault list, the Settings
+    /// "Open Secret Vault" row, the title hold) asks this instead of `isActive`.
     var isOperable: Bool {
         return self.isActive && SGProtectedStore.shared.recovery.intersection(.vaultAny).isEmpty
     }

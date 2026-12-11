@@ -1,3 +1,8 @@
+// MARK: Zenlygram — the fork's debug menu ("Zenlygram Debug") exists in a debug build only: it is linked there only
+// (Swiftgram/SGDebugUI/debug_ui.bzl), every entry point is compiled under `#if DEBUG`, and this whole file is too — a
+// release build that linked the module by mistake would still get none of it. The two switches it writes
+// (`forceSystemSharing`, `legacyNotificationsFix`) and their readers are debug-build-only as well.
+#if DEBUG
 import Foundation
 import UniformTypeIdentifiers
 import SGItemListUI
@@ -34,13 +39,11 @@ private enum SGDebugControllerSection: Int32, SGItemListSection {
 
 private enum SGDebugDisclosureLink: String {
     case sessionBackupManager
-    case messageFilter
 }
 
 private enum SGDebugActions: String {
     case flexing
     case fileManager
-    case clearRegDateCache
     case clearOutgoingTranslationLanguageCache
     #if SG_PAYMENTS
     case restorePurchases
@@ -52,15 +55,17 @@ private enum SGDebugActions: String {
 private enum SGDebugToggles: String {
     case forceImmediateShareSheet
     case legacyNotificationsFix
-    case inputToolbar
 }
 
 
-private enum SGDebugOneFromManySetting: String {
-    case pinnedMessageNotifications
-    case mentionsAndRepliesNotifications
-    /// Zenlygram — the QA override of the app-update decision (update_policy_spec §4h).
+// Zenlygram — the menu's only one-from-many row is the app-update QA override; without it the enum is caseless
+// (`SGItemListArguments` is generic over it), like `SGProToggles` in SGProUI.
+private enum SGDebugOneFromManySetting: Hashable {
+    #if SG_APP_UPDATE_DEBUG_OVERRIDE
+    /// Zenlygram — the QA override of the app-update decision (update_policy_spec §4h): debug builds of a
+    /// non-store configuration only.
     case appUpdateOverride
+    #endif
 }
 
 private typealias SGDebugControllerEntry = SGItemListUIEntry<SGDebugControllerSection, SGDebugToggles, AnyHashable, SGDebugOneFromManySetting, SGDebugDisclosureLink, SGDebugActions>
@@ -74,14 +79,14 @@ private func SGDebugControllerEntries(presentationData: PresentationData) -> [SG
     entries.append(.action(id: id.count, section: .base, actionType: .fileManager, text: "FileManager", kind: .generic))
     #endif
 
-    entries.append(.action(id: id.count, section: .base, actionType: .clearRegDateCache, text: "Clear Regdate cache", kind: .generic))
     entries.append(.action(id: id.count, section: .base, actionType: .clearOutgoingTranslationLanguageCache, text: "Clear Outgoing Translation cache", kind: .generic))
     entries.append(.toggle(id: id.count, section: .base, settingName: .forceImmediateShareSheet, value: SGSimpleSettings.shared.forceSystemSharing, text: "Force System Share Sheet", enabled: true))
     // MARK: Zenlygram — the QA override of the app-update decision (update_policy_spec §4h): none / remind / block.
-    // Compiled into non-store builds only (`SG_APP_UPDATE_DEBUG_OVERRIDE`, from the build configuration's
-    // `is_appstore_build` — Swiftgram/SGAppUpdate/debug_override.bzl); the runtime guard is the belt, and the
-    // presenter ignores the value in a store build too. It replaces the decision only and never writes a signed
-    // policy. `SGSimpleSettings.appUpdateDebugOverride` documents the `defaults write` form.
+    // Compiled into debug builds of a non-store configuration only (`SG_APP_UPDATE_DEBUG_OVERRIDE`, from the
+    // compilation mode and the build configuration's `is_appstore_build` — Swiftgram/SGAppUpdate/debug_override.bzl);
+    // the runtime guard is the belt, and the presenter ignores the value in a store build too. It replaces the
+    // decision only and never writes a signed policy. `SGSimpleSettings.appUpdateDebugOverride` documents the
+    // `defaults write` form.
     #if SG_APP_UPDATE_DEBUG_OVERRIDE
     if !GlobalExperimentalSettings.isAppStoreBuild {
         entries.append(.oneFromManySelector(id: id.count, section: .base, settingName: .appUpdateOverride, text: "App update override", value: SGSimpleSettings.shared.appUpdateDebugOverride, enabled: true))
@@ -92,10 +97,8 @@ private func SGDebugControllerEntries(presentationData: PresentationData) -> [SG
     entries.append(.action(id: id.count, section: .base, actionType: .restorePurchases, text: "PayWall.RestorePurchases".i18n(presentationData.strings.baseLanguageCode), kind: .generic))
     #if DEBUG
     entries.append(.action(id: id.count, section: .base, actionType: .setIAP, text: "Set Pro", kind: .generic))
-    // MARK: Zenlygram — DEBUG only (design §8.3 item 16). It used to ship in RELEASE and to force
-    // `status = SGStatus.default.status`, which is now a no-op: `SGStatus` is upstream Swiftgram's
-    // own Pro flag and is permanently clamped to Pro here. Zenlygram Pro is `SGEntitlement`, and a
-    // subscription cannot be reset from the device anyway — the App Store owns
+    // MARK: Zenlygram — DEBUG only (design §8.3 item 16). Zenlygram Pro is `SGEntitlement`, and a
+    // subscription cannot be reset from the device — the App Store owns
     // `Transaction.currentEntitlements`. What this row does reset is the LOCAL purchase-flow state.
     entries.append(.action(id: id.count, section: .base, actionType: .resetIAP, text: "Reset purchase state", kind: .destructive))
     #endif
@@ -122,34 +125,27 @@ public func sgDebugController(context: AccountContext) -> ViewController {
             case .legacyNotificationsFix:
                 SGSimpleSettings.shared.legacyNotificationsFix = value
                 SGSimpleSettings.shared.synchronizeShared()
-            case .inputToolbar:
-                SGSimpleSettings.shared.inputToolbar = value
         }
     }, setOneFromManyValue: { setting in
+        #if SG_APP_UPDATE_DEBUG_OVERRIDE
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         let actionSheet = ActionSheetController(presentationData: presentationData)
-        var items: [ActionSheetItem] = []
+        let items: [ActionSheetItem]
 
         switch setting {
         case .appUpdateOverride:
             // Zenlygram — none: the signed policy decides; remind: one "Update available" alert per launch; block: the
             // full-screen "Update required" overlay (update_policy_spec §4h). The presenter re-decides at once — through
             // its own override hook, not `decisionDidChange`: an adopted signed policy never offers the reminder
-            // mid-session, a QA override does. Non-store builds only (the row above is compiled out with it).
-            #if SG_APP_UPDATE_DEBUG_OVERRIDE
-            for value in SGAppUpdateDebugOverride.allCases {
-                items.append(ActionSheetButtonItem(title: value.rawValue, color: .accent, action: { [weak actionSheet] in
+            // mid-session, a QA override does. Debug non-store builds only (the row above is compiled out with it).
+            items = SGAppUpdateDebugOverride.allCases.map { value -> ActionSheetItem in
+                return ActionSheetButtonItem(title: value.rawValue, color: .accent, action: { [weak actionSheet] in
                     actionSheet?.dismissAnimated()
                     SGSimpleSettings.shared.appUpdateDebugOverride = value.rawValue
                     SGAppUpdate.shared.debugOverrideDidChange()
                     simplePromise.set(true)
-                }))
+                })
             }
-            #else
-            break
-            #endif
-        case .pinnedMessageNotifications, .mentionsAndRepliesNotifications:
-            break
         }
 
         actionSheet.setItemGroups([ActionSheetItemGroup(items: items), ActionSheetItemGroup(items: [
@@ -158,26 +154,11 @@ public func sgDebugController(context: AccountContext) -> ViewController {
             })
         ])])
         presentControllerImpl?(actionSheet, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
+        #endif
     }, openDisclosureLink: { _ in
     }, action: { actionType in
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
         switch actionType {
-            case .clearRegDateCache:
-                SGLogger.shared.log("SGDebug", "Regdate cache cleanup init")
-                
-                /*
-                let spinner = OverlayStatusController(theme: presentationData.theme, type: .loading(cancelled: nil))
-
-                presentControllerImpl?(spinner, nil)
-                */
-                SGSimpleSettings.shared.regDateCache.drop()
-                SGLogger.shared.log("SGDebug", "Regdate cache cleanup succesfull")
-                presentControllerImpl?(okUndoController("OK: Regdate cache cleaned", presentationData), nil)
-                /*
-                Queue.mainQueue().async() { [weak spinner] in
-                    spinner?.dismiss()
-                }
-                */
             case .clearOutgoingTranslationLanguageCache:
                 SGLogger.shared.log("SGDebug", "Outgoing translation language cache cleanup init")
                 SGSimpleSettings.shared.outgoingLanguageTranslation.drop()
@@ -272,8 +253,9 @@ public func sgDebugController(context: AccountContext) -> ViewController {
     }
     // Workaround
     let _ = pushControllerImpl
-    
+
     return controller
 }
+#endif
 
 

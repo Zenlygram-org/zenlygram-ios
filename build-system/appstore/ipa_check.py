@@ -49,17 +49,72 @@ Checks (each printed as ok / FAIL):
              engine   no name of Zenlygram's own purchase engine in any Mach-O (PURCHASE_ENGINE_NAMES): the wire,
                       storage, caption and analytics names of the monetization policy, the trial, the App Store
                       purchase requests, the StoreKit snapshot, the Apple ledger, the attach outbox, the local
-                      grace and the Tasks sponsor proof, and the type and member names that carry them — all
-                      compiled only under SG_PAYMENTS; searched as bytes and, for the short ones, as Swift
-                      short-string immediates
+                      grace, the Tasks sponsor proof, the entitlement's gate, decision and mirror, the claims that
+                      say what an account may use, and the server's push channel (the APNs token sent to it and
+                      its silent refresh hint), and the type and member names that carry them — all compiled
+                      only under SG_PAYMENTS; searched as bytes and, for the short ones, as Swift short-string
+                      immediates
   consent  texts    (only for a configuration that sells nothing) every SGCustomerSyncResources.bundle holds the
                     current consent text alone: consent/ is exactly manifest.json + v<current>/{uz,ru,en}.md, the
                     manifest lists that one version (current_version = min_valid_version) with the vendored
                     entry, each text is byte for byte the vendored one and names no subscription wording
                     (CONSENT_PURCHASE_WORDING) — versions 1 and 2 describe Zenlygram Pro and the purchase flows
                     (//Swiftgram/SGCustomerSync:SGCustomerSyncResourcesCurrentText, owner decision 2026-12-06)
-           mode     (every configuration) the sg_config embedded in the binaries carries the configuration's
-                    consent_mode, and only that one (none when the configuration has none: the app reads required)
+           mode     (every configuration) the app has one consent mode, optional: the configuration's consent_mode is
+                    "optional" or absent, and the sg_config embedded in the binaries carries that one and no other
+                    (none when the configuration has none: the app then reads optional)
+           one mode (every configuration) the removed "consent required" mode ships nothing: no string table holds a
+                    Consent.Declined.* key or another key of that mode (REMOVED_CONSENT_KEYS), and no Mach-O names
+                    one of them, the decline page's type or its zg.consent.declined identifiers
+  removed  (every configuration) the seasonal New Year effects removed on 2026-12-10 ship nothing: no string table holds a
+           Settings.NY.* key, no Assets.car the SGSnowflake image, and no Mach-O one of HOLIDAY_EFFECTS_NAMES (the
+           wallpaper overlay node, the settings keys and accessor, the style enum, the web-settings field, the image
+           name), as bytes or as a Swift short-string immediate
+           (every configuration) the client-side story stealth mode removed on 2026-12-10 ships nothing: no string
+           table holds a Settings.Stories.StealthMode* key and no Mach-O one of STORY_STEALTH_NAMES (the settings
+           keys and their accessor, the web-settings field, the key prefix)
+           (every configuration) Swiftgram's remote settings removed on 2026-12-10 ship nothing: no Mach-O names one
+           of SWIFTGRAM_REMOTE_SETTINGS_NAMES (the stubbed back end and its log lines, the web-settings and
+           GitHub-settings records, the remote announcements, the web-app address and its close hooks, the DeviceCheck
+           token generator, upstream Swiftgram's host, the strings download, the registration-date estimate, the
+           gallery's Telescope), as bytes or as a Swift short-string immediate
+           (a release build) the app-update policy's QA override ships nothing: no Mach-O names one of
+           APP_UPDATE_OVERRIDE_NAMES (its defaults key, its Debug Settings case, the presenter's hook) — it is compiled
+           into debug builds of a non-store configuration only
+           (every configuration) upstream Swiftgram's Pro tier removed on 2026-12-10/11 ships nothing: no string table
+           holds one of its keys (SWIFTGRAM_PRO_TIER_KEYS / _KEY_PREFIXES: the keyword filter's, the toolbar's, the
+           badge's, the notification filter's, the "Telegram Premium is not available for purchase" and "You don't need
+           Premium" stand-ins), no Assets.car one of the seven badge images, and no Mach-O one of
+           SWIFTGRAM_PRO_TIER_NAMES (the tier, its primary account, SGIQTP, the toolbar, the keyword filter, the badge,
+           the pinned-message and mention/reply notification filter, the stand-ins), as bytes or as a Swift short-string
+           immediate
+           (a release build) the fork's debug UI, compiled into a debug build only since 2026-12-10, ships nothing: no
+           string table holds DataConsent.ResetDebug and no Mach-O one of DEBUG_UI_NAMES (the "Zenlygram Debug" menu,
+           SGDebugUI, and its row in Telegram's debug controller, the "Send Zenlygram Logs" row, the Data & consent reset
+           row, the menu's two switches and the empty-notification placeholder one of them switched, FLEX), as bytes or
+           as a Swift short-string immediate
+           (every configuration) the hosting-view patch of the fork's SwiftUI screens, replaced by public API on
+           2026-12-10, ships nothing: no Mach-O names one of HOSTING_SAFE_AREA_PATCH_NAMES (the Caesar-shifted class-name
+           suffix, its decoded form, the patch's method and argument names), as bytes or as a Swift short-string
+           immediate
+           (every configuration) the Secret Vault's "Reveal with a secret code" mode removed on 2026-12-10 ships nothing:
+           no string table holds a key under SECRET_VAULT_CODE_KEY_PREFIXES or one of SECRET_VAULT_CODE_TEXTS (the switch,
+           its notice, the decoy "Search on Telegram is unavailable" toast; en, ru, uz) as any key's value, and no Mach-O
+           carries one of those texts or one of SECRET_VAULT_CODE_NAMES (the code gate, the mode, the chat-list search's
+           hooks and hold, SearchUI's return-key hook, the setting, the paused row, the credential-length hint), as bytes
+           or as a Swift short-string immediate
+           (every configuration) no text of a feature removed on 2026-12-10 ships under any key or as a literal: no string
+           table value and no Mach-O carries one of REMOVED_FEATURE_TEXTS (the New Year effects' header and notice, the
+           story stealth mode's description, the debug UI's consent reset caption, the "consent required" mode's
+           summary and sentences, the Premium stand-in; any case, any of eleven apostrophes)
+  fonts    (every configuration) no font Apple provides with its systems is bundled (ITMS-91198; the SF Camera fonts,
+           bundled as AremacFS-*.otf up to 6764, were removed on 2026-12-10): every font file of the bundle (by suffix,
+           and any other file that reads as an sfnt font or a collection) has a readable name table, no record of it
+           names Apple ("Apple Inc." / "Apple Computer") or a San Francisco family (SF Pro, SF Compact, SF Mono, SF
+           Camera, .SFUI … in the names of the font) and its OS/2 vendor id is not APPL; every UIAppFonts entry is a
+           file of its bundle; no Mach-O names the removed SF Camera lookup (SF_CAMERA_NAMES: the shifted and the plain
+           family name, the backwards file name), as bytes or as a Swift short-string immediate. latinmodern-math.otf
+           passes
 """
 
 import argparse
@@ -265,10 +320,12 @@ def configuration_sg_config(cfg):
 
 # ---- A build that sells nothing (Guideline 5.6) --------------------------------------------------------------------
 
-# The fork's purchase modules. A token counts when no letter precedes it, whatever follows: the module context
-# descriptor's C string "SGIAP", the mangled "5SGIAP12SGIAPManagerC", a #fileID "SGPayWall/…", a type name
-# "SGPayWallStatusScreen" and a resource name "SGPayWallAssets" all match; "MSGIAPx" does not.
-PAYMENT_MODULE_PATTERN = re.compile(rb'(?<![A-Za-z])(SGIAP|SGPayWall|SGProUI)')
+# The fork's purchase modules, and the Keychain store of SGProUI's Accounts Backup (SGKeychainBackupManager: build 6764
+# linked it into every build and swept its items at launch with no screen to show them; 5.6 round 4). A token counts
+# when no letter precedes it, whatever follows: the module context descriptor's C string "SGIAP", the mangled
+# "5SGIAP12SGIAPManagerC", a #fileID "SGPayWall/…", a type name "SGPayWallStatusScreen" and a resource name
+# "SGPayWallAssets" all match; "MSGIAPx" does not.
+PAYMENT_MODULE_PATTERN = re.compile(rb'(?<![A-Za-z])(SGIAP|SGPayWall|SGProUI|SGKeychainBackupManager)')
 # The .strings keys the purchase code owns. `Settings.Pro` ends at a dot or the key's end, so the Profiles keys
 # (Settings.Profiles.Header) are not caught.
 PAYMENT_STRING_KEY = re.compile(r'^(PayWall\.|IAP\.|Settings\.Pro(\.|$))')
@@ -307,12 +364,18 @@ FORBIDDEN_LITERALS = (
 
 # Zenlygram's own purchase engine, by name (App Store Guideline 5.6). The monetization policy (the server's free /
 # paid switch), the trial, the App Store purchase requests, the StoreKit snapshot, the Apple provenance ledger, the
-# attach outbox, the local grace, the Tasks sponsor proof, the purchase analytics and the subscription rows are
-# compiled only under SG_PAYMENTS (Swiftgram/SGEntitlement, SGCustomerSync, SGTasks, SGSettingsCatalog, SGSettingsUI, SGConfig), so a
-# payments-off binary holds none of these names — not in a string section, not in Swift reflection metadata, not
-# in a symbol name, and not as a Swift short-string immediate. Upstream Telegram's own Premium / Stars code uses
-# none of them (checked against a payments-off release build when the list was written). Plain byte needles; the
-# two that need a boundary are regular expressions (PURCHASE_ENGINE_PATTERNS).
+# attach outbox, the local grace, the Tasks sponsor proof, the purchase analytics, the subscription rows, and the
+# entitlement's gate with its server channel (the capability vocabulary, the evaluated decision and its mirror, the
+# claims that say what an account may use, the GET of the entitlement, the APNs token sent to our server and the
+# silent refresh hint, and the Postbox replay's retained-history capture flag — 2026-12-10/11, 5.6 round 4) are
+# compiled only under SG_PAYMENTS (Swiftgram/SGEntitlement, SGEntitlementUI, SGCustomerSync, SGTasks, SGSettingsCatalog,
+# SGSettingsUI, SGChatLockFlows, SGSimpleSettings, ChatListUI, TelegramCore, TelegramUI, the Notification Service,
+# SGConfig), so a payments-off binary holds none of these names — not in a string section, not in Swift reflection
+# metadata, not in a symbol name, and not as a Swift short-string immediate. Such a binary
+# keeps the linked session alone (bind, rotation without a push token, logout) and reads a token only as that
+# session's record (iss, sub, tgid, dev, iat, exp, jti, ver). Upstream Telegram's own Premium / Stars code uses none
+# of them (checked against a payments-off release build when the list was written). Plain byte needles; the two that
+# need a boundary are regular expressions (PURCHASE_ENGINE_PATTERNS).
 PURCHASE_ENGINE_NAMES = (
     # the monetization policy: its endpoint, media types, audience and slot
     '/v1/monetization', 'zenlygram.monetization', 'zenlygram-monetization', 'zg.ent.policy.v1',
@@ -326,19 +389,32 @@ PURCHASE_ENGINE_NAMES = (
     'apple_transaction_invalid', 'apple_temporarily_unavailable',
     # what the purchase code stores
     'zg.ent.storekit.v1', 'zg.ent.apple.provenance', 'apple.outbox.v1', 'grace.firstlaunch.v1', 'grace.firstpaid.v1',
-    # its captions
+    # its captions, and the paywall's "iOS update required" (StoreKit 2 needs iOS 15; build 6764 still carried it as an
+    # unreachable stand-in for the paywall of upstream Swiftgram's Pro app icons, removed 2026-12-10)
     'Entitlement.Message.SubscriptionEnded', 'Entitlement.Message.PaidModeNotice',
     'Entitlement.Message.ReconnectToRestore', 'Entitlement.Message.Trial', 'Entitlement.Message.PurchaseNeedsHelp',
-    'Entitlement.Message.NotLinked',
+    'Entitlement.Message.NotLinked', 'Entitlement.Message.UpdateTheApp', 'Common.UpdateOS',
     # the purchase analytics
     'pro.screen_view', 'pro.plan_select', 'pro.purchase_', 'pro.trial_start', 'zg.paywall',
     # the build configuration's purchase pair (Make.py leaves both out of a payments-off sg_config)
     'apple_backend_enabled',
     # the Tasks sponsor proof: another signed-in account's genuine grant sent beside a list / task create — its body
     # field, its type (build 6760 still carried both) and the member that picks it (internal: a debug build names it).
-    # Not `account_ent` / `account_until`: every build decodes them from its own token (SGEntitlementClaims), and not
-    # `creationProof`: SGTasks' batch reserve (`creationProofReserve`) is in every build
+    # Not `creationProof`: SGTasks' batch reserve (`creationProofReserve`) is in every build
     'creation_proof', 'SGTasksCreationProof', 'tasksCreationProof',
+    # the entitlement's gate (build 6764 still carried it, always allowing): the capability vocabulary, the gated and
+    # ungated actions, the gate's answer, the evaluated decision and where it came from, the mirror for the extensions
+    # (its type and its defaults key) and the capture flag mirrored from it — the reduction, and the App Group key and
+    # setting the Postbox replay read (SGSimpleSettings and TelegramCore compile them only under SG_PAYMENTS)
+    'SGEntitlementGatedAction', 'SGEntitlementUnrestrictedAction', 'SGEntitlementCapability', 'GateResult',
+    'refusedByThisBuild', 'SGEntitlementDegradedReason', 'SGEntitlementEvaluator', 'freeAccess', 'SGEntitlementMirrorStore',
+    'zg.ent.mirror', 'retainedHistoryCaptureBlockedFlag', 'SGEntitlementRetainedHistoryCapture', 'editHistoryCaptureBlocked',
+    # what a token says an account may use (a payments-off build decodes only the session's identity from it)
+    'grace_days', 'account_ent', 'account_until', 'SGEntitlementAccountGrant',
+    # the server's channel to the app: the APNs token sent to our server and its receipt in the session item, the
+    # silent refresh hint, and the assertion exchange only Lenta (a build that sells) calls
+    'push_token', 'pushTokenDigest', 'isRefreshPush', 'handleSilentPush', 'SGEntitlementPushRefresh',
+    'SGEntitlementPushTelemetry', 'featureAssertion',
     # the types
     'SGEntitlementStoreKit', 'SGEntitlementLocalGrace', 'SGEntitlementPaidModeMark', 'SGEntitlementApple',
     'SGEntitlementOutbox', 'SGEntitlementPolicyMode', 'SGEntitlementPolicyVerifier', 'SGEntitlementPolicyState',
@@ -587,8 +663,8 @@ def find_purchase_engine_names(data, code_strings):
     return hits
 
 
-def read_strings_table(path):
-    """The keys of a .strings / .stringsdict file (binary, XML or old-style text plist), or None when unreadable."""
+def read_strings_entries(path):
+    """A .strings / .stringsdict file (binary, XML or old-style text plist) as its dictionary, or None when unreadable."""
     with open(path, 'rb') as f:
         raw = f.read()
     try:
@@ -601,7 +677,25 @@ def read_strings_table(path):
             table = plistlib.loads(proc.stdout)
         except Exception:
             return None
-    return list(table.keys()) if isinstance(table, dict) else None
+    return table if isinstance(table, dict) else None
+
+
+def read_strings_table(path):
+    """The keys of a .strings / .stringsdict file (binary, XML or old-style text plist), or None when unreadable."""
+    table = read_strings_entries(path)
+    return list(table.keys()) if table is not None else None
+
+
+def strings_texts(value):
+    """Every text of a string table's value: the string itself, or each string inside a .stringsdict entry."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from strings_texts(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from strings_texts(item)
 
 
 def asset_catalog_names(car):
@@ -662,7 +756,7 @@ def check_no_payments(report, app):
     notes = ['{} ({})'.format(name, ', '.join(mods)) for name, mods in sorted(module_hits.items())]
     if named_paths:
         notes.append('bundle paths ' + ', '.join(named_paths[:5]) + (' …' if len(named_paths) > 5 else ''))
-    report.check('payments', bool(binaries) and not notes, 'no SGIAP / SGPayWall / SGProUI module or symbol in {} Mach-O binaries'.format(len(binaries))
+    report.check('payments', bool(binaries) and not notes, 'no SGIAP / SGPayWall / SGProUI / SGKeychainBackupManager module or symbol in {} Mach-O binaries'.format(len(binaries))
                  if not notes else 'purchase modules in the binary: ' + '; '.join(notes) + ' — a build without payments must not link them')
 
     foreign = [name for name, upstream in storekit_links if not upstream]
@@ -725,7 +819,7 @@ def check_no_payments(report, app):
              for name, hits in sorted(engine_hits.items())]
     report.check('payments', not notes, "no name of Zenlygram's purchase engine in the binaries ({} names: the monetization policy, the trial, "
                  'the App Store purchase requests, StoreKit snapshot, Apple ledger, attach outbox, local grace, Tasks sponsor proof, '
-                 'purchase analytics)'.format(
+                 'purchase analytics, the entitlement gate and its push)'.format(
                      len(PURCHASE_ENGINE_NAMES) + len(PURCHASE_ENGINE_PATTERNS))
                  if not notes else 'purchase-engine names in the binary: ' + '; '.join(notes) + ' — they compile only under SG_PAYMENTS')
 
@@ -849,6 +943,25 @@ CONSENT_SOURCE = os.path.join(ROOT, 'Swiftgram', 'SGCustomerSync', 'Resources', 
 CONSENT_PURCHASE_WORDING = ('Zenlygram Pro', 'ZenlyPayBot', 'free or paid', 'subscri', 'подписк', 'obuna')
 # sg_config as BuildConfig embeds it (a JSON C string): its consent_mode, whatever the value.
 CONSENT_MODE_PATTERN = re.compile(rb'"consent_mode"\s*:\s*"([^"\x00]{0,32})"')
+# The app's one consent mode (2026-12-10): the "consent required" mode, its blocking wall, its decline page and their
+# copy were removed, so a configuration names this mode or none (BuildConfiguration.CONSENT_MODES).
+CONSENT_MODE = 'optional'
+# The keys of the removed mode, matched whole (Consent.Wall.Summary is not Consent.Wall.Summary.Optional, which stays):
+# its mode note, its summaries (with and without the subscription), its withdraw sentence and the paywall's Link
+# notice for it. Every Consent.Declined.* key went with the decline page (its Back caption is Consent.Wall.Back now).
+REMOVED_CONSENT_KEYS = (
+    'Consent.Wall.ModeNote.Required',
+    'Consent.Wall.Summary',
+    'Consent.Wall.Summary.Free',
+    'DataConsent.Withdraw.Required',
+    'PayWall.LinkAccount.Notice.Required',
+)
+REMOVED_CONSENT_KEY_PREFIX = 'Consent.Declined.'
+# In a Mach-O, besides the keys: the decline page's type and its accessibility identifiers (zg.consent.declined,
+# .back, .logout, .switch). Every needle is longer than 15 bytes, so it is never a Swift short-string immediate.
+REMOVED_CONSENT_NAMES = (REMOVED_CONSENT_KEY_PREFIX, 'SGConsentDeclinedPage', 'zg.consent.declined')
+# What may follow a key inside a longer key: a key ends where none of these follows.
+STRING_KEY_CHARACTERS = frozenset(b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._')
 
 
 def read_json_file(path):
@@ -934,8 +1047,13 @@ def check_consent_texts(report, app):
 
 
 def check_consent_mode(report, app, sg_config):
-    """The consent mode the binary embeds is the configuration's (owner decision 2026-12-06: optional for 6761)."""
+    """The app has one consent mode, optional (2026-12-10): the configuration names it or none, and the binary embeds
+    the configuration's consent_mode and no other."""
     configured = sg_config.get('consent_mode')
+    if configured is not None and configured != CONSENT_MODE:
+        report.check('consent', False, 'the configuration says consent_mode {!r}: the app has one consent mode, {} (or none)'.format(
+            configured, CONSENT_MODE))
+        return
     found = {}
     for path in bundle_binaries(app):
         with open(path, 'rb') as f:
@@ -945,9 +1063,841 @@ def check_consent_mode(report, app, sg_config):
     expected = {configured} if isinstance(configured, str) else set()
     where = '; '.join('{} in {}'.format(mode, ', '.join(sorted(names))) for mode, names in sorted(found.items()))
     report.check('consent', set(found) == expected,
-                 'embedded sg_config consent_mode = {} (configuration: {})'.format(where or 'none', configured if configured is not None else 'none — the app reads required')
+                 'embedded sg_config consent_mode = {} (configuration: {})'.format(where or 'none', configured if configured is not None else 'none — the app reads optional')
                  if set(found) == expected else 'embedded consent_mode {} but the configuration says {}'.format(
                      where or 'none', configured if configured is not None else 'none'))
+
+
+def removed_consent_names(data):
+    """Which removed consent keys and names a binary carries: a REMOVED_CONSENT_KEYS key only where it ends (not as
+    the start of a kept key), a REMOVED_CONSENT_NAMES name anywhere."""
+    hits = set()
+    for key in REMOVED_CONSENT_KEYS:
+        needle = key.encode('ascii')
+        at = data.find(needle)
+        while at >= 0:
+            end = at + len(needle)
+            if end >= len(data) or data[end] not in STRING_KEY_CHARACTERS:
+                hits.add(key)
+                break
+            at = data.find(needle, at + 1)
+    for name in REMOVED_CONSENT_NAMES:
+        if data.find(name.encode('ascii')) >= 0:
+            hits.add(name)
+    return hits
+
+
+def check_consent_one_mode(report, app):
+    """The removed "consent required" mode ships nothing (every configuration): no string table holds one of its keys
+    and no Mach-O names one of them, the decline page or its identifiers."""
+    rel = lambda path: os.path.relpath(path, app)
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    unreadable, keyed = [], {}
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and (k in REMOVED_CONSENT_KEYS or k.startswith(REMOVED_CONSENT_KEY_PREFIX)))
+        if bad:
+            keyed[rel(path)] = bad
+    binaries = bundle_binaries(app)
+    named = {}
+    for path in binaries:
+        with open(path, 'rb') as f:
+            hits = removed_consent_names(f.read())
+        if hits:
+            named[os.path.basename(path)] = sorted(hits)
+    notes = ['{}: {}'.format(path, ', '.join(keys)) for path, keys in sorted(keyed.items())]
+    notes += ['{} names {}'.format(name, ', '.join(hits)) for name, hits in sorted(named.items())]
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not binaries:
+        notes.append('no Mach-O binary found')
+    report.check('consent', not notes, 'one consent mode: no key of the removed "consent required" mode in {} string tables, none named in {} Mach-O binaries'.format(
+        len(tables), len(binaries))
+                 if not notes else 'the removed "consent required" mode ships: ' + '; '.join(notes))
+
+
+# The seasonal New Year effects inherited from Swiftgram (snow or lightning over the chat wallpaper, a "HOLIDAY EFFECTS"
+# block under "Available for a limited time only!"), removed on 2026-12-10 (5.6 round 4): build 6764 carried them dormant
+# behind `canUseNY`, a switch only upstream Swiftgram's server ever set. Nothing of them ships now: no string table keeps
+# a Settings.NY.* key, no Assets.car the snowflake image, and no Mach-O one of their names — the wallpaper overlay node,
+# the settings keys and their accessor, the style enum, the web-settings field and the image name (a Swift short string
+# in an optimized build). NYStyle, nyStyle and nyAvailable count only with no letter in front: `TooManyStyles` (an
+# upstream caption key) and `anyAvailable` are not theirs. (label, pattern)
+HOLIDAY_EFFECTS_KEY_PREFIX = 'Settings.NY.'
+HOLIDAY_EFFECTS_IMAGE = 'SGSnowflake'
+HOLIDAY_EFFECTS_NAMES = (
+    ('WallpaperNYNode', re.compile(rb'WallpaperNYNode')),
+    ('Settings.NY.', re.compile(rb'Settings\.NY\.')),
+    ('canUseNY', re.compile(rb'canUseNY')),
+    ('isNYEnabled', re.compile(rb'isNYEnabled')),
+    ('NYStyle', re.compile(rb'(?<![A-Za-z])NYStyle')),
+    ('nyStyle', re.compile(rb'(?<![A-Za-z])nyStyle')),
+    ('nyAvailable', re.compile(rb'(?<![A-Za-z])nyAvailable')),
+    ('SGSnowflake', re.compile(rb'SGSnowflake')),
+)
+
+
+def find_holiday_effects_names(data, code_strings):
+    """Which HOLIDAY_EFFECTS_NAMES a binary carries: label -> 'bytes' / 'Swift short-string immediate'."""
+    hits = {}
+    for label, pattern in HOLIDAY_EFFECTS_NAMES:
+        if pattern.search(data):
+            hits[label] = 'bytes'
+        elif any(pattern.search(text) for text in code_strings):
+            hits[label] = 'Swift short-string immediate'
+    return hits
+
+
+def check_no_holiday_effects(report, app):
+    """The removed New Year effects ship nothing (every configuration): no Settings.NY.* key in a string table, no
+    snowflake image in an asset catalog, none of their names in a Mach-O."""
+    rel = lambda path: os.path.relpath(path, app)
+    notes, unreadable = [], []
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and k.startswith(HOLIDAY_EFFECTS_KEY_PREFIX))
+        if bad:
+            notes.append('{}: {}'.format(rel(path), ', '.join(bad)))
+    cars = bundle_files(app, ('Assets.car',))
+    for car in cars:
+        names = asset_catalog_names(car)
+        if names is None:
+            unreadable.append(rel(car))
+        elif HOLIDAY_EFFECTS_IMAGE in names:
+            notes.append("the image '{}' in {}".format(HOLIDAY_EFFECTS_IMAGE, rel(car)))
+    binaries = bundle_binaries(app)
+    for path in binaries:
+        with open(path, 'rb') as f:
+            data = f.read()
+        code_strings = set()
+        for chunk in macho_arm64_code(data):
+            code_strings |= swift_short_string_immediates(chunk)
+        hits = find_holiday_effects_names(data, code_strings)
+        if hits:
+            notes.append('{} names {}'.format(os.path.basename(path), ', '.join('{} ({})'.format(label, how) for label, how in sorted(hits.items()))))
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not cars:
+        notes.append('no Assets.car found')
+    if not binaries:
+        notes.append('no Mach-O binary found')
+    report.check('removed', not notes, "no New Year effects: no {}* key in {} string tables, no '{}' image in {} Assets.car, none of their {} names "
+                 'in {} Mach-O binaries'.format(HOLIDAY_EFFECTS_KEY_PREFIX, len(tables), HOLIDAY_EFFECTS_IMAGE, len(cars), len(HOLIDAY_EFFECTS_NAMES),
+                                                 len(binaries))
+                 if not notes else 'the removed New Year effects ship: ' + '; '.join(notes))
+
+
+# Swiftgram's client-side story stealth mode (viewing a story without the view reaching its author), removed on
+# 2026-12-10 (5.6 round 4). Its switch was gone before, but build 6764 still carried the switch's settings keys and
+# their accessor, the `storiesAvailable` web-settings field (upstream Swiftgram's server switch for it) and the switch's
+# description, "View stories without leaving a trace in the viewer list.", in the en, ru and uz tables: a feature
+# description no screen shows. Nothing of it ships now: no string table keeps a Settings.Stories.StealthMode* key and no
+# Mach-O one of its names. Every name is longer than 15 UTF-8 bytes, so no Swift short-string immediate can hold one
+# and the byte search is complete. Telegram's own stealth mode (a Premium feature the server honours) stays: its names
+# start with a capital S (`enableStoryStealthMode`, `StoryStealthModeSheetScreen`), and upstream's notice key
+# `storyStealthModeReplyCount` is not this feature's. (label, pattern)
+STORY_STEALTH_KEY_PREFIX = 'Settings.Stories.StealthMode'
+STORY_STEALTH_NAMES = (
+    ('Settings.Stories.StealthMode', re.compile(rb'Settings\.Stories\.StealthMode')),
+    ('storyStealthMode', re.compile(rb'(?<![A-Za-z])storyStealthMode(?!ReplyCount)')),
+    ('canUseStealthMode', re.compile(rb'canUseStealthMode')),
+    ('isStealthModeEnabled', re.compile(rb'isStealthModeEnabled')),
+    ('storiesAvailable', re.compile(rb'(?<![A-Za-z])storiesAvailable')),
+)
+
+
+def check_no_story_stealth(report, app):
+    """The removed story stealth mode ships nothing (every configuration): no Settings.Stories.StealthMode* key in a
+    string table, none of its names in a Mach-O."""
+    rel = lambda path: os.path.relpath(path, app)
+    notes, unreadable = [], []
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and k.startswith(STORY_STEALTH_KEY_PREFIX))
+        if bad:
+            notes.append('{}: {}'.format(rel(path), ', '.join(bad)))
+    binaries = bundle_binaries(app)
+    for path in binaries:
+        with open(path, 'rb') as f:
+            data = f.read()
+        hits = [label for label, pattern in STORY_STEALTH_NAMES if pattern.search(data)]
+        if hits:
+            notes.append('{} names {}'.format(os.path.basename(path), ', '.join(sorted(hits))))
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not binaries:
+        notes.append('no Mach-O binary found')
+    report.check('removed', not notes, 'no story stealth mode: no {}* key in {} string tables, none of its {} names in {} Mach-O binaries'.format(
+                     STORY_STEALTH_KEY_PREFIX, len(tables), len(STORY_STEALTH_NAMES), len(binaries))
+                 if not notes else 'the removed story stealth mode ships: ' + '; '.join(notes))
+
+
+# Swiftgram's remote settings and what hung off them, removed on 2026-12-10 (5.6 round 4). Build 6764 carried upstream
+# Swiftgram's settings back end as stubs that answered locally ("Remote backend disabled: ..." log lines), the
+# web-settings and GitHub-settings records the app configuration kept (`SGWebSettings`, `SGGHSettings`), the remote
+# announcements path (an `SG_URL` chat-list notice that opened a URL and was dismissed with a `skip_announcement_id`
+# post), the `webapp_url` web-app address with its close hooks, and SGDeviceToken, a DeviceCheck token generator with no
+# caller (`DCDevice`). No server could switch any of it, but the names read as a remote feature switch. On the review
+# pass of 2026-12-11 the code that only consumed it went too: upstream Swiftgram's host (`SGConfig.defaultApiUrl` is
+# empty), the run-time strings download (an empty `downloadLocale` and the `webLocalizations` table it never filled),
+# the registration-date estimate its API answered (`SGRegDate`, the `regDateCache` key), the media gallery's Telescope
+# ("Send as Round Video") button, flags, toggles and send path, which only its records switched on, and the gallery
+# adjustments' `sendAsTelescope` flag. Nothing of it ships now: no Mach-O names one of these, as bytes or as a Swift
+# short-string immediate (`SGAPI`, `SG_URL` and `Closed webapp` were immediates in 6764). Kept, and not searched: the
+# link bot's default username (SGConfig.botUsername), the visible "start round videos with the rear camera" setting
+# (`startTelescopeWithRearCam`), the visible "Show Registration Date" row (Telegram's own registration month) and
+# Telegram's own localization download. (label, pattern)
+SWIFTGRAM_REMOTE_SETTINGS_NAMES = (
+    ('Remote backend disabled', re.compile(rb'Remote backend disabled')),
+    ('SGAPI', re.compile(rb'SGAPI')),
+    ('SGWebSettings', re.compile(rb'[Ss][Gg]WebSettings')),
+    ('SGGHSettings', re.compile(rb'[Ss][Gg]GHSettings')),
+    ('SGGlobalSettings', re.compile(rb'SGGlobalSettings')),
+    ('SGUserSettings', re.compile(rb'SGUserSettings')),
+    ('announcementsData', re.compile(rb'announcementsData')),
+    ('SGProvidedSuggestion', re.compile(rb'SGProvidedSuggestion')),
+    ('dismissedSGSuggestions', re.compile(rb'dismissedSGSuggestions')),
+    ('openSGAnnouncement', re.compile(rb'openSGAnnouncement')),
+    ('skip_announcement_id', re.compile(rb'skip_announcement_id')),
+    ('SG_URL', re.compile(rb'(?<![A-Za-z0-9_])SG_URL(?![A-Za-z0-9_])')),
+    ('webappUrl', re.compile(rb'webappUrl')),
+    ('webapp_url', re.compile(rb'webapp_url')),
+    ('SG_API_WEBAPP_URL', re.compile(rb'SG_API_WEBAPP_URL')),
+    # upstream Swiftgram's domain: the web-app address (my.), the default API host (api.), any other
+    ('swiftgram.app', re.compile(rb'swiftgram\.app')),
+    ('Closed webapp', re.compile(rb'Closed webapp')),
+    ('SGDeviceToken', re.compile(rb'SGDeviceToken')),
+    ('DCDevice', re.compile(rb'_OBJC_CLASS_\$_DCDevice(?![A-Za-z0-9_])')),
+    # the settings back end's client wherever it would be compiled, not only in a module named SGAPI*: its two request
+    # headers, the token fetch and the settings GET / POST (6764 named them in TelegramUIFramework)
+    ('SG API client', re.compile(rb'SG_API_(?:AUTHORIZATION|DEVICE_TOKEN)_HEADER|getSGApiToken|(?:get|post)SGSettings(?:URL)?(?![A-Za-z])')),
+    # the run-time strings download and its override table
+    ('downloadLocale', re.compile(rb'downloadLocale')),
+    ('webLocalizations', re.compile(rb'webLocalizations')),
+    # the registration-date estimate: its module and record, the cache key, the fetch
+    ('SGRegDate', re.compile(rb'SGRegDate|regDateCache|getRegDate')),
+    # the gallery's Telescope: the adjustments flag (and its toggles, the 60-second limit), the button with its two flags
+    # and icons, the tooltip
+    ('sendAsTelescope', re.compile(rb'[Ss]endAsTelescope|MaximumTelescopeDuration')),
+    ('canShowTelescope', re.compile(rb'can(?:Show|Send)Telescope|telescope(?:Active)?Icon|telescopeButton')),
+    ('Send as Round Video', re.compile(rb'Send as Round Video')),
+)
+
+# The QA override of the app-update decision (update_policy_spec §4h) is compiled into debug builds of a non-store
+# configuration only (Swiftgram/SGAppUpdate/debug_override.bzl). Build 6764 still declared its defaults key
+# (`appUpdateDebugOverride`), the Debug Settings case (`appUpdateOverride`) and the presenter's `debugOverride` hook. A
+# release build names none of them. The app-update policy itself ("Update required") stays and is disclosed.
+APP_UPDATE_OVERRIDE_NAMES = (
+    ('appUpdateDebugOverride', re.compile(rb'[Aa]ppUpdateDebugOverride')),
+    ('appUpdateOverride', re.compile(rb'appUpdateOverride')),
+    ('debugOverride', re.compile(rb'debugOverride')),
+)
+
+
+def find_names(names, data, code_strings):
+    """Which of `names` ((label, pattern) pairs) a binary carries: label -> 'bytes' / 'Swift short-string immediate'."""
+    hits = {}
+    for label, pattern in names:
+        if pattern.search(data):
+            hits[label] = 'bytes'
+        elif any(pattern.search(text) for text in code_strings):
+            hits[label] = 'Swift short-string immediate'
+    return hits
+
+
+def binaries_naming(app, names):
+    """(Mach-O binaries of the bundle, notes for the binaries that carry one of `names`)."""
+    binaries = bundle_binaries(app)
+    notes = []
+    for path in binaries:
+        with open(path, 'rb') as f:
+            data = f.read()
+        code_strings = set()
+        for chunk in macho_arm64_code(data):
+            code_strings |= swift_short_string_immediates(chunk)
+        hits = find_names(names, data, code_strings)
+        if hits:
+            notes.append('{} names {}'.format(os.path.basename(path), ', '.join('{} ({})'.format(label, how) for label, how in sorted(hits.items()))))
+    if not binaries:
+        notes.append('no Mach-O binary found')
+    return binaries, notes
+
+
+def check_no_swiftgram_remote_settings(report, app):
+    """The removed Swiftgram remote settings ship nothing (every configuration): none of their names in a Mach-O."""
+    binaries, notes = binaries_naming(app, SWIFTGRAM_REMOTE_SETTINGS_NAMES)
+    report.check('removed', not notes, 'no Swiftgram remote settings: none of their {} names in {} Mach-O binaries'.format(
+                     len(SWIFTGRAM_REMOTE_SETTINGS_NAMES), len(binaries))
+                 if not notes else 'the removed Swiftgram remote settings ship: ' + '; '.join(notes))
+
+
+def check_no_app_update_override(report, app):
+    """The app-update QA override is not in a release build: none of its names in a Mach-O."""
+    binaries, notes = binaries_naming(app, APP_UPDATE_OVERRIDE_NAMES)
+    report.check('removed', not notes, 'no app-update QA override: none of its {} names in {} Mach-O binaries'.format(
+                     len(APP_UPDATE_OVERRIDE_NAMES), len(binaries))
+                 if not notes else 'the app-update QA override ships (debug non-store builds only): ' + '; '.join(notes))
+
+
+# Upstream Swiftgram's own Pro tier and what hung off it, removed on 2026-12-10 and 2026-12-11 (5.6 round 4). Build 6764
+# carried `SGStatus` (the tier, clamped to "Pro" so every check passed), the account whose status it fetched
+# (`primaryUserId`, `getContextForUserId`), and the extras it gated, none of which a screen of that build could switch
+# on: the formatting toolbar over the input panels (`SGInputToolbar`), the message keyword filter, the custom screenshot
+# badge with its seven images, the `isSGPro` app-icon lock, the notification service's pinned-message and mention/reply
+# filter (its "disabled" / "silenced" actions and per-chat exceptions, read from four App Group keys no screen wrote);
+# SGIQTP, a signed inline-query protocol to a bot that nothing called; and two stand-ins App Store builds never showed —
+# an "Open Telegram" alert ("Telegram Premium is not available for purchase in Zenlygram.") and an "iOS update required"
+# alert in place of a Pro-icon paywall — plus the tier's unread "You don't need %@!" text
+# (`Common.NoTelegramPremiumNeeded`, removed from the tables by the orphan sweep). Nothing of them ships now: no string
+# table keeps one of their keys, no Assets.car a badge image, and no Mach-O one of their names, as bytes or as a Swift
+# short-string immediate (`inputToolbar`, `customAppBadge`, `sgToolbarAction` and `SGIQTP` were immediates in 6764). The
+# two notification patterns also cover the exception keys (`…NotificationsExceptions`) and the settings' type names;
+# they are not searched as `NotificationsExceptions` alone, which Telegram's own `MessageNotificationsExceptions`
+# strings contain. Kept, and not searched: Telegram's own Premium app icons (`isPremium`), the stock
+# `Components/AppBadge` image, and the analytics vocabulary's `message_filter` (shared with Android). The paywall's "iOS
+# update required" caption (`Common.UpdateOS`) stays in a build that sells and is one of PURCHASE_ENGINE_NAMES. (label,
+# pattern)
+SWIFTGRAM_PRO_TIER_KEYS = ('Common.UseTelegramForPremium', 'Common.NoTelegramPremiumNeeded')
+SWIFTGRAM_PRO_TIER_KEY_PREFIXES = ('MessageFilter.', 'InputToolbar.', 'AppBadge.', 'PayWall.MessageFilter.', 'PayWall.InputToolbar.',
+                                   'Notifications.PinnedMessages.', 'Notifications.MentionsAndReplies.', 'PayWall.Notifications.')
+SWIFTGRAM_PRO_TIER_IMAGES = ('DayAppBadge', 'DuckyAppBadge', 'NightAppBadge', 'ProAppBadge', 'SkyAppBadge', 'SparklingAppBadge',
+                             'TitaniumAppBadge')
+SWIFTGRAM_PRO_TIER_NAMES = (
+    # the tier: its type, shared-data key, accessor and mirrors (`immediateSGStatus`, `sgStatus`, `updateSGStatus…`);
+    # `sgStatus` only with no letter in front (a `MsgStatus` is not one)
+    ('SGStatus', re.compile(rb'SGStatus|(?<![A-Za-z])sgStatus')),
+    ('isSGPro', re.compile(rb'isSGPro')),
+    ('ephemeralStatus', re.compile(rb'ephemeralStatus')),
+    # the account whose tier status was fetched: its settings key and the lookup that found its context
+    ('primaryUserId', re.compile(rb'primaryUserId')),
+    ('getContextForUserId', re.compile(rb'getContextForUserId')),
+    # SGIQTP: its module, logger tag and answer type, the query builders, its log lines, the parameter it added to
+    # TelegramCore's inline-query request and its token prefix
+    ('SGIQTP', re.compile(rb'SGIQTP')),
+    ('IqtpQuery', re.compile(rb'[Ii]qtpQuery')),
+    ('IQTP log line', re.compile(rb'IQTP (?:answer|query|nonce|signature|version|token)')),
+    ('IQTP parameter', re.compile(rb'ContextResults4IQTP')),
+    ('sgsig.v1.', re.compile(rb'sgsig\.v1\.')),
+    # the extras: the toolbar (its setting, view, notification and text helpers), the keyword filter, the badge
+    ('inputToolbar', re.compile(rb'[Ii]nputToolbar')),
+    ('ChatToolbarView', re.compile(rb'ChatToolbarView')),
+    ('sgToolbarAction', re.compile(rb'sgToolbarAction')),
+    ('sgSelectLastWordIfIdle', re.compile(rb'sgSelectLastWordIfIdle')),
+    ('sgSetNewLine', re.compile(rb'sgSetNewLine')),
+    ('messageFilterKeywords', re.compile(rb'messageFilterKeywords')),
+    ('customAppBadge', re.compile(rb'customAppBadge')),
+    ('duckyAppIconAvailable', re.compile(rb'duckyAppIconAvailable')),
+    ('badge image', re.compile(rb'(?:Day|Ducky|Night|Pro|Sky|Sparkling|Titanium)AppBadge')),
+    # the notification filter: its settings keys (and their `…Exceptions` keys) and the settings' types
+    ('pinnedMessageNotifications', re.compile(rb'[Pp]innedMessageNotifications')),
+    ('mentionsAndRepliesNotifications', re.compile(rb'[Mm]entionsAndRepliesNotifications')),
+    # the stand-ins
+    ('UseTelegramForPremium', re.compile(rb'UseTelegramForPremium')),
+    ('SGUpdateIOS', re.compile(rb'SGUpdateIOS')),
+)
+
+
+def check_no_swiftgram_pro_tier(report, app):
+    """The removed Swiftgram Pro tier, its extras, SGIQTP and the purchase stand-ins ship nothing (every configuration):
+    none of their keys in a string table, no badge image in an asset catalog, none of their names in a Mach-O."""
+    rel = lambda path: os.path.relpath(path, app)
+    notes, unreadable = [], []
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and (k in SWIFTGRAM_PRO_TIER_KEYS or k.startswith(SWIFTGRAM_PRO_TIER_KEY_PREFIXES)))
+        if bad:
+            notes.append('{}: {}'.format(rel(path), ', '.join(bad)))
+    cars = bundle_files(app, ('Assets.car',))
+    for car in cars:
+        names = asset_catalog_names(car)
+        if names is None:
+            unreadable.append(rel(car))
+            continue
+        images = sorted(n for n in SWIFTGRAM_PRO_TIER_IMAGES if n in names)
+        if images:
+            notes.append('{} in {}'.format(', '.join("the image '{}'".format(n) for n in images), rel(car)))
+    binaries, binary_notes = binaries_naming(app, SWIFTGRAM_PRO_TIER_NAMES)
+    if binaries:
+        notes.extend(binary_notes)
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not cars:
+        notes.append('no Assets.car found')
+    if not binaries:
+        notes.extend(binary_notes)
+    report.check('removed', not notes, 'no Swiftgram Pro tier: none of its keys in {} string tables, no badge image in {} Assets.car, none of its '
+                 '{} names in {} Mach-O binaries'.format(len(tables), len(cars), len(SWIFTGRAM_PRO_TIER_NAMES), len(binaries))
+                 if not notes else 'the removed Swiftgram Pro tier ships: ' + '; '.join(notes))
+
+
+# The fork's debug UI is compiled into a debug build only (5.6 round 4, 2026-12-10). Build 6764 linked it into the
+# release binary behind closed entry points: the "Zenlygram Debug" menu (SGDebugUI: cache resets, the "Force System
+# Share Sheet" and "[OLD] Fix empty notifications" switches, the app-update QA override, the purchase-state rows of a
+# build that sells), the fork's two rows in Telegram's own debug controller ("Zenlygram Debug", "Send Zenlygram Logs"),
+# the Data & consent row "Reset consent on this device (debug build)" with its caption key and identifier, and the two
+# switches' keys and readers (ShareController, CallKitIntegration, the notification extension's empty-notification
+# placeholder). A release build names none of it and no string table holds the caption. Telegram's own debug controller
+# (DebugSettingsUI, Telegram's rows) stays linked and is not searched. It is not as upstream ships it: an App Store
+# build closes every entrance to it (the Settings-tab 10-tap and the enable_log link check isAppStoreBuild at run time,
+# the sign-in 10-tap and tg://sg/debug are debug-build only) and does not list its Restore Purchases row.
+# (label, pattern)
+DEBUG_UI_KEYS = ('DataConsent.ResetDebug',)
+DEBUG_UI_NAMES = (
+    # the menu: its module, types and controller (`SGDebugUI`, `SGDebugActions`, `sgDebugController`), the debug
+    # controller's row case (`SGDebug`) and the menu's title; `sgDebug` only with no letter in front (a `msgDebug` is
+    # not one)
+    ('SGDebug', re.compile(rb'SGDebug|(?<![A-Za-z])sgDebug')),
+    ('Zenlygram Debug', re.compile(rb'Zenlygram Debug')),
+    # the SG log export of Telegram's debug controller: its row case, title and file name
+    ('sendSGLogs', re.compile(rb'sendSGLogs')),
+    ('Send Zenlygram Logs', re.compile(rb'Send Zenlygram Logs')),
+    ('Log-iOS-Zenlygram', re.compile(rb'Log-iOS-Zenlygram')),
+    # the Data & consent reset row: its caption key (and the old action's name, both with no letter in front), caption
+    # and identifier, the model's flag and action, the store's call
+    ('ResetDebug', re.compile(rb'(?<![A-Za-z])[Rr]esetDebug')),
+    ('Reset consent on this device', re.compile(rb'Reset consent on this device')),
+    ('zg.data.resetdebug', re.compile(rb'zg\.data\.resetdebug')),
+    ('showsDebugReset', re.compile(rb'showsDebugReset')),
+    ('resetConsentOnDevice', re.compile(rb'resetConsentOnDevice')),
+    ('resetForDebug', re.compile(rb'resetForDebug')),
+    # the menu's two switches and what the second one switched in the notification extension
+    ('forceSystemSharing', re.compile(rb'forceSystemSharing')),
+    ('legacyNotificationsFix', re.compile(rb'legacyNotificationsFix')),
+    ('empty-notification', re.compile(rb'empty-notification')),
+    # FLEX, the in-app inspector the menu opens
+    ('FLEXManager', re.compile(rb'FLEXManager')),
+)
+
+
+def check_no_debug_ui(report, app):
+    """The fork's debug UI is not in a release build: no string table holds its caption key, no Mach-O names it."""
+    rel = lambda path: os.path.relpath(path, app)
+    notes, unreadable = [], []
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    for path in tables:
+        keys = read_strings_table(path)
+        if keys is None:
+            unreadable.append(rel(path))
+            continue
+        bad = sorted(k for k in keys if isinstance(k, str) and k in DEBUG_UI_KEYS)
+        if bad:
+            notes.append('{}: {}'.format(rel(path), ', '.join(bad)))
+    binaries, binary_notes = binaries_naming(app, DEBUG_UI_NAMES)
+    if binaries:
+        notes.extend(binary_notes)
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not binaries:
+        notes.extend(binary_notes)
+    report.check('removed', not notes, 'no debug UI: no {} key in {} string tables, none of its {} names in {} Mach-O binaries'.format(
+                     ' / '.join(DEBUG_UI_KEYS), len(tables), len(DEBUG_UI_NAMES), len(binaries))
+                 if not notes else 'the debug UI ships (debug builds only): ' + '; '.join(notes))
+
+
+# The hosting-view patch of the fork's SwiftUI screens (SGSwiftUI's `UIHostingController(rootView:ignoreSafeArea:)`),
+# replaced on 2026-12-10 (5.6 round 4). Build 6764 decoded a Caesar-shifted literal ("`JhopsfTbgfBsfb", each character
+# one code point above "_IgnoreSafeArea") at run time, created a subclass of SwiftUI's private hosting view under that
+# name, overrode its safe area and swapped the view's class: an encoded private name and runtime subclassing on the
+# consent, link and update screens. `SGSafeAreaIgnoringHostingController` gets the same layout from public API
+# (`safeAreaRegions`, `additionalSafeAreaInsets`). Nothing of the patch ships now: no Mach-O carries the shifted literal
+# (15 bytes, a Swift short-string immediate in 6764), its decoded form or the patch's names, as bytes or as a Swift
+# short-string immediate. Upstream Telegram's own encoded names are upstream code and are not searched; neither is
+# SwiftUI's `ignoresSafeArea`, which only contains a checked name's letters. (label, pattern)
+HOSTING_SAFE_AREA_PATCH_NAMES = (
+    ('`JhopsfTbgfBsfb', re.compile(rb'`JhopsfTbgfBsfb')),
+    ('_IgnoreSafeArea', re.compile(rb'_IgnoreSafeArea')),
+    ('disableSafeArea', re.compile(rb'disableSafeArea')),
+    ('ignoreSafeArea', re.compile(rb'(?<![A-Za-z])ignoreSafeArea')),
+)
+
+
+def check_no_hosting_safe_area_patch(report, app):
+    """The removed hosting-view patch ships nothing (every configuration): none of its names in a Mach-O."""
+    binaries, notes = binaries_naming(app, HOSTING_SAFE_AREA_PATCH_NAMES)
+    report.check('removed', not notes, 'no hosting-view patch: none of its {} names in {} Mach-O binaries'.format(
+                     len(HOSTING_SAFE_AREA_PATCH_NAMES), len(binaries))
+                 if not notes else 'the removed hosting-view patch ships: ' + '; '.join(notes))
+
+
+# A removed feature's text is matched without regard to case (in a Mach-O only ASCII letters fold) and with any
+# apostrophe: each apostrophe of a text matches any of these eleven characters an apostrophe is written as — ASCII '
+# (U+0027), the modifier letters ʻ ʼ ʹ ʽ (U+02BB, U+02BC, U+02B9, U+02BD), the quotation marks ‘ ’ ‛ (U+2018, U+2019,
+# U+201B), the accents ` ´ (U+0060, U+00B4) and the prime ′ (U+2032). The uz table alone writes oʻ / gʻ and the tutuq
+# belgisi with ', ʻ, ʼ, ‘ and ’, so a re-added Uzbek text may come back in any of them.
+TEXT_APOSTROPHES = "'ʻʼ‘’‛`´ʹʽ′"
+
+
+def text_pattern(text, binary=False):
+    """`text` as a regular expression: case-insensitive, every apostrophe matching any of TEXT_APOSTROPHES; over UTF-8
+    bytes when `binary` (a Mach-O, where a literal is stored as UTF-8), over str otherwise (a string table's value)."""
+    apostrophe = '(?:' + '|'.join(re.escape(character) for character in TEXT_APOSTROPHES) + ')'
+    source = ''.join(apostrophe if character in TEXT_APOSTROPHES else re.escape(character) for character in text)
+    return re.compile(source.encode('utf-8') if binary else source, re.I)
+
+
+def tables_with(app, key_matches, texts):
+    """(string tables of the bundle, notes, unreadable tables): a note for each table that holds a key `key_matches`
+    accepts or a value that contains one of `texts` ((label, text) pairs, matched as text_pattern does)."""
+    rel = lambda path: os.path.relpath(path, app)
+    patterns = [(label, text, text_pattern(text)) for label, text in texts]
+    tables = bundle_files(app, ('.strings', '.stringsdict'))
+    notes, unreadable = [], []
+    for path in tables:
+        table = read_strings_entries(path)
+        if table is None:
+            unreadable.append(rel(path))
+            continue
+        keys = sorted(key for key in table if isinstance(key, str) and key_matches(key))
+        said = []
+        for key in sorted(table, key=str):
+            for label, text, pattern in patterns:
+                if any(pattern.search(value) for value in strings_texts(table[key])):
+                    said.append('{} says "{}"{}'.format(key, text, ' ({})'.format(label) if label else ''))
+        if keys or said:
+            notes.append('{}: {}'.format(rel(path), ', '.join(keys + said)))
+    return tables, notes, unreadable
+
+
+# The Secret Vault's "Reveal with a secret code" mode, removed on 2026-12-10 (5.6 round 4). Build 6764 could be set to
+# open the vault only by typing its PIN into the chat-list search ("there is no visible gesture"), and a server search
+# the code gate held back ended in a decoy toast worded as an ordinary Telegram failure ("Search on Telegram is
+# unavailable right now. Try again later."). The vault now opens from the visible "Open Secret Vault" row of Settings and,
+# as a shortcut, by holding the Chats title. Nothing of the secret code ships: no string table holds one of its keys
+# (SECRET_VAULT_CODE_KEY_PREFIXES: the switch, its description and notice, the setup hint that taught it) or one of its
+# texts as any key's value (SECRET_VAULT_CODE_TEXTS, en / ru / uz: the switch, its notice, the paused row's notice, the
+# decoy), and no Mach-O names one of SECRET_VAULT_CODE_NAMES — the code gate and its answer, the mode and its accessor,
+# the chat-list search's hooks, hold and answers, SearchUI's return-key hook, the setting and its keys, the paused row's
+# captions, the credential-length hint and its store key — or carries one of the texts, as bytes or as a Swift
+# short-string immediate (6764 carried the gate, its hooks, the setting and the three decoy texts in TelegramUIFramework
+# and the setting and the length hint in TelegramCoreFramework; every hit there was the feature's own). Kept, and not
+# searched: the title hold (SecretVaultRevealGestureRecognizer) and the Settings row (`secretVaultOpen`, "Open Secret
+# Vault"). Not searched either, and not live: what the removed reveal left in the security-reviewed ChatPincodeManager /
+# ChatPincodeViewController, which stay unchanged until their next review — `checkVault` with its `SGVaultCheckResult`,
+# `vaultCodeShape()` with the `zg.protect.vaultShape` hint it writes, and the `.vaultSearch` throttle scope (an alias of
+# `.vault` since round 4, named only by the PIN screen's two switches). Nothing calls them, and the repository test
+# (test_ipa_check_removed.py, SourceTests) fails when any other Swift source names them in code. They ship as dormant
+# code until that review deletes them and adds their names here. (label, pattern)
+SECRET_VAULT_CODE_KEY_PREFIXES = ('Settings.SecretVault.UseSecretCode', 'Settings.SecretVault.RevealHint.SecretCode')
+SECRET_VAULT_CODE_TEXTS = (
+    # the switch (the en / uz / ru tables, and the paused row's notice in code: its ru title differs)
+    'Reveal with a secret code', 'Maxfiy kod bilan ochish', 'Открывать секретным кодом', 'Показывать по секретному коду',
+    # the switch's notice
+    'no visible gesture', 'видимого жеста нет', "ko'rinadigan imo-ishora yo'q",
+    # the decoy toast
+    'Search on Telegram is unavailable', "Telegram bo'ylab qidiruv hozir mavjud emas", 'Поиск по Telegram сейчас недоступен',
+)
+SECRET_VAULT_CODE_NAMES = (
+    # the gate (SGSecretVault) and its answer, the mode it read and that mode's accessor (`secretCodeMode` only with no
+    # letter in front)
+    ('SecretVaultCodeGate', re.compile(rb'SecretVaultCode(?:Gate|Outcome)')),
+    ('SecretVaultSecretCodeMode', re.compile(rb'SecretVaultSecretCodeMode|(?<![A-Za-z])secretCodeMode')),
+    # the chat-list search: the answers it took from the gate, its two hooks, the toast's presenter, the held answers,
+    # the hold itself, and SearchUI's return-key hook that fed it
+    ('ChatListFenixSecretCodeCheck', re.compile(rb'ChatListFenix(?:SecretCodeCheck|ReleaseOutcome)')),
+    ('fenixSearchText', re.compile(rb'fenixSearchText(?:Changed|Submitted)')),
+    ('fenixPresentSearchUnavailable', re.compile(rb'fenixPresentSearchUnavailable')),
+    ('holdExplained', re.compile(rb'hold(?:Remote)?Explained')),
+    ('remoteHeld', re.compile(rb'(?<![A-Za-z])remoteHeld|setRemoteHeld')),
+    ('searchTextReturned', re.compile(rb'searchTextReturned')),
+    # the setting (`secretVaultUseSecretCode`) and its caption keys, the paused row's captions, the credential-length
+    # hint (`vaultCodeLengthHint`, `SGVaultCodeLength`, the `zg.protect.vaultCodeLength` store key)
+    ('UseSecretCode', re.compile(rb'UseSecretCode')),
+    ('RevealHint.SecretCode', re.compile(rb'RevealHint\.SecretCode')),
+    ('secretCodePaused', re.compile(rb'secretCodePaused')),
+    ('vaultCodeLength', re.compile(rb'[Vv]aultCodeLength')),
+)
+
+
+def check_no_secret_vault_code(report, app):
+    """The vault's removed secret-code reveal ships nothing (every configuration): no string table holds one of its keys
+    or texts, no Mach-O names it or carries one of its texts."""
+    tables, notes, unreadable = tables_with(app, lambda key: key.startswith(SECRET_VAULT_CODE_KEY_PREFIXES),
+                                            [('', text) for text in SECRET_VAULT_CODE_TEXTS])
+    names = SECRET_VAULT_CODE_NAMES + tuple(('"{}"'.format(text), text_pattern(text, binary=True)) for text in SECRET_VAULT_CODE_TEXTS)
+    binaries, binary_notes = binaries_naming(app, names)
+    if binaries:
+        notes.extend(binary_notes)
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not binaries:
+        notes.extend(binary_notes)
+    report.check('removed', not notes, 'no secret-code reveal of the vault: no {} key and none of its {} texts in {} string tables, none of its {} '
+                 'names and {} texts in {} Mach-O binaries'.format(' / '.join(key + '*' for key in SECRET_VAULT_CODE_KEY_PREFIXES),
+                                                                   len(SECRET_VAULT_CODE_TEXTS), len(tables), len(SECRET_VAULT_CODE_NAMES),
+                                                                   len(SECRET_VAULT_CODE_TEXTS), len(binaries))
+                 if not notes else 'the removed secret-code reveal of the vault ships: ' + '; '.join(notes))
+
+
+# What the features removed on 2026-12-10 (5.6 round 4) said, for the features whose own lines check their keys and
+# names: no string table holds one of these texts as the value of any key, and no Mach-O carries one, as bytes or as a
+# Swift short-string immediate, so none of them comes back under a new key or as a literal. Matched as text_pattern does
+# (any case, any apostrophe). In build 6764 each text was only in the feature's own key of the en, ru and uz tables (pt
+# for the New Year effects too). Not listed: the vault's secret code, whose line checks its texts itself, and the
+# vault's screenshot notice ("Screenshot detected"), which the chat list still shows. (feature, text)
+REMOVED_FEATURE_TEXTS = (
+    # the New Year effects' block on the Name Colors page: its header and its notice
+    ('New Year effects', 'HOLIDAY EFFECTS'),
+    ('New Year effects', 'Available for a limited time only!'),
+    ('New Year effects', 'НОВОГОДНИЕ ЭФФЕКТЫ'),
+    ('New Year effects', 'Доступны только на ограниченное время!'),
+    ('New Year effects', 'BAYRAM EFFEKTLARI'),
+    ('New Year effects', 'Faqat cheklangan vaqt uchun mavjud!'),
+    ('New Year effects', 'EFEITOS DE FERIADO'),
+    ('New Year effects', 'Disponível por tempo limitado!'),
+    # the client-side story stealth mode's description
+    ('story stealth mode', 'View stories without leaving a trace'),
+    ('story stealth mode', 'Просматривать истории, не оставляя следа'),
+    ('story stealth mode', "iz qoldirmasdan hikoyalarni ko'rish"),
+    # the debug UI's Data & consent row (a debug build's English literal now)
+    ('debug UI', 'Reset consent on this device'),
+    # the "consent required" mode: its summary, which made consent a condition of use (Consent.Wall.Summary / .Free:
+    # "To use Zenlygram with this account, we need your consent to keep …"), its blocking sentence and its withdraw
+    # sentence
+    ('"consent required" mode', 'To use Zenlygram with this account'),
+    ('"consent required" mode', 'Чтобы пользоваться Zenlygram с этим аккаунтом'),
+    ('"consent required" mode', 'Zenlygramdan shu akkaunt bilan foydalanish uchun'),
+    ('"consent required" mode', "can't be used with this Telegram account"),
+    ('"consent required" mode', 'с этим аккаунтом Telegram нельзя'),
+    ('"consent required" mode', 'Telegram akkaunti bilan Zenlygramdan foydalanib boʻlmaydi'),
+    ('"consent required" mode', 'only after you agree again'),
+    ('"consent required" mode', 'только снова дав согласие'),
+    ('"consent required" mode', 'faqat qayta rozilik berib'),
+    # the "Telegram Premium is not available for purchase in Zenlygram." stand-in
+    ('Premium stand-in', 'Telegram Premium is not available for purchase'),
+    ('Premium stand-in', 'Telegram Premium нельзя купить'),
+    ('Premium stand-in', "Telegram Premium'ni Zenlygram'da sotib olib bo'lmaydi"),
+)
+
+
+def check_no_removed_feature_texts(report, app):
+    """No text of a feature removed in round 4 ships (every configuration): none in a string table under any key, none
+    in a Mach-O."""
+    tables, notes, unreadable = tables_with(app, lambda key: False, REMOVED_FEATURE_TEXTS)
+    names = tuple(('"{}" ({})'.format(text, feature), text_pattern(text, binary=True)) for feature, text in REMOVED_FEATURE_TEXTS)
+    binaries, binary_notes = binaries_naming(app, names)
+    if binaries:
+        notes.extend(binary_notes)
+    if unreadable:
+        notes.append('unreadable: ' + ', '.join(unreadable))
+    if not tables:
+        notes.append('no string table found')
+    if not binaries:
+        notes.extend(binary_notes)
+    features = []
+    for feature, _text in REMOVED_FEATURE_TEXTS:
+        if feature not in features:
+            features.append(feature)
+    report.check('removed', not notes, 'no text of a removed feature: none of {} texts ({}) in {} string tables or {} Mach-O binaries'.format(
+                     len(REMOVED_FEATURE_TEXTS), ', '.join(features), len(tables), len(binaries))
+                 if not notes else 'a removed feature\'s text ships: ' + '; '.join(notes))
+
+
+# The bundle carries no font Apple provides with its operating systems (ITMS-91198, a warning on the upload of 6764;
+# an upload that bundles one is refused from 2027-10-01). Up to build 6764 the app bundled Apple's SF Camera fonts as
+# AremacFS-Regular.otf and AremacFS-Semibold.otf (SF Camera spelled backwards), registered them in UIAppFonts and looked
+# them up by Caesar-shifted PostScript names ("TGDbnfsb.Sfhvmbs" is "SFCamera-Regular" one code point up; upstream
+# Telegram's camera font, in Display's Font and LegacyComponents' TGCameraInterfaceAssets). Removed on 2026-12-10 (5.6
+# round 4): the camera screens use the system font with tabular digits. The line reads the name table of every font
+# file of the bundle — each .otf / .ttf / .ttc / .otc, and any other file that reads as an sfnt font or a font
+# collection, so a renamed font is read too — and fails on a font whose name records name Apple (APPLE_FONT_NAME, any
+# record) or a San Francisco family (SF_FONT_FAMILY, in the records that name the font: FONT_NAME_IDS), or whose OS/2
+# vendor id is Apple's; on a font file it cannot read; on a UIAppFonts entry with no file in its bundle; and on a
+# Mach-O that names the removed lookup (SF_CAMERA_NAMES), as bytes or as a Swift short-string immediate. Kept, and not
+# searched in a Mach-O: "San Francisco", the caption of the system font in the Instant View and drawing font pickers.
+# latinmodern-math.otf (Latin Modern Math, GUST Font License: the formula renderer's font) passes.
+FONT_SUFFIXES = ('.otf', '.ttf', '.ttc', '.otc')
+SFNT_VERSIONS = (b'\x00\x01\x00\x00', b'OTTO', b'true', b'typ1')
+FONT_COLLECTION_TAG = b'ttcf'
+APPLE_FONT_NAME = re.compile(r'(?<![A-Za-z])Apple\s+(?:Inc|Computer)\b', re.I)
+# SF Pro, SFProText, .SFUI-Regular, .SF NS Display, SFCompactRounded, SFMono, SF Camera … — not a word that only starts
+# like one (ShyFoundry's "SF Proverbial Gothic").
+SF_FONT_FAMILY = re.compile(r'(?<![A-Za-z0-9])\.?SF ?(?:Pro|Compact|Mono|Camera|UI|NS|Arabic|Armenian|Georgian|Hebrew|'
+                            r'Symbols)(?![a-z])|San ?Francisco')
+# The name ids that name the font: family, unique id, full name, PostScript name, typographic family, compatible full
+# name, CID findfont name, WWS family, variations PostScript name prefix.
+FONT_NAME_IDS = frozenset((1, 3, 4, 6, 16, 18, 20, 21, 25))
+APPLE_FONT_VENDOR = b'APPL'
+# (label, pattern)
+SF_CAMERA_NAMES = (
+    ('TGDbnfsb', re.compile(rb'TGDbnfsb')),  # "SFCamera", each character one code point up
+    ('SFCamera', re.compile(rb'SFCamera')),
+    ('AremacFS', re.compile(rb'AremacFS')),  # "SF Camera" spelled backwards: the bundled files' names
+)
+
+
+def decode_font_name(platform, encoding, raw):
+    """A name record's text: UTF-16BE on the Unicode and Windows platforms (and ISO 10646), Mac Roman for Macintosh
+    Roman, Latin-1 otherwise; NUL characters dropped."""
+    if platform in (0, 3) or (platform == 2 and encoding == 1):
+        text = raw.decode('utf-16-be', 'replace')
+    elif platform == 1 and encoding == 0:
+        text = raw.decode('mac_roman', 'replace')
+    else:
+        text = raw.decode('latin-1')
+    return text.replace('\0', '')
+
+
+def sfnt_face(data, offset):
+    """(name records as (name id, text), OS/2 vendor id or None) of the sfnt font whose table directory starts at
+    `offset` of `data` (table offsets count from the start of the file, in a collection too), or None when it is not
+    a readable sfnt font with a name table."""
+    if offset + 12 > len(data) or data[offset:offset + 4] not in SFNT_VERSIONS:
+        return None
+    count = int.from_bytes(data[offset + 4:offset + 6], 'big')
+    if not count or offset + 12 + 16 * count > len(data):
+        return None
+    tables = {}
+    for index in range(count):
+        entry = offset + 12 + 16 * index
+        start = int.from_bytes(data[entry + 8:entry + 12], 'big')
+        length = int.from_bytes(data[entry + 12:entry + 16], 'big')
+        if start + length > len(data):
+            return None
+        tables[data[entry:entry + 4]] = (start, length)
+    if b'name' not in tables:
+        return None
+    start, length = tables[b'name']
+    table = data[start:start + length]
+    if len(table) < 6:
+        return None
+    count = int.from_bytes(table[2:4], 'big')
+    storage = int.from_bytes(table[4:6], 'big')
+    if 6 + 12 * count > len(table):
+        return None
+    records = []
+    for index in range(count):
+        record = 6 + 12 * index
+        platform, encoding, _language, name_id, size, at = (int.from_bytes(table[record + field:record + field + 2], 'big')
+                                                            for field in range(0, 12, 2))
+        if storage + at + size > len(table):
+            return None
+        records.append((name_id, decode_font_name(platform, encoding, table[storage + at:storage + at + size])))
+    vendor = None
+    if b'OS/2' in tables:
+        start, length = tables[b'OS/2']
+        if length >= 62:
+            vendor = data[start + 58:start + 62]
+    return records, vendor
+
+
+def font_faces(data):
+    """Each face of a font file as (name records, OS/2 vendor id): one for an sfnt font, one per member of a font
+    collection (ttcf). None when `data` is not a readable font."""
+    if data[:4] == FONT_COLLECTION_TAG:
+        count = int.from_bytes(data[8:12], 'big') if len(data) >= 12 else 0
+        if not count or 12 + 4 * count > len(data):
+            return None
+        faces = [sfnt_face(data, int.from_bytes(data[12 + 4 * index:16 + 4 * index], 'big')) for index in range(count)]
+        return None if any(face is None for face in faces) else faces
+    face = sfnt_face(data, 0)
+    return None if face is None else [face]
+
+
+def apple_font_evidence(faces):
+    """What makes a font one of Apple's: Apple's vendor id, and each text that names Apple or a San Francisco family
+    (with the name id of the first record that carries it)."""
+    evidence, seen = [], set()
+    for records, vendor in faces:
+        if vendor == APPLE_FONT_VENDOR and vendor not in seen:
+            seen.add(vendor)
+            evidence.append('vendor APPL')
+        for name_id, text in records:
+            matches = [APPLE_FONT_NAME.search(text)] + ([SF_FONT_FAMILY.search(text)] if name_id in FONT_NAME_IDS else [])
+            for match in matches:
+                if match and match.group(0) not in seen:
+                    seen.add(match.group(0))
+                    evidence.append('"{}" (name {})'.format(match.group(0), name_id))
+    return evidence
+
+
+def bundle_fonts(app):
+    """(path, faces) of every font file in the bundle: each file with a font suffix (faces None when it cannot be
+    read) and each other file whose data reads as an sfnt font or a font collection."""
+    fonts = []
+    for dirpath, dirs, files in os.walk(app):
+        dirs.sort()
+        for name in sorted(files):
+            path = os.path.join(dirpath, name)
+            suffixed = name.lower().endswith(FONT_SUFFIXES)
+            try:
+                with open(path, 'rb') as f:
+                    head = f.read(4)
+                    if not suffixed and head not in SFNT_VERSIONS and head != FONT_COLLECTION_TAG:
+                        continue
+                    faces = font_faces(head + f.read())
+            except OSError:
+                faces = None
+            if suffixed or faces is not None:
+                fonts.append((path, faces))
+    return fonts
+
+
+def registered_fonts(app):
+    """(UIAppFonts entries of the app and its extensions, notes for those that name no file of their bundle)."""
+    entries, notes = [], []
+    for label, bundle, _default_name in nested_bundles(app):
+        plist = os.path.join(bundle, 'Info.plist')
+        listed = read_plist(plist).get('UIAppFonts') if os.path.isfile(plist) else None
+        if listed is None:
+            continue
+        if not isinstance(listed, list) or not all(isinstance(entry, str) for entry in listed):
+            notes.append('{}: UIAppFonts is not a list of file names'.format(label))
+            continue
+        for entry in listed:
+            entries.append(entry)
+            if not os.path.isfile(os.path.join(bundle, entry)):
+                notes.append('{}: UIAppFonts names {}, which is not in the bundle'.format(label, entry))
+    return entries, notes
+
+
+def check_no_apple_fonts(report, app):
+    """ITMS-91198 (every configuration): no font Apple provides with its systems is bundled, registered or looked up."""
+    rel = lambda path: os.path.relpath(path, app)
+    fonts = bundle_fonts(app)
+    notes = []
+    for path, faces in fonts:
+        if faces is None:
+            notes.append('{}: not a readable font'.format(rel(path)))
+            continue
+        evidence = apple_font_evidence(faces)
+        if evidence:
+            notes.append('{}: {}'.format(rel(path), ', '.join(evidence)))
+    registered, registered_notes = registered_fonts(app)
+    notes.extend(registered_notes)
+    binaries, binary_notes = binaries_naming(app, SF_CAMERA_NAMES)
+    notes.extend(binary_notes)
+    report.check('fonts', not notes, 'no Apple font: {} font files read ({}), none names Apple or a San Francisco family; {} UIAppFonts '
+                 'entries, each in its bundle; none of the {} SF Camera names in {} Mach-O binaries'.format(
+                     len(fonts), ', '.join(rel(path) for path, _faces in fonts) or 'none', len(registered), len(SF_CAMERA_NAMES),
+                     len(binaries))
+                 if not notes else 'an Apple font or its lookup is in the bundle (ITMS-91198): ' + '; '.join(notes))
 
 
 def main():
@@ -1061,6 +2011,17 @@ def main():
         else:
             print('info payments payments on (sg_config.apple_backend_enabled + iaps): the no-purchase-code checks are skipped')
         check_consent_mode(report, app, sg_config)
+        check_consent_one_mode(report, app)
+        check_no_holiday_effects(report, app)
+        check_no_story_stealth(report, app)
+        check_no_swiftgram_remote_settings(report, app)
+        check_no_app_update_override(report, app)
+        check_no_swiftgram_pro_tier(report, app)
+        check_no_debug_ui(report, app)
+        check_no_hosting_safe_area_patch(report, app)
+        check_no_secret_vault_code(report, app)
+        check_no_removed_feature_texts(report, app)
+        check_no_apple_fonts(report, app)
 
         if not args.skip_boundary:
             script = os.path.join(ROOT, 'scripts', 'lenta-boundary-check.sh')

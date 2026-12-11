@@ -40,7 +40,7 @@ public final class SGCustomerSync {
         case granted
         /// Never decided.
         case none
-        /// Declined (optional builds).
+        /// Declined ("I don't agree" or the prompt's close glyph).
         case declined
         /// Withdrawn here or on another device.
         case withdrawn
@@ -124,7 +124,7 @@ public final class SGCustomerSync {
         return self.loaded().activation
     }
 
-    /// The pipeline runs (the wall, uploads, the automatic link, analytics).
+    /// The pipeline runs (the consent prompt, uploads, the automatic link, analytics).
     public var isActive: Bool {
         if case .active = self.activation {
             return true
@@ -152,8 +152,8 @@ public final class SGCustomerSync {
         case .active:
             break
         }
-        guard let store = loaded.store, let authority = loaded.authority, let queueStore = loaded.queueStore, let mode = loaded.config.mode else {
-            // Not reachable (`.active` is decided with all four); fail closed all the same.
+        guard let store = loaded.store, let authority = loaded.authority, let queueStore = loaded.queueStore else {
+            // Not reachable (`.active` is decided with all three); fail closed all the same.
             SGCustomerSync.installFailClosedHooks(entitlement)
             return
         }
@@ -168,7 +168,7 @@ public final class SGCustomerSync {
             return store.bindConsentObject(tg: tg, authority: authority)
         }
         entitlement.bindPermissionProvider = { accountPeerId in
-            return SGCustomerSync.bindPermission(accountPeerId: accountPeerId, mode: mode, store: store, authority: authority, sessionEnd: SGEntitlement.shared.sessionEnd(accountPeerId: accountPeerId), texts: loaded.texts, operatorValues: loaded.config.operatorValues)
+            return SGCustomerSync.bindPermission(accountPeerId: accountPeerId, store: store, authority: authority, sessionEnd: SGEntitlement.shared.sessionEnd(accountPeerId: accountPeerId), texts: loaded.texts, operatorValues: loaded.config.operatorValues)
         }
         entitlement.preRevokeUploadsProvider = { accountPeerId in
             // Captured synchronously by `logout`, before anything of the account is purged.
@@ -250,12 +250,12 @@ public final class SGCustomerSync {
         )
     }
 
-    /// The first open of Vazifalar (wf15 §6.2, D1): an optional build arms and shows the account's first prompt
-    /// (state `none`) if this attach has not shown one; returns whether a prompt is now up. A required build never
-    /// prompts from Tasks (the wall at launch decided), and so does an inactive pipeline: false, nothing touched.
+    /// The first open of Vazifalar (wf15 §6.2, D1): arms and shows the account's first prompt (state `none`) if this
+    /// attach has not shown one; returns whether a prompt is now up. An inactive pipeline never prompts: false,
+    /// nothing touched.
     func tasksPromptIfUndecided(accountPeerId: Int64) -> Bool {
         assert(Thread.isMainThread)
-        guard self.consentMode == .optional else {
+        guard self.isActive else {
             return false
         }
         return self.consentWallPresenter.armFirstPrompt(accountPeerId: accountPeerId)
@@ -278,7 +278,8 @@ public final class SGCustomerSync {
         return self.loaded().authority
     }
 
-    /// `required` or `optional` (`sg_config.consent_mode`); nil unless active.
+    /// `optional`, the app's one consent mode (`sg_config.consent_mode`), which every consent event and record of
+    /// this app carries; nil unless active.
     public var consentMode: SGConsentMode? {
         let loaded = self.loaded()
         guard case .active = loaded.activation else {
@@ -335,7 +336,7 @@ public final class SGCustomerSync {
 
     // MARK: - The consent wall (the presenter is I-4's; the account roots call these, I-5)
 
-    /// The account's wall is up: key shortcuts and deep links are ignored behind it.
+    /// The account's consent prompt is up: key shortcuts and deep links are ignored behind it.
     public func isWallPresented(accountPeerId: Int64) -> Bool {
         assert(Thread.isMainThread)
         return self.wallPresenter?.isWallPresented(accountPeerId: accountPeerId) ?? false
@@ -348,7 +349,7 @@ public final class SGCustomerSync {
     }
 
     /// The account root's global overlays changed (`NavigationController.globalOverlayControllersUpdated`):
-    /// a wall that was removed by anything but its presenter is presented again.
+    /// a prompt that was removed by anything but its presenter is not asked again in this attach.
     public func rootOverlaysChanged(accountPeerId: Int64) {
         assert(Thread.isMainThread)
         self.wallPresenter?.rootOverlaysChanged(accountPeerId: accountPeerId)
@@ -447,12 +448,11 @@ public final class SGCustomerSync {
     /// `bindPermissionProvider` (design 40 §0, §7.1.4, §11.4): `.allowed` only for an account with a
     /// usable grant — `granted`, not rejected at this authority, its link not ended by the server,
     /// not stale against this build's `texts` and `operatorValues` (§4.6 rows 5–6, read as
-    /// `needs_reconsent` before the wall persists it); an `erasing` account is refused in both
-    /// modes; any other account (or an unreadable store) is refused in required mode (defence in
-    /// depth behind the wall) and limited to the code flow in optional mode (no attestation, no
-    /// consent attached).
-    static func bindPermission(accountPeerId: Int64, mode: SGConsentMode, store: SGConsentStore, authority: String, sessionEnd: SGEntitlementSessionEnd?, texts: SGConsentTextRepository? = nil, operatorValues: SGConsentOperatorValues? = nil) -> SGEntitlementBindPermission {
-        let withoutGrant: SGEntitlementBindPermission = mode == .required ? .refused : .codeOnly
+    /// `needs_reconsent` before the prompt persists it); an `erasing` account is refused; any other
+    /// account (or an unreadable store) is limited to the code flow (no attestation, no consent
+    /// attached): consent is optional, so linking with a code stays open without it.
+    static func bindPermission(accountPeerId: Int64, store: SGConsentStore, authority: String, sessionEnd: SGEntitlementSessionEnd?, texts: SGConsentTextRepository? = nil, operatorValues: SGConsentOperatorValues? = nil) -> SGEntitlementBindPermission {
+        let withoutGrant: SGEntitlementBindPermission = .codeOnly
         guard let tg = SGEntitlementAccountIdentity.telegramUserId(accountPeerId: accountPeerId), store.isReadable else {
             return withoutGrant
         }

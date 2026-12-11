@@ -1,5 +1,13 @@
 import Foundation
 
+// The evaluated entitlement — the decision, where it came from, why it degraded and what the gate
+// answers — exists only in a build that sells (`SG_PAYMENTS`, //Telegram:paymentsSetting). A build
+// that sells nothing makes no decision at all: it has no gate, so no entitlement answer allows,
+// blocks or changes a feature of it (App Store Guideline 5.6). Two answers of our server can still
+// stop something there, both disclosed: the app-update minimum, and the Tasks server's refusal to
+// sync a new list or task (`tasks_creation_not_permitted`; the draft stays on the device). Only the
+// messages of the linking flow and of a failed request (`SGEntitlementMessage`) are in every build.
+#if SG_PAYMENTS
 /// Zenlygram — why the app is in degraded mode (design §4.7, client contract §5.1).
 ///
 /// Degraded mode renders identically for every reason; the reason changes only the MESSAGE.
@@ -29,26 +37,21 @@ public enum SGEntitlementSource: String, CaseIterable, Hashable {
     case none
     /// A verified entitlement JWS.
     case token
-    #if SG_PAYMENTS
     /// `storeKitFallback()`: an App Store subscription StoreKit verified locally, with no JWS yet
     /// (the "bought before linking Telegram" hole, client contract §5.1.1).
     case storeKit
-    #endif
     /// This BUILD carries no entitlement configuration, so there is nothing to enforce. See
     /// `SGEntitlementEnforcement`.
     case unconfigured
-    #if SG_PAYMENTS
     /// The local grace after first launch (`SGEntitlementLocalGrace`): a configured build, no
     /// token and no StoreKit subscription granting, inside the window — whose length is the
     /// accepted signed policy's `local_grace_days` (seven days where the policy cannot say). The
     /// paywall / status UI shows "free until `SGEntitlement.localGraceEndsAt`" for this source.
     /// Never the source under a 0-day policy: that grace never grants.
     case localGrace
-    #endif
     /// The shipped capabilities for everyone, with no horizon of its own and no countdown — the
-    /// only granting source of a build that sells nothing, and in a build that sells the answer
-    /// while the signed monetization policy is FREE (`SGEntitlementPolicy`, the initial mode of
-    /// every install). Not a subscription, and never `ai`. A linked account's genuine grant still
+    /// answer while the signed monetization policy is FREE (`SGEntitlementPolicy`, the initial mode
+    /// of every install). Not a subscription, and never `ai`. A linked account's genuine grant still
     /// exists alongside it (`SGEntitlementClaims.accountGrant`).
     case freeAccess
 }
@@ -84,9 +87,9 @@ public enum SGEntitlementState: Equatable {
         guard case let .unlocked(capabilities) = self else {
             return false
         }
-        // A capability this build refuses is refused even under the `"*"` escape hatch: `ai`
-        // changes what leaves the device, and no server string may do that to a shipped binary
-        // whose privacy disclosure says otherwise. See `SGEntitlementCapability.refusedByThisBuild`.
+        // A capability this build refuses is refused even under `"*"`: `ai` would change what leaves
+        // the device, and no server string may do that to a shipped binary whose privacy disclosure
+        // says otherwise. See `SGEntitlementCapability.refusedByThisBuild`.
         if SGEntitlementCapability.refusedByThisBuild.contains(capability) {
             return false
         }
@@ -107,15 +110,16 @@ public enum SGEntitlementGateResult: Equatable {
     /// a retry loop, never "contact support", and never a purchase link that leaves the App Store.
     case blocked(reason: SGEntitlementDegradedReason)
     /// The subscription IS live, and this capability is simply not granted here. Today that means
-    /// exactly one thing: the AI Assistant, which this build refuses
-    /// (`SGEntitlementCapability.refusedByThisBuild`). Hide the feature; do NOT show a paywall,
-    /// because buying again would not change the answer.
+    /// exactly one thing: `ai`, which this build refuses (`SGEntitlementCapability.refusedByThisBuild`)
+    /// and which has no feature in this binary. Show nothing and sell nothing: buying again would not
+    /// change the answer.
     case unavailable
 
     public var isAllowed: Bool {
         return self == .allowed
     }
 }
+#endif
 
 /// Zenlygram — every user-visible message this module can ask a surface to show.
 ///
@@ -124,7 +128,7 @@ public enum SGEntitlementGateResult: Equatable {
 /// strings may contain, or lead to, a purchase outside the App Store (guideline 3.1.3(b)).
 public enum SGEntitlementMessage: Equatable, Hashable {
     // The copy of a degraded decision, of the trial and of a purchase exists only in a build that
-    // sells (`SG_PAYMENTS`): a build that sells nothing never degrades and has none of these cases.
+    // sells (`SG_PAYMENTS`): a build that sells nothing makes no decision and has none of these cases.
     #if SG_PAYMENTS
     /// `.noToken` — "Link your Telegram account", next to the purchase options.
     case notLinked
@@ -137,9 +141,10 @@ public enum SGEntitlementMessage: Equatable, Hashable {
     case paidModeNotice
     /// `.stale` / `.unverifiable` — "Reconnect to restore Pro". NOT "your subscription ended".
     case reconnectToRestore
-    #endif
-    /// A persistent unknown `kid`: this build is too old to verify the server's current key.
+    /// A persistent unknown `kid` behind a degraded decision: this build is too old to verify the
+    /// server's current key.
     case updateTheApp
+    #endif
     /// `clock_skew` that survived one re-signed retry.
     case checkDateAndTime
     /// The session-loss 401 family. Never a forced modal, never on launch.
@@ -154,8 +159,11 @@ public enum SGEntitlementMessage: Equatable, Hashable {
     case linkingCodeExpired
     /// `state: "consumed"`, or a poll that timed out after the server consumed the row.
     case linkingDidNotGoThrough
-    /// `merge_conflict: true`. Non-blocking: the sign-in SUCCEEDED.
+    #if SG_PAYMENTS
+    /// `merge_conflict: true`. Non-blocking: the sign-in SUCCEEDED. Its notice speaks of a second
+    /// subscription on this device, so only the Link screen of a build that sells shows it.
     case linkingMergeConflict
+    #endif
     /// Transport failure on a user-initiated action.
     case noConnection
     /// `429` on a user-initiated action.
@@ -190,9 +198,9 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return "Entitlement.Message.PaidModeNotice"
         case .reconnectToRestore:
             return "Entitlement.Message.ReconnectToRestore"
-        #endif
         case .updateTheApp:
             return "Entitlement.Message.UpdateTheApp"
+        #endif
         case .checkDateAndTime:
             return "Entitlement.Message.CheckDateAndTime"
         case .signInAgain:
@@ -207,8 +215,10 @@ public enum SGEntitlementMessage: Equatable, Hashable {
             return "Entitlement.Message.LinkingCodeExpired"
         case .linkingDidNotGoThrough:
             return "Entitlement.Message.LinkingDidNotGoThrough"
+        #if SG_PAYMENTS
         case .linkingMergeConflict:
             return "Entitlement.Message.LinkingMergeConflict"
+        #endif
         case .noConnection:
             return "Entitlement.Message.NoConnection"
         case .tooManyAttempts:

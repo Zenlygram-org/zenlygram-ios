@@ -5,9 +5,9 @@ import SGConfig
 import SGCustomerSyncCore
 
 /// Zenlygram — what this build says about customer data (design 40 §1, §3, §4.1), read once: the
-/// consent mode, the operator values the consent text names, the `api_url` host, the privacy-policy
-/// URL, the distribution and the bundled consent tree. `activation(...)` decides from them whether
-/// the pipeline runs at all.
+/// consent mode (the app has one, `optional`), the operator values the consent text names, the
+/// `api_url` host, the privacy-policy URL, the distribution and the bundled consent tree.
+/// `activation(...)` decides from them whether the pipeline runs at all.
 ///
 /// `consent_mode` / `consent_operator` are read from the raw `sg_config` JSON (contract §5.4: the
 /// contract's snake_case keys, with the per-field leniency `SGConfig` uses — a missing or mistyped
@@ -21,7 +21,7 @@ public struct SGCustomerSyncConfig {
         case operatorMissing
         /// An operator value is malformed.
         case operatorInvalid
-        /// `consent_mode` is neither `required` nor `optional`.
+        /// `consent_mode` is present and is not `optional` (the app has one consent mode).
         case mode
         /// The event queue has no usable location (Application Support, the origin's storage token).
         case storage
@@ -56,7 +56,7 @@ public struct SGCustomerSyncConfig {
         case failed(Failure)
     }
 
-    /// `sg_config.consent_mode`; nil when present but neither value (`required` when absent).
+    /// `sg_config.consent_mode`: `optional` (also when absent), nil for any other value.
     public let mode: SGConsentMode?
     /// `sg_config.consent_operator`, percent-decoded and checked (`SGConsentOperatorValues`).
     public let operatorValues: SGConsentOperatorValues
@@ -93,14 +93,14 @@ public struct SGCustomerSyncConfig {
     }
 
     /// The pipeline's activation (design 40 §1), in this order: no authenticated backend (or no
-    /// customer-data authority: an extension) → `.notShipped`; then the mode, the bundled texts
-    /// (every `template_sha256` must verify) and the operator values (missing values are accepted
-    /// only for a local `api_url` host); then the queue location.
+    /// customer-data authority: an extension) → `.notShipped`; then the mode (`optional`, the only
+    /// one), the bundled texts (every `template_sha256` must verify) and the operator values (missing
+    /// values are accepted only for a local `api_url` host); then the queue location.
     public static func activation(backendShipped: Bool, hasAuthority: Bool, mode: SGConsentMode?, texts: Result<SGConsentTextRepository, SGConsentTextRepository.Problem>, operatorValues: SGConsentOperatorValues, apiHost: String?, hasQueueStore: Bool) -> Activation {
         guard backendShipped, hasAuthority else {
             return .notShipped
         }
-        guard mode != nil else {
+        guard mode == SGConsentMode.optional else {
             return .failed(.mode)
         }
         if case let .failure(problem) = texts {
@@ -116,14 +116,15 @@ public struct SGCustomerSyncConfig {
     }
 
     /// `consent_mode` and `consent_operator` of the `sg_config` JSON text. A mistyped value reads as
-    /// absent (mode `required`, operator values missing); a mode string other than the two is nil.
+    /// absent (mode `optional`, operator values missing); a mode string other than `optional` is nil:
+    /// the app has no other consent mode, so `required` is refused like any unknown value.
     static func consentKeys(sgConfigJSON: String) -> (mode: SGConsentMode?, operatorValues: SGConsentOperatorValues) {
         let object = (try? JSONSerialization.jsonObject(with: Data(sgConfigJSON.utf8), options: [])) as? [String: Any] ?? [:]
         let mode: SGConsentMode?
         if let value = object["consent_mode"] as? String {
-            mode = SGConsentMode(rawValue: value)
+            mode = value == SGConsentMode.optional.rawValue ? SGConsentMode.optional : nil
         } else {
-            mode = .required
+            mode = SGConsentMode.optional
         }
         let values = object["consent_operator"] as? [String: Any] ?? [:]
         let operatorValues = SGConsentOperatorValues.fromConfig(

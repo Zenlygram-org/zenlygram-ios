@@ -126,9 +126,6 @@ public final class SearchDisplayController {
         searchBar.textUpdated = { [weak contentNode] text, _ in
             contentNode?.searchTextUpdated(text: text)
         }
-        searchBar.textReturned = { [weak contentNode] text in
-            contentNode?.searchTextReturned(text: text)
-        }
         searchBar.tokensUpdated = { [weak contentNode] tokens in
             contentNode?.searchTokensUpdated(tokens: tokens)
         }
