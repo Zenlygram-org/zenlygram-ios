@@ -65,6 +65,14 @@ public enum FenixuzChatLockStrings {
         localized(en: "Turns off Chat Lock and unlocks all chats", uz: "Chat qulfini o'chiradi va barcha chatlarni ochadi", ru: "Отключит блокировку чатов и разблокирует все чаты")
     }
 
+    /// Zenlygram — the caption of every vault PIN screen (opening the vault, a vault chat opened from outside it,
+    /// and the Settings checks: turning the vault off or back on, changing its PIN). The callers set it as the
+    /// screen's `subtitleOverride`, in place of the `.verify` default "Chat is locked": no single chat is involved,
+    /// and none may be named.
+    public static var vaultPinSubtitle: String {
+        localized(en: "Secret Vault", uz: "Maxfiy seyf", ru: "Секретное хранилище")
+    }
+
     /// Zenlygram — audit #40: the vault "Forgot" ladder's second rung. The iPhone passcode is never accepted
     /// for the vault, so the Chat Lock master pincode is what stands in for the forgotten vault PIN here.
     private static var masterForVaultSubtitle: String {
@@ -174,11 +182,15 @@ public enum FenixuzChatLockStrings {
 
     // MARK: - Biometric reason (the system prompt shown by iOS)
 
+    /// The system biometric sheet's reason (Touch ID shows it) on every `.verify` screen but the one that turns
+    /// Chat Lock off. ChatPincodeViewController picks it for a locked chat and for the vault's screens alike
+    /// (opening the vault, turning it off or back on, changing its PIN), and the caller cannot pass another, so
+    /// it names no chat (5.6 round 4).
     static var biometricReason: String {
         localized(
-            en: "Use biometrics to unlock this chat",
-            uz: "Chatni biometrika bilan oching",
-            ru: "Разблокировать чат с помощью биометрии"
+            en: "Use biometrics to unlock",
+            uz: "Biometrika bilan oching",
+            ru: "Разблокировать с помощью биометрии"
         )
     }
 

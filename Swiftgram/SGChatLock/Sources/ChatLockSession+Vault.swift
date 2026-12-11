@@ -8,8 +8,8 @@ import SGProtectedStore
 // SG: Secret Vault — the vault layer of the Chat Lock session (audit batch 3: #7, #12, #13, #14, #119).
 //
 // A vaulted chat (SGProtectedStore membership, per account) is visible only while its account's vault is OPEN:
-// a vault grant exists. Grants come from the vault PIN (the Settings "Open Secret Vault" row, the title hold,
-// opening a vault chat from outside the vault) and are kept alive by holders: the registered vault list while it
+// a vault grant exists. Grants come from the vault PIN (the Settings "Open Secret Vault" row, opening a vault
+// chat from outside the vault) and are kept alive by holders: the registered vault list while it
 // is in its navigation stack, a registered vault content screen (the story viewer of a vault contact) while it is
 // in its stack, and any chat screen of a vaulted peer of that account while it is attached. The vault closes when
 // the last holder leaves (after `leaveGrace`), on background / device lock, after `vaultInactivityTimeout` without
@@ -22,8 +22,8 @@ import SGProtectedStore
 let chatLockSecretVaultChangedNotification = Notification.Name("FenixSecretVaultChanged")
 
 public enum ChatLockVaultPromptPurpose {
-    /// Opening the vault list (the Settings "Open Secret Vault" row or the title hold): pops to an already
-    /// attached vault list; the prompt offers device-owner "Forgot".
+    /// Opening the vault list (the Settings "Open Secret Vault" row): pops to an already attached vault list;
+    /// the prompt offers device-owner "Forgot".
     case reveal
     /// A vault chat opened from outside the vault (Spotlight, widget, notification, link, Forward…).
     case openChat
@@ -372,7 +372,7 @@ extension ChatLockSession {
     }
 
     /// The account's vault list is in its navigation stack (or still within the registration grace): the
-    /// title-gesture reveal pops to it instead of prompting.
+    /// "Open Secret Vault" reveal pops to it instead of prompting.
     func hasAttachedVaultList(_ accountPeerId: PeerId) -> Bool {
         return self.hasAttachedVaultScreen(accountPeerId, listsOnly: true)
     }

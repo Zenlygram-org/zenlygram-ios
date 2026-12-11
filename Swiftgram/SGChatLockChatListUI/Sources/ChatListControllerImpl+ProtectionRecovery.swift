@@ -14,7 +14,7 @@ import SGChatLock
 // `ThisDeviceOnly` keychain items, which neither an encrypted backup nor Quick Start carries over. The core
 // detects that (`SGProtectionRecovery`) and keeps the protections ON rather than silently switching them off,
 // so nothing is uncovered behind the user's back. This file is the part the user actually sees: one honest
-// notice at launch, and a way out of the title-gesture dead end.
+// notice at launch, and a way out when "Open Secret Vault" asks for a vault PIN that is not on this iPhone.
 
 private enum SGProtectionRecoveryNotice {
     /// Shown at most once per app run. The acknowledgement in the shared state is what makes it once per
@@ -62,7 +62,7 @@ func sgProtectionRecoveryPresentIfNeeded(_ controller: ChatListControllerImpl) {
     ], actionLayout: .vertical), in: .window(.root))
 }
 
-/// The title gesture asked for a vault whose credential is gone: a PIN screen
+/// The Settings "Open Secret Vault" row asked for a vault whose credential is gone: a PIN screen
 /// nothing can satisfy would be a dead end, so say what happened and offer a new PIN instead. Presented from the
 /// visible `host` that asked. False when there is nothing to recover (then nothing is shown).
 @discardableResult

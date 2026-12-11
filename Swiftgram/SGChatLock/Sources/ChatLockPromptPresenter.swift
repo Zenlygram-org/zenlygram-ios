@@ -584,7 +584,7 @@ final class ChatLockPromptPresenter {
     }
 
     /// SG: Secret Vault — whether an open vault answers a vault request without a prompt: always for `.openChat`;
-    /// for the title-gesture `.reveal` only while the vault list is attached (the caller pops to it). An open vault
+    /// for the "Open Secret Vault" `.reveal` only while the vault list is attached (the caller pops to it). An open vault
     /// without its list (an iPad vault chat in the detail column, a grant that nothing holds) still asks, so the
     /// list is never shown without the PIN.
     private static func vaultOpenAnswers(purpose: ChatLockVaultPromptPurpose, accountPeerId: PeerId) -> Bool {
@@ -613,12 +613,11 @@ final class ChatLockPromptPresenter {
         return ChatLockSession.shared.isVaultOpen(accountPeerId: accountPeerId) ? .unlocked : .interrupted
     }
 
-    /// SG: Secret Vault — the vault PIN screen: generic copy (no chat title), the vault credential, and the one
-    /// `.vault` throttle budget every vault PIN screen shares. Success opens the account's vault before the
-    /// covered content underneath is revealed. "Forgot pincode?" (the recovery ladder: Face ID / Touch ID, then
-    /// the Chat Lock master pincode — never the iPhone passcode) only for the `.reveal` purpose (the Settings
-    /// "Open Secret Vault" row and the title hold). Both end `.unlocked` only while the vault is still open
-    /// (`vaultResult`).
+    /// SG: Secret Vault — the vault PIN screen: generic copy (the vault's caption, no chat title), the vault
+    /// credential, and the one `.vault` throttle budget every vault PIN screen shares. Success opens the account's
+    /// vault before the covered content underneath is revealed. "Forgot pincode?" (the recovery ladder: Face ID /
+    /// Touch ID, then the Chat Lock master pincode — never the iPhone passcode) only for the `.reveal` purpose (the
+    /// Settings "Open Secret Vault" row). Both end `.unlocked` only while the vault is still open (`vaultResult`).
     private func makeVaultController(prompt: Prompt, accountPeerId: PeerId, purpose: ChatLockVaultPromptPurpose, presentationData: PresentationData) -> ChatPincodeViewController {
         let manager = ChatPincodeManager.shared
         // Zenlygram — audit #70: the vault credential did not come along with a device migration (or can no
@@ -650,6 +649,8 @@ final class ChatLockPromptPresenter {
             }
             self.finish(prompt, ChatLockPromptPresenter.vaultResult(accountPeerId: accountPeerId))
         }, onForgot: onForgot), presentationData: presentationData, recovery: .legacy, throttleScope: .vault)
+        // The vault's own caption in place of the per-chat "Chat is locked" (generic: it names no chat).
+        controller.subtitleOverride = FenixuzChatLockStrings.vaultPinSubtitle
         controller.onWillSucceed = { [weak prompt, weak controller] in
             prompt?.decided = .unlocked
             ChatLockSession.shared.grantVault(accountPeerId: accountPeerId)

@@ -3,11 +3,12 @@ import UIKit
 import ComponentFlow
 
 // A small green capsule "NEW" pill used as the titleBadgeComponent for
-// ItemListSwitchItem / ItemListDisclosureItem rows that carry a new-feature badge.
+// ItemListDisclosureItem rows that carry a new-feature badge. A switch row (ItemListSwitchItem) shows none:
+// that item lays a title badge out over its switch (see SGItemListUI's `.iconToggle`).
 //
 // Usage:
 //   let badge: AnyComponent<Empty>? = isNew ? AnyComponent(SGNewBadgeComponent(langCode: langCode)) : nil
-//   ItemListSwitchItem(... titleBadgeComponent: badge ...)
+//   ItemListDisclosureItem(... titleBadgeComponent: badge ...)
 //
 // Lifecycle: the isNew flag is computed per row via SGNewBadgeTracker.shouldShow(key)
 // (SGSimpleSettings module), which persists a first-seen timestamp in UserDefaults.

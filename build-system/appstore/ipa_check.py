@@ -97,12 +97,14 @@ Checks (each printed as ok / FAIL):
            2026-12-10, ships nothing: no Mach-O names one of HOSTING_SAFE_AREA_PATCH_NAMES (the Caesar-shifted class-name
            suffix, its decoded form, the patch's method and argument names), as bytes or as a Swift short-string
            immediate
-           (every configuration) the Secret Vault's "Reveal with a secret code" mode removed on 2026-12-10 ships nothing:
-           no string table holds a key under SECRET_VAULT_CODE_KEY_PREFIXES or one of SECRET_VAULT_CODE_TEXTS (the switch,
-           its notice, the decoy "Search on Telegram is unavailable" toast; en, ru, uz) as any key's value, and no Mach-O
-           carries one of those texts or one of SECRET_VAULT_CODE_NAMES (the code gate, the mode, the chat-list search's
-           hooks and hold, SearchUI's return-key hook, the setting, the paused row, the credential-length hint), as bytes
-           or as a Swift short-string immediate
+           (every configuration) the Secret Vault's "Reveal with a secret code" mode removed on 2026-12-10 and its
+           Chats-title hold removed on 2026-12-11 ship nothing: no string table holds a key under
+           SECRET_VAULT_CODE_KEY_PREFIXES or one of SECRET_VAULT_CODE_TEXTS (the switch, its notice, the decoy "Search
+           on Telegram is unavailable" toast, the title hold's instruction; en, ru, uz; any case, any of eleven
+           apostrophes, any of seven quotation marks or none) as any key's value, and no Mach-O carries one of those
+           texts or one of SECRET_VAULT_CODE_NAMES (the code gate, the mode, the chat-list search's hooks and hold,
+           SearchUI's return-key hook, the setting, the paused row, the credential-length hint, the title hold's
+           recognizer, handler and hint key), as bytes or as a Swift short-string immediate
            (every configuration) no text of a feature removed on 2026-12-10 ships under any key or as a literal: no string
            table value and no Mach-O carries one of REMOVED_FEATURE_TEXTS (the New Year effects' header and notice, the
            story stealth mode's description, the debug UI's consent reset caption, the "consent required" mode's
@@ -1550,13 +1552,21 @@ def check_no_hosting_safe_area_patch(report, app):
 # U+201B), the accents ` ´ (U+0060, U+00B4) and the prime ′ (U+2032). The uz table alone writes oʻ / gʻ and the tutuq
 # belgisi with ', ʻ, ʼ, ‘ and ’, so a re-added Uzbek text may come back in any of them.
 TEXT_APOSTROPHES = "'ʻʼ‘’‛`´ʹʽ′"
+# A double quotation mark of a text matches any of these seven characters, or none: ASCII " (U+0022), “ ” „ ‟ (U+201C,
+# U+201D, U+201E, U+201F) and the guillemets « » (U+00AB, U+00BB). The en and uz tables quote a name with ", the ru table
+# with « », and a listing or a hint may name it unquoted ("hold the Chats title"), so a re-added text that quotes a name
+# may come back in any of them. Only the vault title hold's texts quote a name.
+TEXT_QUOTES = '"“”„‟«»'
 
 
 def text_pattern(text, binary=False):
-    """`text` as a regular expression: case-insensitive, every apostrophe matching any of TEXT_APOSTROPHES; over UTF-8
-    bytes when `binary` (a Mach-O, where a literal is stored as UTF-8), over str otherwise (a string table's value)."""
+    """`text` as a regular expression: case-insensitive, every apostrophe matching any of TEXT_APOSTROPHES, every
+    quotation mark any of TEXT_QUOTES or none; over UTF-8 bytes when `binary` (a Mach-O, where a literal is stored as
+    UTF-8), over str otherwise (a string table's value)."""
     apostrophe = '(?:' + '|'.join(re.escape(character) for character in TEXT_APOSTROPHES) + ')'
-    source = ''.join(apostrophe if character in TEXT_APOSTROPHES else re.escape(character) for character in text)
+    quote = '(?:' + '|'.join(re.escape(character) for character in TEXT_QUOTES) + ')?'
+    source = ''.join(apostrophe if character in TEXT_APOSTROPHES else quote if character in TEXT_QUOTES else re.escape(character)
+                     for character in text)
     return re.compile(source.encode('utf-8') if binary else source, re.I)
 
 
@@ -1583,26 +1593,33 @@ def tables_with(app, key_matches, texts):
     return tables, notes, unreadable
 
 
-# The Secret Vault's "Reveal with a secret code" mode, removed on 2026-12-10 (5.6 round 4). Build 6764 could be set to
-# open the vault only by typing its PIN into the chat-list search ("there is no visible gesture"), and a server search
-# the code gate held back ended in a decoy toast worded as an ordinary Telegram failure ("Search on Telegram is
-# unavailable right now. Try again later."). The vault now opens from the visible "Open Secret Vault" row of Settings and,
-# as a shortcut, by holding the Chats title. Nothing of the secret code ships: no string table holds one of its keys
-# (SECRET_VAULT_CODE_KEY_PREFIXES: the switch, its description and notice, the setup hint that taught it) or one of its
-# texts as any key's value (SECRET_VAULT_CODE_TEXTS, en / ru / uz: the switch, its notice, the paused row's notice, the
-# decoy), and no Mach-O names one of SECRET_VAULT_CODE_NAMES — the code gate and its answer, the mode and its accessor,
-# the chat-list search's hooks, hold and answers, SearchUI's return-key hook, the setting and its keys, the paused row's
-# captions, the credential-length hint and its store key — or carries one of the texts, as bytes or as a Swift
-# short-string immediate (6764 carried the gate, its hooks, the setting and the three decoy texts in TelegramUIFramework
-# and the setting and the length hint in TelegramCoreFramework; every hit there was the feature's own). Kept, and not
-# searched: the title hold (SecretVaultRevealGestureRecognizer) and the Settings row (`secretVaultOpen`, "Open Secret
-# Vault"). Not searched either, and not live: what the removed reveal left in the security-reviewed ChatPincodeManager /
+# The Secret Vault's two hidden ways in, both removed in 5.6 round 4. The "Reveal with a secret code" mode (2026-12-10):
+# build 6764 could be set to open the vault only by typing its PIN into the chat-list search ("there is no visible
+# gesture"), and a server search the code gate held back ended in a decoy toast worded as an ordinary Telegram failure
+# ("Search on Telegram is unavailable right now. Try again later."). The title hold (2026-12-11): a long press on the
+# root "Chats" title asked for the vault PIN (its recognizer, the chat list's handler, the setup hint that taught it
+# and a sentence of the page notice); a simulator check of 6787 found that holding the title opened nothing. The vault
+# now opens only from the visible "Open Secret Vault" row of Settings ▸ Zenlygram ▸ Secret Vault. Nothing of either
+# ships: no string table holds one of their keys (SECRET_VAULT_CODE_KEY_PREFIXES: the secret code's switch, its
+# description and notice, the setup hint that taught it; the title hold's setup hint) or one of their texts as any
+# key's value (SECRET_VAULT_CODE_TEXTS, en / ru / uz: the switch, its notice, the paused row's notice, the decoy, the
+# title hold's instruction and the listing's and the review notes' wording of it, the title quoted in any of
+# TEXT_QUOTES or not at all), and no Mach-O names one of SECRET_VAULT_CODE_NAMES — the code gate and its answer, the
+# mode and its accessor, the chat-list search's hooks, hold and answers, SearchUI's return-key hook, the setting and
+# its keys, the paused row's captions, the credential-length hint and its store key; the title hold's recognizer,
+# handler and hint key — or carries one of the texts, as bytes or as a Swift short-string immediate (6764 carried the
+# gate, its hooks, the setting and the three decoy texts in TelegramUIFramework and the setting and the length hint in
+# TelegramCoreFramework; a simulator build of the 6787 source carried the recognizer, its handler and the hint key in
+# TelegramUIFramework; every hit there was the feature's own). Kept, and not searched: the Settings row
+# (`secretVaultOpen`, "Open Secret Vault") and its setup alert (`Settings.SecretVault.RevealHint.Title` / `.Text`). Not
+# searched either, and not live: what the removed reveal left in the security-reviewed ChatPincodeManager /
 # ChatPincodeViewController, which stay unchanged until their next review — `checkVault` with its `SGVaultCheckResult`,
 # `vaultCodeShape()` with the `zg.protect.vaultShape` hint it writes, and the `.vaultSearch` throttle scope (an alias of
 # `.vault` since round 4, named only by the PIN screen's two switches). Nothing calls them, and the repository test
 # (test_ipa_check_removed.py, SourceTests) fails when any other Swift source names them in code. They ship as dormant
 # code until that review deletes them and adds their names here. (label, pattern)
-SECRET_VAULT_CODE_KEY_PREFIXES = ('Settings.SecretVault.UseSecretCode', 'Settings.SecretVault.RevealHint.SecretCode')
+SECRET_VAULT_CODE_KEY_PREFIXES = ('Settings.SecretVault.UseSecretCode', 'Settings.SecretVault.RevealHint.SecretCode',
+                                  'Settings.SecretVault.RevealHint.LongTap')
 SECRET_VAULT_CODE_TEXTS = (
     # the switch (the en / uz / ru tables, and the paused row's notice in code: its ru title differs)
     'Reveal with a secret code', 'Maxfiy kod bilan ochish', 'Открывать секретным кодом', 'Показывать по секретному коду',
@@ -1610,6 +1627,12 @@ SECRET_VAULT_CODE_TEXTS = (
     'no visible gesture', 'видимого жеста нет', "ko'rinadigan imo-ishora yo'q",
     # the decoy toast
     'Search on Telegram is unavailable', "Telegram bo'ylab qidiruv hozir mavjud emas", 'Поиск по Telegram сейчас недоступен',
+    # the title hold's instruction (the page notice and the setup hint: "press and hold the \"Chats\" title"; the
+    # quotes match any of TEXT_QUOTES or none, so "hold the Chats title" and «Chatlar» fail too), and how the store
+    # listing and the review notes put it ("by holding the Chats title", "удержанием заголовка «Чаты»", and the
+    # Russian imperative of "hold")
+    'hold the "Chats" title', 'зажмите заголовок «Чаты»', '"Chatlar" sarlavhasini bosib turing',
+    'holding the "Chats" title', 'удержанием заголовка «Чаты»', 'удерживайте заголовок «Чаты»',
 )
 SECRET_VAULT_CODE_NAMES = (
     # the gate (SGSecretVault) and its answer, the mode it read and that mode's accessor (`secretCodeMode` only with no
@@ -1630,12 +1653,17 @@ SECRET_VAULT_CODE_NAMES = (
     ('RevealHint.SecretCode', re.compile(rb'RevealHint\.SecretCode')),
     ('secretCodePaused', re.compile(rb'secretCodePaused')),
     ('vaultCodeLength', re.compile(rb'[Vv]aultCodeLength')),
+    # the title hold: its recognizer (`_TtC13SGSecretVault34SecretVaultRevealGestureRecognizer`, mangled
+    # `06SecretB23RevealGestureRecognizer`), the chat list's handler, and the setup hint's key
+    ('SecretVaultRevealGestureRecognizer', re.compile(rb'RevealGestureRecognizer')),
+    ('sgSecretVaultRequestOpen', re.compile(rb'sgSecretVaultRequestOpen')),
+    ('RevealHint.LongTap', re.compile(rb'RevealHint\.LongTap')),
 )
 
 
 def check_no_secret_vault_code(report, app):
-    """The vault's removed secret-code reveal ships nothing (every configuration): no string table holds one of its keys
-    or texts, no Mach-O names it or carries one of its texts."""
+    """The vault's removed secret-code reveal and title hold ship nothing (every configuration): no string table holds
+    one of their keys or texts, no Mach-O names them or carries one of their texts."""
     tables, notes, unreadable = tables_with(app, lambda key: key.startswith(SECRET_VAULT_CODE_KEY_PREFIXES),
                                             [('', text) for text in SECRET_VAULT_CODE_TEXTS])
     names = SECRET_VAULT_CODE_NAMES + tuple(('"{}"'.format(text), text_pattern(text, binary=True)) for text in SECRET_VAULT_CODE_TEXTS)
@@ -1648,19 +1676,19 @@ def check_no_secret_vault_code(report, app):
         notes.append('no string table found')
     if not binaries:
         notes.extend(binary_notes)
-    report.check('removed', not notes, 'no secret-code reveal of the vault: no {} key and none of its {} texts in {} string tables, none of its {} '
-                 'names and {} texts in {} Mach-O binaries'.format(' / '.join(key + '*' for key in SECRET_VAULT_CODE_KEY_PREFIXES),
-                                                                   len(SECRET_VAULT_CODE_TEXTS), len(tables), len(SECRET_VAULT_CODE_NAMES),
-                                                                   len(SECRET_VAULT_CODE_TEXTS), len(binaries))
-                 if not notes else 'the removed secret-code reveal of the vault ships: ' + '; '.join(notes))
+    report.check('removed', not notes, 'no secret-code reveal or title hold of the vault: no {} key and none of their {} texts in {} string '
+                 'tables, none of their {} names and {} texts in {} Mach-O binaries'.format(
+                     ' / '.join(key + '*' for key in SECRET_VAULT_CODE_KEY_PREFIXES), len(SECRET_VAULT_CODE_TEXTS), len(tables),
+                     len(SECRET_VAULT_CODE_NAMES), len(SECRET_VAULT_CODE_TEXTS), len(binaries))
+                 if not notes else 'the removed secret-code reveal or title hold of the vault ships: ' + '; '.join(notes))
 
 
 # What the features removed on 2026-12-10 (5.6 round 4) said, for the features whose own lines check their keys and
 # names: no string table holds one of these texts as the value of any key, and no Mach-O carries one, as bytes or as a
 # Swift short-string immediate, so none of them comes back under a new key or as a literal. Matched as text_pattern does
 # (any case, any apostrophe). In build 6764 each text was only in the feature's own key of the en, ru and uz tables (pt
-# for the New Year effects too). Not listed: the vault's secret code, whose line checks its texts itself, and the
-# vault's screenshot notice ("Screenshot detected"), which the chat list still shows. (feature, text)
+# for the New Year effects too). Not listed: the vault's secret code and title hold, whose line checks their texts
+# itself, and the vault's screenshot notice ("Screenshot detected"), which the chat list still shows. (feature, text)
 REMOVED_FEATURE_TEXTS = (
     # the New Year effects' block on the Name Colors page: its header and its notice
     ('New Year effects', 'HOLIDAY EFFECTS'),

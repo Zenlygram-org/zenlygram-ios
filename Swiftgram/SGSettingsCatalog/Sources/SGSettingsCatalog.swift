@@ -345,21 +345,25 @@ public enum SGSettingsCatalog {
         return keys
     }()
 
-    /// Test oracle for the NEW-badge roll-up: the rows of each page born with a NEW badge
-    /// (`SGNewBadgeTracker.shouldShow` at the entry site). Never read by the builder — the hub rolls a
-    /// page row's badge up from the page's built entries (`SGItemListUIEntry.isNew`), so a gated row
-    /// cannot raise a pill while it is hidden.
+    /// Test oracle for the NEW-badge roll-up: the rows of each page that show a NEW badge (a disclosure row
+    /// born with one, `SGNewBadgeTracker.shouldShow` at the entry site). Never read by the builder — the hub
+    /// rolls a page row's badge up from the page's built entries (`SGItemListUIEntry.isNew`), so a gated row
+    /// cannot raise a pill while it is hidden. A switch row shows no badge and so raises none (5.6 round 4:
+    /// ItemListSwitchItem laid the pill over the switch); the switches whose entry sites still ask the
+    /// tracker (secretVaultEnabled, hideCallsFromRecents, showDeletedMessages, editHistoryEnabled,
+    /// unlimitedPinnedChats, unreadReminderEnabled, blockForeignUsers, autoAcceptRequests, showViewFirstMessage,
+    /// autoDownloadDisabled, sendRoundVideoFromGallery) are not listed.
     public static let newBadgeKeys: [SGSettingsPage: [String]] = [
-        .secretVault: ["secretVaultEnabled", "secretVaultOpen", "secretVaultChangePin", "hideCallsFromRecents"],
-        .history: ["showDeletedMessages", "editHistoryEnabled"],
+        .secretVault: ["secretVaultOpen", "secretVaultChangePin"],
+        .history: [],
         .callRecording: [],
-        .chats: ["unlimitedPinnedChats", "unreadReminderEnabled"],
+        .chats: [],
         .messages: [],
         .messageMenu: [],
         .tabBar: [],
-        .privacy: ["blockForeignUsers", "autoAcceptRequests", "showViewFirstMessage"],
+        .privacy: [],
         .translation: [],
-        .media: ["autoDownloadDisabled", "sendRoundVideoFromGallery"],
+        .media: [],
         .colors: [],
         .callsAdvanced: [],
     ]

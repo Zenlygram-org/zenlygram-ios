@@ -198,11 +198,13 @@ final class SGItemListUIEntryTagTests: XCTestCase {
         XCTAssertTrue(chatLockRow(id: 7).tag!.isEqual(to: chatLockRow(id: 2007).tag!))
     }
 
-    func testIsNewReadsTheBadgeOfTheRichRowsOnly() {
-        XCTAssertTrue(vaultToggle(id: 1, isNew: true).isNew)
-        XCTAssertFalse(vaultToggle(id: 1, isNew: false).isNew)
+    func testIsNewReadsTheBadgeOfTheRichDisclosureRowOnly() {
         XCTAssertTrue(chatLockRow(id: 2, isNew: true).isNew)
         XCTAssertFalse(chatLockRow(id: 2, isNew: false).isNew)
+        // 5.6 round 4: a switch row draws no NEW pill (ItemListSwitchItem laid it over the switch), so whatever its
+        // entry site passes it reports none, and the hub raises no page pill for it.
+        XCTAssertFalse(vaultToggle(id: 1, isNew: true).isNew)
+        XCTAssertFalse(vaultToggle(id: 1, isNew: false).isNew)
         let plainRows: [Entry] = [
             .header(id: 1, section: .first, text: "HEADER", badge: "3"),
             .toggle(id: 2, section: .first, settingName: .hideStories, value: true, text: "Hide Stories", enabled: true),
@@ -216,7 +218,8 @@ final class SGItemListUIEntryTagTests: XCTestCase {
         }
         // The hub's roll-up: a page row is new while any of the page's built rows is.
         XCTAssertFalse(firstPage(base: 1000, gatedBlockShown: true).contains { $0.isNew })
-        XCTAssertTrue(([vaultToggle(id: 1, isNew: true)] + secondPage(base: 2000)).contains { $0.isNew })
+        XCTAssertTrue(([chatLockRow(id: 1, isNew: true)] + secondPage(base: 2000)).contains { $0.isNew })
+        XCTAssertFalse(([vaultToggle(id: 1, isNew: true)] + secondPage(base: 2000)).contains { $0.isNew }, "a switch born NEW raises no page pill")
     }
 
     func testCounterStartsAtItsBase() {

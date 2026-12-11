@@ -400,7 +400,8 @@ private struct SGEntryInputs {
 /// The hub's rows. `searchMode` (a non-empty query) drops the MORE SETTINGS block — the hub's search lists
 /// every page's rows behind the hub's instead (`SGControllerEntries`) — and reserves its ids. `pageHasNew`
 /// is the NEW-badge roll-up of a page row, computed from the page's built entries (§2.4): a gated row that
-/// is hidden cannot raise a pill, and the pill goes when every child was used or its 30 days passed.
+/// is hidden cannot raise a pill, and the pill goes when every child was used or its 30 days passed. Only a
+/// row that shows a pill raises one: a switch row shows none since 5.6 round 4 (`SGItemListUIEntry.isNew`).
 private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, searchMode: Bool, pageHasNew: (SGSettingsPage) -> Bool) -> [SGControllerEntry] {
     let presentationData = inputs.presentationData
     let lang = presentationData.strings.baseLanguageCode
@@ -639,9 +640,8 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.header(id: id.count, section: .privacyHiddenChats, text: i18n("Settings.SecretVault.Title", lang).uppercased(), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .privacyHiddenChats, settingName: .secretVaultEnabled, value: vaultIsUsable, title: i18n("Settings.SecretVault.Title", lang), description: i18n("Settings.SecretVault.Desc", lang), iconName: "eye.slash.fill", iconColor: .purple, isNew: SGNewBadgeTracker.shouldShow("secretVaultEnabled"), enabled: true, enableInteractiveChanges: false))
         if vaultIsUsable {
-            // Zenlygram — "Open Secret Vault" (5.6 round 4): the visible way in, shown whenever a vault PIN is set
-            // and usable. The vault PIN, then the vault list above the Chats tab — as holding the "Chats" title
-            // does, which stays as a shortcut.
+            // Zenlygram — "Open Secret Vault" (5.6 round 4): the only way into the vault, shown whenever a vault PIN
+            // is set and usable. The vault PIN, then the vault list above this page.
             entries.append(.iconDisclosure(id: id.count, section: .privacyHiddenChats, link: .secretVaultOpen, title: i18n("Settings.SecretVault.Open", lang), value: "", iconName: "lock.open.fill", iconColor: .purple, isNew: SGNewBadgeTracker.shouldShow("secretVaultOpen")))
             entries.append(.iconDisclosure(id: id.count, section: .privacyHiddenChats, link: .secretVaultChangePin, title: i18n("Settings.SecretVault.ChangePin", lang), value: "", iconName: "key.fill", iconColor: .gray, isNew: SGNewBadgeTracker.shouldShow("secretVaultChangePin")))
         } else {
@@ -1069,6 +1069,8 @@ private func sgPresentVaultVerify(context: AccountContext, presentPincode: ((UIV
     let controller = ChatPincodeViewController(mode: .verify(passwordType: meta.passwordType, biometricEnabled: meta.biometricEnabled, onVerify: { code in
         ChatPincodeManager.shared.verifyVaultCredential(code)
     }, onSuccess: onSuccess, onForgot: onForgot), presentationData: presentationData, throttleScope: .vault)
+    // The vault's own caption, not the per-chat step default ("Chat is locked"): no chat is involved here.
+    controller.subtitleOverride = FenixuzChatLockStrings.vaultPinSubtitle
     controller.onCancel = onCancel
     let navigationController = UINavigationController(rootViewController: controller)
     navigationController.setNavigationBarHidden(true, animated: false)
@@ -1484,10 +1486,10 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     let pincodeVC = ChatPincodeViewController(mode: .set(onSuccess: { code, passwordType, biometricEnabled in
                         ChatPincodeManager.shared.setVaultPincode(code, type: passwordType, biometricEnabled: biometricEnabled)
                         enableVault()
-                        // One-time explainer after the first setup: the two ways in — the "Open Secret
-                        // Vault" row that has just appeared on this page, and holding the "Chats" title.
+                        // One-time explainer after the first setup: the way in is the "Open Secret Vault" row
+                        // that has just appeared on this page.
                         let vaultLang = vaultPresentationData.strings.baseLanguageCode
-                        presentControllerImpl?(textAlertController(context: context, title: i18n("Settings.SecretVault.RevealHint.Title", vaultLang), text: i18n("Settings.SecretVault.RevealHint.LongTap", vaultLang), actions: [TextAlertAction(type: .defaultAction, title: vaultPresentationData.strings.Common_OK, action: {})]), nil)
+                        presentControllerImpl?(textAlertController(context: context, title: i18n("Settings.SecretVault.RevealHint.Title", vaultLang), text: i18n("Settings.SecretVault.RevealHint.Text", vaultLang), actions: [TextAlertAction(type: .defaultAction, title: vaultPresentationData.strings.Common_OK, action: {})]), nil)
                     }), presentationData: vaultPresentationData)
                     pincodeVC.onCancel = {
                         revertVault()
@@ -1970,9 +1972,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 // did not come along with a device migration lives here.
                 sgPresentProtectionRecovery(context: context, present: { c, a in presentControllerImpl?(c, a) }, push: { c in pushControllerImpl?(c) }, presentPincode: presentPincodeControllerImpl, refresh: { simplePromise.set(true) })
             case .secretVaultOpen:
-                // Zenlygram — "Open Secret Vault" (5.6 round 4). The vault list is a chat list (ChatListUI), so the
-                // root chat list of the Chats tab runs it: the vault PIN over this page (a cancel stays here),
-                // then the vault list above the Chats tab, exactly as holding the "Chats" title does.
+                // Zenlygram — "Open Secret Vault" (5.6 round 4), the only way into the vault. The vault list is a
+                // chat list (ChatListUI), so the root chat list of the Chats tab runs it: the vault PIN over this page
+                // (a cancel stays here), then the vault list above this page (Back returns here; no tab is switched).
                 guard let host = getControllerImpl?(), let rootController = context.sharedContext.mainWindow?.viewController as? TelegramRootControllerInterface, let chatListController = rootController.getChatsController() as? ChatListController else {
                     break
                 }

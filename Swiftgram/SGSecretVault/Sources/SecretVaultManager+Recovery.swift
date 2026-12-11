@@ -5,7 +5,7 @@ import SGProtectedStore
 public extension SecretVaultManager {
     /// The vault may be opened and changed: it is active AND no vault-side recovery is pending. Every
     /// mutating or revealing entry point (context menu "Add to Vault", the vault list, the Settings
-    /// "Open Secret Vault" row, the title hold) asks this instead of `isActive`.
+    /// "Open Secret Vault" row) asks this instead of `isActive`.
     var isOperable: Bool {
         return self.isActive && SGProtectedStore.shared.recovery.intersection(.vaultAny).isEmpty
     }

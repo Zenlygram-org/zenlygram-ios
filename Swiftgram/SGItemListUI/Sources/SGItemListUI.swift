@@ -129,6 +129,8 @@ public enum SGItemListUIEntry<Section: SGItemListSection, BoolSetting: Hashable,
     case header(id: Int, section: Section, text: String, badge: String?, multiline: Bool = false)
     case toggle(id: Int, section: Section, settingName: BoolSetting, value: Bool, text: String, enabled: Bool)
     // MARK: Swiftgram — Novagram-style rich rows (colored icon + description subtitle + optional NEW badge)
+    // Only the disclosure row shows its NEW badge. A switch row's `isNew` is ignored (5.6 round 4): it draws no
+    // pill (ItemListSwitchItem laid it over the switch) and raises none on the hub (see `isNew` below).
     // `enableInteractiveChanges: false` makes the row a CONTROLLED switch (ItemListSwitchItem's own mode): a
     // tap only reports the requested value, and the switch moves when `value` does. Use it for a switch whose
     // change can be refused or cancelled after the tap (a PIN / device-owner prompt). With the default, the
@@ -239,15 +241,15 @@ public enum SGItemListUIEntry<Section: SGItemListSection, BoolSetting: Hashable,
         return self.tagKey.map { SGItemListRowTag(key: $0) }
     }
 
-    /// Whether the row shows the NEW badge. Only the rich rows carry one; the Settings hub rolls a page
-    /// row's badge up from the page's built entries through this.
+    /// Whether the row shows the NEW badge. Only the rich disclosure row carries one; the Settings hub rolls a
+    /// page row's badge up from the page's built entries through this. A switch row (`.iconToggle`) shows none,
+    /// whatever its entry site passes (5.6 round 4: ItemListSwitchItem laid the pill over the switch), so it
+    /// answers false here too: a hub pill never leads to a page that marks nothing.
     public var isNew: Bool {
         switch self {
-        case let .iconToggle(_, _, _, _, _, _, _, _, isNew, _, _):
-            return isNew
         case let .iconDisclosure(_, _, _, _, _, _, _, isNew):
             return isNew
-        case .header, .toggle, .notice, .percentageSlider, .oneFromManySelector, .disclosure, .peerColorDisclosurePreview, .action, .searchInput:
+        case .header, .toggle, .iconToggle, .notice, .percentageSlider, .oneFromManySelector, .disclosure, .peerColorDisclosurePreview, .action, .searchInput:
             return false
         }
     }
@@ -334,10 +336,11 @@ public enum SGItemListUIEntry<Section: SGItemListSection, BoolSetting: Hashable,
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: text, value: value, enabled: enabled, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.setBoolValue(setting, value)
             }, tag: self.tag)
-        case let .iconToggle(_, _, setting, value, title, description, iconName, iconColor, isNew, enabled, enableInteractiveChanges):
-            let badge: AnyComponent<Empty>? = isNew ? AnyComponent(SGNewBadgeComponent(langCode: presentationData.strings.baseLanguageCode)) : nil
-            let badgeAccessibilityLabel: String? = isNew ? SGNewBadgeComponent.accessibilityLabel(langCode: presentationData.strings.baseLanguageCode) : nil
-            return ItemListSwitchItem(presentationData: presentationData, icon: sgSettingsIcon(systemName: iconName, color: iconColor), title: title, text: description, titleBadgeComponent: badge, titleBadgeAccessibilityLabel: badgeAccessibilityLabel, value: value, enableInteractiveChanges: enableInteractiveChanges, enabled: enabled, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
+        case let .iconToggle(_, _, setting, value, title, description, iconName, iconColor, _, enabled, enableInteractiveChanges):
+            // Zenlygram — a switch row shows no NEW pill (5.6 round 4): ItemListSwitchItem places a title badge after the
+            // title node, whose frame spans the whole constrained width up to the switch, so the pill covered the left
+            // half of the switch and hid its knob in the Off state. Its `isNew` answers false, so it raises no hub pill either.
+            return ItemListSwitchItem(presentationData: presentationData, icon: sgSettingsIcon(systemName: iconName, color: iconColor), title: title, text: description, value: value, enableInteractiveChanges: enableInteractiveChanges, enabled: enabled, maximumNumberOfLines: 0, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.setBoolValue(setting, value)
             }, tag: self.tag)
         case let .iconDisclosure(_, _, link, title, value, iconName, iconColor, isNew):

@@ -225,7 +225,8 @@ final class SGSettingsCatalogTests: XCTestCase {
             }
         }
         XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.count, SGSettingsPage.allCases.count)
-        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 13)
+        // Two disclosure rows; the eleven switches born NEW show no badge since 5.6 round 4.
+        XCTAssertEqual(SGSettingsCatalog.newBadgeKeys.values.flatMap { $0 }.count, 2)
     }
 
     /// 5.6 round 4: the Secret Vault page has a visible "Open Secret Vault" row (gated on a usable vault) and

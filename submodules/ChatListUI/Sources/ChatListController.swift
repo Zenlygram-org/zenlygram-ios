@@ -3254,8 +3254,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         
         self.updateLayout(layout: layout, transition: transition)
 
-        // SG: the header recreates its title view across content transitions (search etc.),
-        // dropping the vault's title-hold shortcut — re-attach to the current instance (idempotent).
+        // SG: Secret Vault — the vault list's fail-closed check and the recovery notice run on layout updates
+        // too (both idempotent).
         self.fenixSetupSecretVaultIfNeeded()
 
         if layout.inVoiceOver != wasInVoiceOver {
@@ -5072,39 +5072,8 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 }
             }
         }
-
-        // Attach the long-press vault shortcut to the root "Chats" title (SecretVaultRevealGestureRecognizer
-        // explains why it is the only title gesture; the visible way in is the "Open Secret Vault" row in
-        // Settings). The header component destroys and recreates its ChatListTitleView across content
-        // transitions (e.g. search activation), which silently discards attached recognizers — so this is
-        // called from viewDidAppear AND containerLayoutUpdated and re-attaches idempotently to whichever
-        // instance is current. It is attached whenever the vault is on; with the vault off the title keeps no
-        // recognizer at all (a present one is detached on the next pass), so a press there behaves exactly like
-        // stock. sgSecretVaultRequestOpen still re-checks the vault at press time.
-        guard !self.fenixIsVaultList, !self.previewing, case .chatList(groupId: .root) = self.location else {
-            return
-        }
-        guard let titleView = self.findTitleView() else {
-            return
-        }
-        let attached = (titleView.gestureRecognizers ?? []).filter { $0 is SecretVaultRevealGestureRecognizer }
-        guard SGSimpleSettings.shared.secretVaultEnabled else {
-            for recognizer in attached {
-                titleView.removeGestureRecognizer(recognizer)
-            }
-            return
-        }
-        if !attached.isEmpty {
-            return
-        }
-        // SG: Secret Vault — the vault PIN through the Chat Lock presenter (AppLock-aware, serialized), then the
-        // vault list; pops to an already attached vault list.
-        titleView.addGestureRecognizer(SecretVaultRevealGestureRecognizer(onReveal: { [weak self] in
-            guard let self else {
-                return
-            }
-            sgSecretVaultRequestOpen(self, from: self)
-        }))
+        // The chat list carries no vault gesture (5.6 round 4): the vault opens only from the "Open Secret Vault"
+        // row of Settings ▸ Zenlygram ▸ Secret Vault (`sgOpenSecretVault(from:)`).
     }
 
     override public func toolbarActionSelected(action: ToolbarActionOption) {
