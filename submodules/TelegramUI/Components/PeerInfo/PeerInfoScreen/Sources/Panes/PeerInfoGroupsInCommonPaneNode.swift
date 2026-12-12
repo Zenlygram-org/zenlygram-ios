@@ -15,12 +15,14 @@ import ItemListUI
 import ChatControllerInteraction
 import PeerInfoVisualMediaPaneNode
 import PeerInfoPaneNode
+#if !SG_LITE
 import SGChatLock // SG: Secret Vault
 import SGSecretVault // SG: Secret Vault
 
 // SG: Secret Vault — #22: Groups in Common and the Similar channels / bots pane
 // (PeerInfoRecommendedPeersPane.swift) list a chat hidden by this account's Secret Vault only while that vault is
-// open. Opening or peeking a row is gated by the Chat Lock / vault core. Main thread.
+// open. Opening or peeking a row is gated by the Chat Lock / vault core. Main thread. A lite build has no Secret
+// Vault (docs/lite.md): both panes list every peer, as in Telegram.
 func sgVaultPaneShowsPeer(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
     let session = ChatLockSession.shared
     let accountPeerId = context.account.peerId
@@ -38,6 +40,7 @@ func sgVaultPaneRefreshSignal(context: AccountContext) -> Signal<Void, NoError> 
         return Void()
     }
 }
+#endif
 
 private struct GroupsInCommonListTransaction {
     let deletions: [ListViewDeleteItem]
@@ -111,6 +114,16 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
 
     var status: Signal<PeerInfoStatusData?, NoError> {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+        #if SG_LITE
+        return self.groupsInCommonContext.state
+        |> map { state -> PeerInfoStatusData? in
+            if let count = state.count {
+                return PeerInfoStatusData(text: presentationData.strings.SharedMedia_CommonGroupCount(Int32(count)), isActivity: false, key: .groupsInCommon)
+            } else {
+                return nil
+            }
+        }
+        #else
         let sgContext = self.context // SG: Secret Vault
         // SG: Secret Vault — #22: the count leaves out the loaded groups the list hides (main queue: the check
         // reads the vault session).
@@ -126,6 +139,7 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
                 return nil
             }
         }
+        #endif
     }
 
     var tabBarOffsetUpdated: ((ContainedViewLayoutTransition) -> Void)?
@@ -134,7 +148,9 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
     }
         
     private var disposable: Disposable?
+    #if !SG_LITE
     private var sgVaultDisposable: Disposable? // SG: Secret Vault
+    #endif
     
     init(context: AccountContext, peerId: EnginePeer.Id, chatControllerInteraction: ChatControllerInteraction, openPeerContextAction: @escaping (Bool, EnginePeer, ASDisplayNode, ContextGesture?) -> Void, groupsInCommonContext: GroupsInCommonContext) {
         self.context = context
@@ -179,6 +195,7 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
             }
         })
         
+        #if !SG_LITE
         // SG: Secret Vault — #22: re-filter when the vault opens / closes or its membership changes.
         self.sgVaultDisposable = (sgVaultPaneRefreshSignal(context: context)
         |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
@@ -189,6 +206,7 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
                 self.updatePeers(state: state, presentationData: presentationData)
             }
         })
+        #endif
         
         self.listNode.visibleBottomContentOffsetChanged = { [weak self] offset in
             guard let strongSelf = self, let state = strongSelf.state, case .ready(true) = state.dataState else {
@@ -219,7 +237,9 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
     
     deinit {
         self.disposable?.dispose()
+        #if !SG_LITE
         self.sgVaultDisposable?.dispose() // SG: Secret Vault
+        #endif
     }
     
     func ensureMessageIsVisible(id: EngineMessage.Id) {    
@@ -271,10 +291,12 @@ final class PeerInfoGroupsInCommonPaneNode: ASDisplayNode, PeerInfoPaneNode {
         var entries: [GroupsInCommonListEntry] = []
         for peer in state.peers {
             if let peer = peer.peer {
+                #if !SG_LITE
                 // SG: Secret Vault — #22: no vault group outside the open vault.
                 if !sgVaultPaneShowsPeer(context: self.context, peerId: peer.id) {
                     continue
                 }
+                #endif
                 entries.append(GroupsInCommonListEntry(index: entries.count, peer: EnginePeer(peer)))
             }
         }

@@ -80,7 +80,9 @@ public func navigateToChatControllerImpl(_ params: NavigateToChatControllerParam
             })
             return
         }
+        #if !SG_LITE
         if sgChatLockInterceptNavigation(params) { return } // SG: Chat Lock
+        #endif
         
         if case let .peer(peer) = params.chatLocation, case let .channel(channel) = peer, channel.flags.contains(.isForum), !viewForumAsMessages {
             for controller in params.navigationController.viewControllers.reversed() {

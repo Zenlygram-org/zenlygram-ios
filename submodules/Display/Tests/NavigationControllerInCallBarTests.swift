@@ -13,6 +13,9 @@ import AsyncDisplayKit
 /// below the wall. Unset, Telegram's order holds. These tests drive a real `NavigationController` without a host, with
 /// a plain controller standing in for the wall and a `CallStatusBarNode` for the call, and read the order of the root's
 /// subnodes, their zPosition and the status-bar style the root resolves.
+///
+/// A lite build (docs/lite.md, "Zenlygram's server") has neither the wall nor the "Update required" block, so it has no
+/// lift (`#if !SG_LITE` in `NavigationController`): it runs the tests of Telegram's order alone.
 final class NavigationControllerInCallBarTests: XCTestCase {
     private struct HarnessError: Error {}
 
@@ -103,10 +106,12 @@ final class NavigationControllerInCallBarTests: XCTestCase {
             return self.subnodes.last === inCallBar
         }
 
+        #if !SG_LITE
         func setFlag(_ value: Bool) {
             self.navigationController.sgInCallStatusBarAboveGlobalOverlays = value
             NavigationControllerInCallBarTests.spin()
         }
+        #endif
 
         func layout() {
             self.navigationController.containerLayoutUpdated(NavigationControllerInCallBarTests.layout, transition: .immediate)
@@ -161,12 +166,14 @@ final class NavigationControllerInCallBarTests: XCTestCase {
         return container
     }
 
-    // MARK: - Unset: Telegram's layout
+    // MARK: - Unset: Telegram's layout (the only one of a lite build)
 
     /// (1)
     func test_flagUnset_inCallBarStaysUnderTheGlobalOverlays() throws {
         let harness = try self.makeHarness()
+        #if !SG_LITE
         XCTAssertFalse(harness.navigationController.sgInCallStatusBarAboveGlobalOverlays, "a root that never shows a wall keeps Telegram's layout")
+        #endif
         _ = try self.showInCallBar(harness)
 
         let barIndex = try XCTUnwrap(harness.inCallBarIndex)
@@ -174,6 +181,19 @@ final class NavigationControllerInCallBarTests: XCTestCase {
         XCTAssertLessThan(barIndex, wallParentIndex, "Telegram's order: the bar is under the global overlays")
     }
 
+    /// (1b) The modal insertion a lite build keeps as Telegram ships it.
+    func test_flagUnset_modalPushedGoesUnderTheBar() throws {
+        let harness = try self.makeHarness()
+        _ = try self.showInCallBar(harness)
+
+        let modalContainer = try self.pushModal(harness)
+
+        let modalIndex = try XCTUnwrap(harness.index(of: modalContainer))
+        let barIndex = try XCTUnwrap(harness.inCallBarIndex)
+        XCTAssertLessThan(modalIndex, barIndex, "Telegram's order: a modal goes under the bar")
+    }
+
+    #if !SG_LITE
     // MARK: - Set: the bar above the wall
 
     /// (2)
@@ -330,4 +350,5 @@ final class NavigationControllerInCallBarTests: XCTestCase {
         let wallParentIndex = try XCTUnwrap(harness.wallParentIndex)
         XCTAssertLessThan(barIndex, wallParentIndex)
     }
+    #endif
 }

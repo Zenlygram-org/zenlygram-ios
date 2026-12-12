@@ -1,6 +1,8 @@
 import Foundation
 import SGSimpleSettings
+#if !SG_LITE
 import SGSecretVault
+#endif
 import UIKit
 import Display
 import AsyncDisplayKit
@@ -26,6 +28,17 @@ import UndoUI
 import ChatMessagePaymentAlertController
 
 private var ObjCKey_DeinitWatcher: Int?
+
+/// Zenlygram — whether the share sheet of the account `accountPeerId` leaves `peerId` out: a chat hidden in that
+/// account's Secret Vault (keyed per account, audit #6 / #17 / #19). A lite build has no Secret Vault
+/// (docs/lite.md) and leaves nothing out.
+func sgShareSheetHidesPeer(_ peerId: EnginePeer.Id, accountPeerId: EnginePeer.Id) -> Bool {
+    #if SG_LITE
+    return false
+    #else
+    return SecretVaultManager.shared.shouldHide(peerId, accountPeerId: accountPeerId)
+    #endif
+}
 
 private enum ExternalShareItem {
     case text(String)
@@ -2507,7 +2520,7 @@ public final class ShareController: ViewController {
                 switch entry {
                 case let .MessageEntry(entryData):
                     // SG: Secret Vault — hide this account's vault chats (keyed per account, audit #6 / #19).
-                    if let peer = entryData.renderedPeer.peers[entryData.renderedPeer.peerId], peer.id != accountPeer.id, canSendMessagesToPeer(EnginePeer(peer)), !SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: account.accountPeerId) {
+                    if let peer = entryData.renderedPeer.peers[entryData.renderedPeer.peerId], peer.id != accountPeer.id, canSendMessagesToPeer(EnginePeer(peer)), !sgShareSheetHidesPeer(peer.id, accountPeerId: account.accountPeerId) {
                         peers.append(EngineRenderedPeer(entryData.renderedPeer))
                         if let user = peer as? TelegramUser, user.flags.contains(.requirePremium) || user.flags.contains(.requireStars) {
                             possiblePremiumRequiredPeers.insert(user.id)

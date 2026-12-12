@@ -8,13 +8,16 @@ import TelegramCore
 import Postbox
 import MediaResources
 import RangeSet
+#if !SG_LITE
 import SGSecretVault // SG: Secret Vault
+#endif
 
 private struct StoryKey: Hashable {
     var peerId: EnginePeer.Id
     var id: Int32
 }
 
+#if !SG_LITE
 // SG: Secret Vault — #20: keeps only the subscriptions on the viewer's side of the vault: vault-hidden contacts
 // when `vaultScope`, everything else otherwise (the account's own item has no place in a vault-scoped viewer).
 // While the vault membership is unreadable every other peer counts as hidden (fail closed).
@@ -29,6 +32,7 @@ private func sgStorySubscriptions(_ subscriptions: EngineStorySubscriptions, inV
         hasMoreToken: subscriptions.hasMoreToken
     )
 }
+#endif
 
 public final class StoryContentContextImpl: StoryContentContext {
     private final class PeerContext {
@@ -641,11 +645,13 @@ public final class StoryContentContextImpl: StoryContentContext {
         }
         self.fixedSubscriptionOrder = fixedOrder
         
+        #if !SG_LITE
         // SG: Secret Vault — #20: the viewer's scope is fixed by the peer it was opened on. Opened outside the vault
         // (or on nothing / the account itself) it never advances or swipes into vault-hidden contacts; opened on a
         // vault contact (inside the vault) it stays among vault contacts. The single-peer branch below needs no
         // filter (it only ever holds the focused peer).
         let sgVaultScope = focusedPeerId.map { SecretVaultManager.shared.shouldHide($0, accountPeerId: context.account.peerId) } ?? false
+        #endif
         
         if singlePeer {
             guard let focusedPeerId else {
@@ -758,8 +764,12 @@ public final class StoryContentContextImpl: StoryContentContext {
                 guard let self else {
                     return
                 }
+                #if SG_LITE
+                let storySubscriptions = sgUnfilteredStorySubscriptions
+                #else
                 // SG: Secret Vault — #20: filter before the ordering logic below.
                 let storySubscriptions = sgStorySubscriptions(sgUnfilteredStorySubscriptions, inVaultScope: sgVaultScope, accountPeerId: context.account.peerId)
+                #endif
                 
                 var preFilterOrder = false
                 

@@ -1,5 +1,7 @@
 import SGSimpleSettings
+#if !SG_LITE
 import SGSecretVault
+#endif
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -131,9 +133,11 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
     }
     
     private var currentItemNodeValue: ChatListContainerItemNode?
+    #if !SG_LITE
     // Secret Vault: when true, every item node made current renders only vaulted chats
     // (survives folder-tab switches and rememberLastFolder restore, not just the initial .all node).
     var fenixVaultMode: Bool = false
+    #endif
     public var currentItemNode: ChatListNode {
         return self.currentItemNodeValue!.listNode
     }
@@ -186,6 +190,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
             previousItemNode.accessibilityElementsHidden = true
         }
         self.currentItemNodeValue = itemNode
+        #if !SG_LITE
         // Secret Vault: force vault mode onto whichever node becomes current (initial .all node
         // and every node built later by switchToFilter / rememberLastFolder restore).
         if self.fenixVaultMode {
@@ -195,6 +200,7 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
                 return state
             }
         }
+        #endif
         itemNode.accessibilityElementsHidden = false
         
         itemNode.listNode.activateSearch = { [weak self] in
@@ -564,12 +570,14 @@ public final class ChatListContainerNode: ASDisplayNode, ASGestureRecognizerDele
             guard case .chatList(.root) = self.location else {
                 return []
             }
+            #if !SG_LITE
             // SG: Secret Vault — audit #62: the vault is a pushed .chatList(.root) controller, so the
             // guard above does not exclude it. It has no folder tabs and no story camera, so the
             // left-edge swipe must stay with the navigation controller's interactive back gesture.
             if self.fenixVaultMode {
                 return []
             }
+            #endif
             switch self.currentItemNode.visibleContentOffset() {
             case let .known(value):
                 if value < -self.currentItemNode.tempTopInset {
@@ -1684,6 +1692,18 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
             ))
         }
         
+        #if SG_LITE
+        var effectiveStorySubscriptions: EngineStorySubscriptions?
+        if let controller = self.controller, case .forum = controller.location {
+            effectiveStorySubscriptions = nil
+        } else {
+            if let controller = self.controller, let storySubscriptions = controller.orderedStorySubscriptions, shouldDisplayStoriesInChatListHeader(storySubscriptions: storySubscriptions, isHidden: controller.location == .chatList(groupId: .archive)) {
+                effectiveStorySubscriptions = controller.orderedStorySubscriptions
+            } else {
+                effectiveStorySubscriptions = EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil)
+            }
+        }
+        #else
         var effectiveStorySubscriptions: EngineStorySubscriptions?
         if let controller = self.controller, case .forum = controller.location {
             effectiveStorySubscriptions = nil
@@ -1707,6 +1727,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
                 effectiveStorySubscriptions = EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil)
             }
         }
+        #endif
         
         let navigationBarSize = self.navigationBarView.update(
             transition: transition,
@@ -2135,6 +2156,12 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
             }
         }
         
+        #if SG_LITE
+        let sgScopedSearch = false
+        #else
+        // SG: Secret Vault — the vault screen's search lists only the vault's chats.
+        let sgScopedSearch = self.mainContainerNode.fenixVaultMode
+        #endif
         let contentNode = ChatListSearchContainerNode(context: self.context, animationCache: self.animationCache, animationRenderer: self.animationRenderer, filter: filter, requestPeerType: nil, location: effectiveLocation, folder: folder, displaySearchFilters: displaySearchFilters, hasDownloads: hasDownloads, initialFilter: initialFilter, openPeer: { [weak self] peer, _, threadId, dismissSearch in
             self?.requestOpenPeerFromSearch?(peer, threadId, dismissSearch)
         }, openDisabledPeer: { _, _, _ in
@@ -2152,7 +2179,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
             self?.controller?.present(c, in: .window(.root), with: a)
         }, presentInGlobalOverlay: { [weak self] c, a in
             self?.controller?.presentInGlobalOverlay(c, with: a)
-        }, fenixVaultMode: self.mainContainerNode.fenixVaultMode, navigationController: navigationController, parentController: { [weak self] in
+        }, fenixScopedList: sgScopedSearch, navigationController: navigationController, parentController: { [weak self] in
             return self?.controller
         })
         contentNode.dismissSearch = { [weak self] in

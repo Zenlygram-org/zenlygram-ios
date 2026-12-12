@@ -18,7 +18,9 @@ import TextNodeWithEntities
 import AnimationCache
 import MultiAnimationRenderer
 // MARK: Swiftgram
+#if !SG_LITE
 import SGChatLock
+#endif
 
 public final class ChatMessageNotificationItem: NotificationItem {
     public let context: AccountContext
@@ -58,16 +60,19 @@ public final class ChatMessageNotificationItem: NotificationItem {
     }
     
     public func canBeExpanded() -> Bool {
+        #if !SG_LITE
         // MARK: Swiftgram — ChatLock: the pan-down expansion presents the chat content
         // directly (bypassing the pincode gate), so never allow it for a locked chat.
         // SG: Secret Vault — nor for a vault chat, whose tap / expand also goes through navigation (ApplicationContext).
-        // Keyed by this banner's account, so another account's lock or vault never applies (#48).
+        // Keyed by this banner's account, so another account's lock or vault never applies (#48). A lite build has
+        // neither Chat Lock nor a Secret Vault (docs/lite.md): every banner expands, as in Telegram.
         if let firstMessage = self.messages.first {
             let accountPeerId = self.context.account.peerId
             if ChatLockSession.shared.isProtected(peerId: firstMessage.id.peerId, accountPeerId: accountPeerId) || ChatLockSession.shared.isVaultHidden(peerId: firstMessage.id.peerId, accountPeerId: accountPeerId) {
                 return false
             }
         }
+        #endif
         return true
     }
     
@@ -132,12 +137,14 @@ final class ChatMessageNotificationItemNode: NotificationItemNode {
         }
         let presentationData = item.context.sharedContext.currentPresentationData.with { $0 }
 
+        #if !SG_LITE
         // MARK: Swiftgram — ChatLock: a locked chat's in-app banner must not reveal the
         // sender, the message content or a media thumbnail. Replace everything with a fully
         // generic "new message" item (blank avatar, no media); tapping it goes through the
         // pincode-gated navigateToChatController (see ApplicationContext).
         // SG: Secret Vault — keyed by this banner's account (#48: never another account's Saved Messages). A chat hidden
         // in a closed vault gets no banner at all (ApplicationContext); with the vault open it renders normally.
+        // A lite build has no Chat Lock (docs/lite.md): no banner is redacted.
         if let firstMessage = item.messages.first, ChatLockSession.shared.isProtected(peerId: firstMessage.id.peerId, accountPeerId: item.context.account.peerId) {
             self.avatarNode.setCustomLetters([" "])
             self.imageNode.isHidden = true
@@ -149,6 +156,7 @@ final class ChatMessageNotificationItemNode: NotificationItemNode {
             }
             return
         }
+        #endif
 
         var isReminder = false
         var isScheduled = false

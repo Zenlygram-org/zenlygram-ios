@@ -1,3 +1,6 @@
+// Zenlygram — a lite build's SGConfig declares the privacy policy's address alone (docs/lite.md): it neither
+// declares nor decodes the consent keys, so this suite runs in a full build only (SGConfigLiteTests is the lite one).
+#if !SG_LITE
 import XCTest
 import SGConfig
 
@@ -139,3 +142,4 @@ final class SGConfigConsentDecodingTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(SGConsentOperatorConfig.self, from: data), value)
     }
 }
+#endif

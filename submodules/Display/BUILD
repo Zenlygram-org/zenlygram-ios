@@ -1,6 +1,7 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 sgsrc = [
     "//Swiftgram/SGAppBadgeOffset:SGAppBadgeOffset"
@@ -16,9 +17,11 @@ swift_library(
     srcs = sgsrc + glob([
         "Source/**/*.swift",
     ]),
+    # Zenlygram — the in-call bar's lift above the consent wall and the "Update required" block is not in a lite build
+    # (docs/lite.md, "Zenlygram's server").
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = sgdeps + [
     	"//submodules/ObjCRuntimeUtils:ObjCRuntimeUtils",
     	"//submodules/UIKitRuntimeUtils:UIKitRuntimeUtils",
@@ -36,6 +39,8 @@ swift_library(
     name = "DisplayTestsLib",
     testonly = True,
     srcs = glob(["Tests/**/*.swift"]),
+    # The same define as the module it links.
+    copts = SG_LITE_COPTS,
     deps = [
         ":Display",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

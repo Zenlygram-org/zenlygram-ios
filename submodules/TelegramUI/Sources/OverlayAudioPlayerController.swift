@@ -9,7 +9,9 @@ import UndoUI
 import AttachmentFileController
 import LegacyMediaPickerUI
 import ICloudResources
+#if !SG_LITE
 import SGChatLock
+#endif
 
 final class OverlayAudioPlayerControllerImpl: ViewController, OverlayAudioPlayerController {
     private let context: AccountContext
@@ -245,13 +247,16 @@ final class OverlayAudioPlayerControllerImpl: ViewController, OverlayAudioPlayer
         
         self.displayNodeDidLoad()
         
+        #if !SG_LITE
         // SG: Chat Lock — header / PeerInfo / search can open a locked chat's music list; gate it like the chat itself.
-        // A profile's "Saved Music" is public profile content, not chat content, so it stays ungated.
+        // A profile's "Saved Music" is public profile content, not chat content, so it stays ungated. A lite build has no
+        // Chat Lock (docs/lite.md).
         var sgChatLockPeerId = self.chatLocation.peerId
         if let playlistLocation = self.playlistLocation as? PeerMessagesPlaylistLocation, case .savedMusic = playlistLocation {
             sgChatLockPeerId = nil
         }
         ChatLockControllerGate.attach(to: self, peerId: sgChatLockPeerId, accountPeerId: self.context.account.peerId, style: .interactive, onCancel: { $0.dismiss() })?.hostViewDidLoad()
+        #endif
     }
     
     override public func loadView() {

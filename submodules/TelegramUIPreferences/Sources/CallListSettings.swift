@@ -6,8 +6,11 @@ public struct CallListSettings: Codable, Equatable {
     public var showContactsTab: Bool
     public var _showTab: Bool?
     // Zenlygram — local Tasks tab visibility. Hiding the tab never touches task data;
-    // entries written before this field existed decode as visible.
+    // entries written before this field existed decode as visible. A lite build (`SG_LITE`, docs/lite.md)
+    // has no Tasks: no such field, and a stored `showTasksTab` key is ignored there (and not written back).
+    #if !SG_LITE
     public var showTasksTab: Bool
+    #endif
     #if SG_LENTA
     // Zenlygram — the user's own Lenta tab choice from Settings ▸ Tabs. nil = never changed on this
     // device: the tab then follows the Lenta availability rule (StoreKit storefront + cached server
@@ -19,6 +22,8 @@ public struct CallListSettings: Codable, Equatable {
     public static var defaultSettings: CallListSettings {
         #if SG_LENTA
         return CallListSettings.defaultSettings(for: RootTabDefaultSet.current)
+        #elseif SG_LITE
+        return CallListSettings(showContactsTab: true, showTab: nil)
         #else
         return CallListSettings(showContactsTab: true, showTab: nil, showTasksTab: true)
         #endif
@@ -50,11 +55,18 @@ public struct CallListSettings: Codable, Equatable {
     }
     #endif
     
+    #if SG_LITE
+    public init(showContactsTab: Bool, showTab: Bool?) {
+        self.showContactsTab = showContactsTab
+        self._showTab = showTab
+    }
+    #else
     public init(showContactsTab: Bool, showTab: Bool?, showTasksTab: Bool) {
         self.showContactsTab = showContactsTab
         self._showTab = showTab
         self.showTasksTab = showTasksTab
     }
+    #endif
     
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: StringCodingKey.self)
@@ -62,7 +74,9 @@ public struct CallListSettings: Codable, Equatable {
         if let value = try container.decodeIfPresent(Int32.self, forKey: "showTab") {
             self._showTab = value != 0
         }
+        #if !SG_LITE
         self.showTasksTab = (try container.decodeIfPresent(Int32.self, forKey: "showTasksTab") ?? 1) != 0
+        #endif
         #if SG_LENTA
         if let value = try container.decodeIfPresent(Int32.self, forKey: "showLentaTab") {
             self._showLentaTab = value != 0
@@ -78,7 +92,9 @@ public struct CallListSettings: Codable, Equatable {
         } else {
             try container.encodeNil(forKey: "showTab")
         }
+        #if !SG_LITE
         try container.encode((self.showTasksTab ? 1 : 0) as Int32, forKey: "showTasksTab")
+        #endif
         #if SG_LENTA
         // Absent (not nil-encoded) while unchanged, so "never changed" survives a round trip.
         if let showLentaTab = self._showLentaTab {
@@ -93,7 +109,12 @@ public struct CallListSettings: Codable, Equatable {
             return false
         }
         #endif
-        return lhs.showContactsTab == rhs.showContactsTab && lhs._showTab == rhs._showTab && lhs.showTasksTab == rhs.showTasksTab
+        #if !SG_LITE
+        if lhs.showTasksTab != rhs.showTasksTab {
+            return false
+        }
+        #endif
+        return lhs.showContactsTab == rhs.showContactsTab && lhs._showTab == rhs._showTab
     }
     
     // The copy helpers start from `self`, so fields they do not name (including build-specific
@@ -111,11 +132,13 @@ public struct CallListSettings: Codable, Equatable {
         return settings
     }
     
+    #if !SG_LITE
     public func withUpdatedShowTasksTab(_ showTasksTab: Bool) -> CallListSettings {
         var settings = self
         settings.showTasksTab = showTasksTab
         return settings
     }
+    #endif
     
     #if SG_LENTA
     /// Records an explicit user choice (Settings ▸ Tabs); after this the availability rule no longer

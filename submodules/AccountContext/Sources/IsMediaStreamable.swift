@@ -4,7 +4,7 @@ import TelegramCore
 private let minimalStreamableSize: Int = 384 * 1024
 
 public func isMediaStreamable(message: EngineMessage, media: TelegramMediaFile) -> Bool {
-    if message.sgIsKeptDeleted { return false } // SG: no range streaming for a kept-deleted copy (#85)
+    if message.sgServerCopyGone { return false } // SG: no range streaming for a kept-deleted copy (#85)
     if message.containsSecretMedia {
         return false
     }

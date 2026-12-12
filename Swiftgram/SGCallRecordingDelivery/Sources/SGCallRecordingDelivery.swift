@@ -70,7 +70,9 @@ import AccountContext
 
 import SGCallRecording
 import SGCallRecordingDeliveryCore
+#if !SG_LITE
 import SGProtectedStore
+#endif
 import SGSimpleSettings
 import SGStrings
 
@@ -188,11 +190,14 @@ public final class SGCallRecordingDelivery {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.resumeAll()
         })
+        #if !SG_LITE
         // A peer moved into the Vault or locked must stop what is in flight now, not at the next
-        // foreground: every pass re-validates and revokes the upload gate's allowance.
+        // foreground: every pass re-validates and revokes the upload gate's allowance. A lite build has
+        // neither (docs/lite.md).
         NotificationCenter.default.addObserver(forName: SGProtectedStore.didChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.resumeAll()
         })
+        #endif
     }
 
     /// Picks every recording with a delivery record back up.
@@ -264,15 +269,23 @@ public final class SGCallRecordingDelivery {
         return context
     }
 
-    /// The privacy verdict for a recording, from ITS account and peer — never the screen's account.
+    /// The privacy verdict for a recording, from ITS account and peer — never the screen's account. A lite build
+    /// has neither Chat Lock nor a Secret Vault (docs/lite.md): every recording is open.
     func privacy(of item: SGCallRecordingItem) -> SGCallRecordingDeliveryPrivacy {
+        #if SG_LITE
+        return .open
+        #else
         let protectedStore = SGProtectedStore.shared
         let verdict = item.privacy(isProtectionConfigured: protectedStore.isAnyProtectionConfigured, protection: { peerId, accountPeerId in
             switch protectedStore.protection(peerId: peerId, accountPeerId: accountPeerId) {
             case .none:
                 return .none
-            case .locked, .vaulted:
+            case .locked:
                 return .protected
+            #if !SG_LITE
+            case .vaulted:
+                return .protected
+            #endif
             case .unknown:
                 return .unknown
             }
@@ -285,6 +298,7 @@ public final class SGCallRecordingDelivery {
         case .unverifiable:
             return .unverifiable
         }
+        #endif
     }
 
     /// Whether the list must establish local authorization (and pass a grant) before sending.

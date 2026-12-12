@@ -6,7 +6,10 @@ import AccountContext
 import Display
 import SGLogging
 import SGEntitlement
+// Zenlygram — the Tasks consent hooks; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 import SGCustomerSyncCore
 
 /// Zenlygram — the customer-data pipeline of the main app (design 40 §1, §6.1): consent, the
@@ -190,8 +193,11 @@ public final class SGCustomerSync {
         }
 
         // The Tasks consent hooks (wf15 §6.1, D1): Tasks cannot import this module (F3), so the one
-        // prompt, the Data & consent screen and "is a consent screen up" reach it through these.
+        // prompt, the Data & consent screen and "is a consent screen up" reach it through these. A lite build has
+        // no Tasks, so nothing arms the first prompt there.
+        #if !SG_LITE
         self.installTasksConsentEntry()
+        #endif
 
         let pipeline = SGAnalyticsPipeline(store: queueStore)
         SGAnalytics.install(pipeline)
@@ -226,8 +232,9 @@ public final class SGCustomerSync {
         entitlement.bindConsentStale = nil
     }
 
-    // MARK: - The Tasks consent hooks (wf15 §6.1)
+    // MARK: - The Tasks consent hooks (wf15 §6.1; none in a lite build)
 
+    #if !SG_LITE
     /// Installs `SGTasksConsentEntry.installed` (main queue; `start`'s `.active` branch). Each hook is a thin
     /// forwarder to the entry points below, keyed by the packed account peer id, so the app-side test can drive
     /// the decisions without an `AccountContext`.
@@ -260,6 +267,7 @@ public final class SGCustomerSync {
         }
         return self.consentWallPresenter.armFirstPrompt(accountPeerId: accountPeerId)
     }
+    #endif
 
     // MARK: - What the consent screens read (nil unless active)
 

@@ -2,6 +2,7 @@ import XCTest
 @testable import TelegramUIPreferences
 
 final class RootTabLayoutTests: XCTestCase {
+    #if !SG_LITE
     /// Contacts, Calls and Tasks visible: the default without Lenta.
     private let tasksVisible = CallListSettings(showContactsTab: true, showTab: nil, showTasksTab: true)
 
@@ -61,6 +62,37 @@ final class RootTabLayoutTests: XCTestCase {
     func test_unknownSelection_selectsChats() {
         XCTAssertEqual(rootTabSelectionIndex(previouslySelected: nil, in: [.chats, .tasks, .settings]), 0)
     }
+    #else
+    // MARK: - A lite build (docs/lite.md): no Tasks tab
+
+    func test_lite_defaultSettings_haveNoTasksTab() {
+        XCTAssertEqual(CallListSettings.defaultSettings.visibleRootTabs, [.contacts, .calls, .chats, .settings])
+    }
+
+    func test_lite_allOptionalTabsHidden_keepsChatsAndSettings() {
+        XCTAssertEqual(CallListSettings(showContactsTab: false, showTab: false).visibleRootTabs, [.chats, .settings])
+    }
+
+    func test_lite_visibleTabs_followContactsAndCalls() {
+        for contacts in [false, true] {
+            for calls in [false, true] {
+                let tabs = CallListSettings(showContactsTab: contacts, showTab: calls).visibleRootTabs
+                XCTAssertEqual(tabs, visibleRootTabs(showContactsTab: contacts, showCallsTab: calls))
+                XCTAssertEqual(tabs.contains(.contacts), contacts)
+                XCTAssertEqual(tabs.contains(.calls), calls)
+                XCTAssertEqual(Array(tabs.suffix(2)), [.chats, .settings])
+                XCTAssertEqual(Set(tabs).count, tabs.count)
+            }
+        }
+    }
+
+    func test_lite_selection_keepsTheTabByIdentity() {
+        // Settings stays selected when Calls is hidden; a hidden Contacts tab falls back to Chats.
+        XCTAssertEqual(rootTabSelectionIndex(previouslySelected: .settings, in: [.contacts, .chats, .settings]), 2)
+        XCTAssertEqual(rootTabSelectionIndex(previouslySelected: .contacts, in: [.calls, .chats, .settings]), 1)
+        XCTAssertEqual(rootTabSelectionIndex(previouslySelected: nil, in: [.contacts, .calls, .chats, .settings]), 2)
+    }
+    #endif
 
     #if SG_LENTA
     // MARK: - Lenta tab (flag-on builds)

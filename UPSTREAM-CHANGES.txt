@@ -1,5 +1,5 @@
-# Files of this tree (appstore/12.9.2-6792) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
-# A = added (not in that commit), M = modified, D = deleted. 1392 entries.
+# Files of this tree (appstore/12.9.2-6812) that differ from Swiftgram 12.9.2, commit cf8b23beaaac4126a396337ac2d5be13f9f76b66.
+# A = added (not in that commit), M = modified, D = deleted. 1417 entries.
 M	.github/CONTRIBUTING.md
 M	.github/ISSUE_TEMPLATE/bug_report.md
 M	.gitignore
@@ -121,6 +121,7 @@ A	Swiftgram/SGChatLockUI/Sources/SecretVaultTelegramUIIntegration.swift
 M	Swiftgram/SGConfig/BUILD
 M	Swiftgram/SGConfig/Sources/File.swift
 A	Swiftgram/SGConfig/Tests/SGConfigConsentDecodingTests.swift
+A	Swiftgram/SGConfig/Tests/SGConfigLiteTests.swift
 A	Swiftgram/SGConfig/Tests/SGConfigTasksWireDecodingTests.swift
 A	Swiftgram/SGCustomerSync/BUILD
 A	Swiftgram/SGCustomerSync/Core/SGAccountReconcile.swift
@@ -474,12 +475,14 @@ A	Swiftgram/SGSettingsCatalog/Sources/SGSettingsCatalog.swift
 A	Swiftgram/SGSettingsCatalog/Tests/SGSettingsCatalogTests.swift
 M	Swiftgram/SGSettingsUI/BUILD
 M	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramContextMenu.imageset/swiftgram_context_menu.pdf
-M	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramPro.imageset/Contents.json
+D	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramPro.imageset/Contents.json
 D	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramPro.imageset/SwiftgramPro.pdf
-A	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramPro.imageset/ZenlygramPro.png
 M	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramSettings.imageset/Contents.json
 D	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramSettings.imageset/Swiftgram.pdf
 A	Swiftgram/SGSettingsUI/Images.xcassets/SwiftgramSettings.imageset/ZenlygramSettings.png
+A	Swiftgram/SGSettingsUI/ProImages.xcassets/Contents.json
+A	Swiftgram/SGSettingsUI/ProImages.xcassets/SwiftgramPro.imageset/Contents.json
+A	Swiftgram/SGSettingsUI/ProImages.xcassets/SwiftgramPro.imageset/ZenlygramPro.png
 A	Swiftgram/SGSettingsUI/Sources/SGCallRecordingsController.swift
 A	Swiftgram/SGSettingsUI/Sources/SGChatLockController.swift
 M	Swiftgram/SGSettingsUI/Sources/SGSettingsController.swift
@@ -524,6 +527,7 @@ M	Swiftgram/SGStrings/Strings/uz.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/vi.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hans.lproj/SGLocalizable.strings
 M	Swiftgram/SGStrings/Strings/zh-hant.lproj/SGLocalizable.strings
+A	Swiftgram/SGStrings/lite-excluded-keys.txt
 A	Swiftgram/SGStrings/payments-only-keys.txt
 M	Swiftgram/SGSwiftUI/Sources/SGSwiftUI.swift
 A	Swiftgram/SGTasks/BUILD
@@ -640,6 +644,8 @@ A	Telegram/ExtensionPrivacy/Postbox/PrivacyInfo.xcprivacy
 A	Telegram/ExtensionPrivacy/Share/PrivacyInfo.xcprivacy
 A	Telegram/ExtensionPrivacy/TelegramCore/PrivacyInfo.xcprivacy
 A	Telegram/ExtensionPrivacy/TelegramUI/PrivacyInfo.xcprivacy
+A	Telegram/LitePrivacy/App/PrivacyInfo.xcprivacy
+A	Telegram/LitePrivacy/TelegramUI/PrivacyInfo.xcprivacy
 M	Telegram/NotificationService/BUILD
 M	Telegram/NotificationService/Sources/NotificationService.swift
 M	Telegram/PatchMinOSVersion.source.sh
@@ -803,6 +809,7 @@ M	Telegram/WatchApp/tgwatch Watch App/Assets.xcassets/AppIcon.appiconset/Swiftgr
 M	Telegram/WatchApp/tgwatch Watch App/Auth/QrLoginView.swift
 M	Telegram/WatchApp/tgwatch Watch App/Info.plist
 M	Telegram/WidgetKitWidget/TodayViewController.swift
+A	Telegram/zenlygram_lite.bzl
 A	UPSTREAM-CHANGES.txt
 A	appstore/SECRETS.md
 M	build-system/Make/BuildConfiguration.py
@@ -812,16 +819,26 @@ A	build-system/Make/tests/test_appstore_preflight.py
 A	build-system/Make/tests/test_device_build_flags.py
 A	build-system/Make/tests/test_ipa_check.py
 A	build-system/Make/tests/test_lenta_configuration.py
+A	build-system/Make/tests/test_lite_call_recording.py
+A	build-system/Make/tests/test_lite_chat_lock.py
+A	build-system/Make/tests/test_lite_configuration.py
+A	build-system/Make/tests/test_lite_deleted_edited.py
+A	build-system/Make/tests/test_lite_secret_vault.py
+A	build-system/Make/tests/test_lite_server.py
+A	build-system/Make/tests/test_lite_strings.py
+A	build-system/Make/tests/test_lite_tasks.py
 A	build-system/Make/tests/test_payments_configuration.py
 A	build-system/appstore/ipa_check.py
 M	build-system/example-configuration/variables.bzl
 M	build-system/prepare-build-variables-Telegram.sh
 A	build-system/zenlygram-appstore.json
 M	docs/instantpage-richtext.md
+A	docs/lite.md
 M	docs/richtext-composer.md
 M	docs/superpowers/plans/2026-07-10-richtext-table-header-phase1.md
 A	scripts/BUILD
 A	scripts/lenta-boundary-check.sh
+A	scripts/lite-purpose-strings.py
 A	scripts/payments-strings.py
 M	submodules/AccountContext/BUILD
 M	submodules/AccountContext/Sources/AccountContext.swift
@@ -1021,8 +1038,10 @@ M	submodules/PeerInfoUI/Sources/ItemListSecretChatKeyItem.swift
 M	submodules/PeerInfoUI/Sources/PeerAutoremoveTimeoutItem.swift
 M	submodules/PeerInfoUI/Sources/UserInfoEditingPhoneActionItem.swift
 M	submodules/PeerInfoUI/Sources/UserInfoEditingPhoneItem.swift
+M	submodules/PhotoResources/BUILD
 M	submodules/PhotoResources/Sources/PhotoResources.swift
 M	submodules/PlatformRestrictionMatching/Sources/PlatformRestrictionMatching.swift
+M	submodules/Postbox/BUILD
 M	submodules/Postbox/Sources/MediaBox.swift
 M	submodules/Postbox/Sources/Postbox.swift
 A	submodules/Postbox/Sources/SGTimestampBasedMessageAttributesTable.swift
@@ -1119,6 +1138,7 @@ M	submodules/TelegramCore/BUILD
 M	submodules/TelegramCore/Sources/Account/Account.swift
 M	submodules/TelegramCore/Sources/Account/AccountManager.swift
 A	submodules/TelegramCore/Sources/Message/DeletedMessageAttribute.swift
+A	submodules/TelegramCore/Sources/Message/SGServerCopy.swift
 M	submodules/TelegramCore/Sources/Network/Download.swift
 M	submodules/TelegramCore/Sources/Network/MultipartUpload.swift
 M	submodules/TelegramCore/Sources/Network/Network.swift
@@ -1151,6 +1171,7 @@ M	submodules/TelegramCore/Sources/Utils/PeerUtils.swift
 A	submodules/TelegramCore/Tests/SGRetainedHistoryCaptureTests.swift
 M	submodules/TelegramIntents/BUILD
 M	submodules/TelegramIntents/Sources/TelegramIntents.swift
+M	submodules/TelegramPresentationData/BUILD
 M	submodules/TelegramPresentationData/Sources/PresentationData.swift
 M	submodules/TelegramPresentationData/Sources/Resources/PresentationResourcesSettings.swift
 M	submodules/TelegramStringFormatting/Sources/MessageContentKind.swift
@@ -1163,6 +1184,7 @@ M	submodules/TelegramUI/Components/AttachmentFileController/Sources/AttachmentFi
 M	submodules/TelegramUI/Components/AudioWaveformComponent/Sources/AudioWaveformComponent.swift
 M	submodules/TelegramUI/Components/AuthConfirmationScreen/Sources/AuthConfirmationScreen.swift
 M	submodules/TelegramUI/Components/AvatarEditorScreen/Sources/AvatarEditorScreen.swift
+M	submodules/TelegramUI/Components/Calls/CallScreen/BUILD
 M	submodules/TelegramUI/Components/Calls/CallScreen/Sources/Components/ButtonGroupView.swift
 M	submodules/TelegramUI/Components/Calls/CallScreen/Sources/Components/ContentOverlayButton.swift
 M	submodules/TelegramUI/Components/Calls/CallScreen/Sources/Components/NoticeView.swift
@@ -1180,6 +1202,7 @@ M	submodules/TelegramUI/Components/Chat/ChatMessageCallBubbleContentNode/Sources
 M	submodules/TelegramUI/Components/Chat/ChatMessageCommentFooterContentNode/Sources/ChatMessageCommentFooterContentNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatMessageCommunityChangedBubbleContentNode/Sources/ChatMessageCommunityChangedBubbleContentNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatMessageContactBubbleContentNode/Sources/ChatMessageContactBubbleContentNode.swift
+M	submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/BUILD
 M	submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift
 M	submodules/TelegramUI/Components/Chat/ChatMessageDisableCopyProtectionBubbleContentNode/Sources/ChatMessageDisableCopyProtectionBubbleContentNode.swift
 M	submodules/TelegramUI/Components/Chat/ChatMessageEventLogPreviousDescriptionContentNode/Sources/ChatMessageEventLogPreviousDescriptionContentNode.swift
@@ -1371,9 +1394,11 @@ A	submodules/TelegramUIPreferences/Sources/RootTabLayout.swift
 A	submodules/TelegramUIPreferences/Tests/CallListSettingsTests.swift
 A	submodules/TelegramUIPreferences/Tests/RootTabLayoutTests.swift
 M	submodules/TelegramUpdateUI/Sources/UpdateInfoItem.swift
+M	submodules/TelegramVoip/BUILD
 M	submodules/TelegramVoip/Sources/OngoingCallContext.swift
 M	submodules/TemporaryCachedPeerDataManager/Sources/PeerChannelMemberCategoriesContextsManager.swift
 M	submodules/TextFormat/BUILD
+M	submodules/TgVoipWebrtc/BUILD
 M	submodules/TgVoipWebrtc/PublicHeaders/TgVoipWebrtc/OngoingCallThreadLocalContext.h
 M	submodules/TgVoipWebrtc/Sources/OngoingCallThreadLocalContext.mm
 M	submodules/TranslateUI/Sources/ChatTranslation.swift

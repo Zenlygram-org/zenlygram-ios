@@ -1,5 +1,8 @@
 import SGAppGroupIdentifier
+// Zenlygram — Reset All wipes the call recordings too; a lite build has no call recording (docs/lite.md).
+#if !SG_LITE
 import SGCallRecording
+#endif
 import SGLogging
 import UIKit
 import Foundation
@@ -105,10 +108,12 @@ public func sgHardReset(dataPath: String? = nil, present: ((UIViewController) ->
             
             do {
                 let fileManager = FileManager.default
+                #if !SG_LITE
                 // Zenlygram — call recordings live in the app's OWN container (never the app group),
                 // so nothing under `dataPath` reaches them. Reset All has to wipe them explicitly or
                 // they would be the one thing that survives it.
                 SGCallRecordingStore.shared.deleteAll()
+                #endif
                 for metadataItem in ["db", "guard_db", "media", "spotlight"] {
                     let metadataItemPath = (dataPath as NSString).appendingPathComponent("accounts-metadata/\(metadataItem)")
                     if fileManager.fileExists(atPath: metadataItemPath) {

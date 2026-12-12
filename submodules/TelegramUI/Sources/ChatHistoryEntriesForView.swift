@@ -155,10 +155,13 @@ func chatHistoryEntriesForView(
             continue
         }
 
-        // SG: keep-deleted-messages — hide retained deleted messages when the user turned the feature off.
+        #if !SG_LITE
+        // SG: keep-deleted-messages — hide retained deleted messages when the user turned the feature off. A lite build
+        // keeps none (docs/lite.md).
         if !SGSimpleSettings.shared.showDeletedMessages && message.attributes.contains(where: { $0 is DeletedMessageAttribute }) {
             continue
         }
+        #endif
 
         if case let .replyThread(replyThreadMessage) = location, replyThreadMessage.isForumPost {
             for media in message.media {

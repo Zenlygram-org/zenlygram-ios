@@ -6,6 +6,9 @@ import SGAppGroupIdentifier
 import SGSimpleSettings
 @testable import TelegramCore
 
+// A lite build (`SG_LITE`, docs/lite.md) has no retention engine: it compiles `SGRetainedHistoryLiteTests` below instead.
+#if !SG_LITE
+
 /// Zenlygram — retained message history on the real Postbox replay path: the delete replay, the
 /// global-id delete replay, history validation and the edit replay keep a copy subject only to the
 /// user's own toggles and the existing privacy rules. The supergroup / channel cases (#6) pin the keep
@@ -241,7 +244,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     }
 
     private func keptCount(_ ids: [MessageId]) -> Int {
-        return ids.filter { self.storedMessage($0)?.sgIsKeptDeleted == true }.count
+        return ids.filter { self.storedMessage($0)?.sgServerCopyGone == true }.count
     }
 
     private func deleteReplay(ids: [MessageId]) -> [MessageId] {
@@ -266,7 +269,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     func test_free_deleteReplay_keepsANewCopy() {
         self.addIncoming(1)
         XCTAssertEqual(self.deleteReplay([1]), [], "kept, so nothing is really deleted")
-        XCTAssertEqual(self.stored(1)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(1)?.sgServerCopyGone, true)
     }
 
     #if SG_PAYMENTS
@@ -274,7 +277,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(2)
         XCTAssertEqual(self.deleteReplay([2]), [self.messageId(2)], "without a grant the deletion goes through as upstream")
-        XCTAssertNotEqual(self.stored(2)?.sgIsKeptDeleted, true, "no new kept-deleted record")
+        XCTAssertNotEqual(self.stored(2)?.sgServerCopyGone, true, "no new kept-deleted record")
     }
 
     func test_paid_deleteReplay_neverDeletesWhatWasAlreadyRetained() {
@@ -282,7 +285,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         XCTAssertEqual(self.deleteReplay([3]), [], "a lapse never erases retained history")
         XCTAssertEqual(self.stored(3)?.text, "kept before the lapse", "and it stays readable")
-        XCTAssertEqual(self.stored(3)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(3)?.sgServerCopyGone, true)
     }
     #endif
 
@@ -291,7 +294,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     func test_free_globalIdDeleteReplay_keepsANewCopy() {
         self.addIncoming(4)
         XCTAssertEqual(self.globalIdDeleteReplay([4]), [])
-        XCTAssertEqual(self.stored(4)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(4)?.sgServerCopyGone, true)
     }
 
     #if SG_PAYMENTS
@@ -299,7 +302,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(5)
         XCTAssertEqual(self.globalIdDeleteReplay([5]), [5])
-        XCTAssertNotEqual(self.stored(5)?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.stored(5)?.sgServerCopyGone, true)
     }
 
     func test_paid_globalIdDeleteReplay_neverDeletesWhatWasAlreadyRetained() {
@@ -315,7 +318,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     func test_free_validation_keepsANewCopy() {
         self.addIncoming(7)
         XCTAssertTrue(self.validationRemoval(7))
-        XCTAssertEqual(self.stored(7)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(7)?.sgServerCopyGone, true)
     }
 
     #if SG_PAYMENTS
@@ -323,7 +326,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         SGSimpleSettings.shared.editHistoryCaptureBlocked = true
         self.addIncoming(8)
         XCTAssertFalse(self.validationRemoval(8), "the caller deletes it as upstream")
-        XCTAssertNotEqual(self.stored(8)?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.stored(8)?.sgServerCopyGone, true)
     }
 
     func test_paid_validation_keepsWhatWasAlreadyRetained() {
@@ -378,13 +381,13 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
 
         self.addIncoming(12)
         XCTAssertEqual(self.deleteReplay([12]), [], "the delete replay keeps a new copy")
-        XCTAssertEqual(self.stored(12)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(12)?.sgServerCopyGone, true)
         self.addIncoming(13)
         XCTAssertEqual(self.globalIdDeleteReplay([13]), [], "so does the global-id delete replay")
-        XCTAssertEqual(self.stored(13)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(13)?.sgServerCopyGone, true)
         self.addIncoming(14)
         XCTAssertTrue(self.validationRemoval(14), "and history validation")
-        XCTAssertEqual(self.stored(14)?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.stored(14)?.sgServerCopyGone, true)
 
         var attributes: [MessageAttribute] = []
         sgCaptureEditHistory(previousMessage: self.edited(text: "v1", history: []), updatedText: "v2", updatedMedia: [], attributes: &attributes)
@@ -410,7 +413,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
     func test_free_selfDestructingMessagesAreNeverKept() {
         self.addIncoming(11, attributes: [AutoremoveTimeoutMessageAttribute(timeout: 30, countdownBeginTime: nil)])
         XCTAssertEqual(self.deleteReplay([11]), [self.messageId(11)])
-        XCTAssertNotEqual(self.stored(11)?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.stored(11)?.sgServerCopyGone, true)
     }
 
     // MARK: - Supergroups and channels (#6): channel posts and moderation sweeps are not kept
@@ -423,9 +426,9 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
             self.addMessage(post, from: channel)
         }
         XCTAssertEqual(self.deleteReplay(ids: [posts[0]]), [posts[0]], "a deleted channel post goes through as upstream")
-        XCTAssertNotEqual(self.storedMessage(posts[0])?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.storedMessage(posts[0])?.sgServerCopyGone, true)
         XCTAssertFalse(self.validationRemoval(id: posts[1]), "history validation keeps no channel post either")
-        XCTAssertNotEqual(self.storedMessage(posts[1])?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.storedMessage(posts[1])?.sgServerCopyGone, true)
     }
 
     func test_free_supergroup_singleDeletionsAreStillKept() {
@@ -504,7 +507,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         self.addMessage(ids[0], from: self.accountPeerId, outgoing: true)
         self.addMessage(ids[1], from: member)
         XCTAssertEqual(self.deleteReplay(ids: ids), [ids[0]], "the own message is deleted, the member's is kept")
-        XCTAssertEqual(self.storedMessage(ids[1])?.sgIsKeptDeleted, true)
+        XCTAssertEqual(self.storedMessage(ids[1])?.sgServerCopyGone, true)
     }
 
     func test_free_supergroup_whereTheUserCanDeleteOthersMessagesNothingIsKept() {
@@ -515,7 +518,7 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         let ids = self.cloudIds(in: group, 1...1)
         self.addMessage(ids[0], from: member)
         XCTAssertEqual(self.deleteReplay(ids: ids), ids)
-        XCTAssertNotEqual(self.storedMessage(ids[0])?.sgIsKeptDeleted, true)
+        XCTAssertNotEqual(self.storedMessage(ids[0])?.sgServerCopyGone, true)
     }
 
     func test_free_basicGroup_rulesAreUnchanged() {
@@ -532,3 +535,33 @@ final class SGRetainedHistoryCaptureTests: XCTestCase {
         XCTAssertEqual(self.keptCount(ids), 10)
     }
 }
+
+#else
+
+/// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) keeps neither deleted nor edited messages: TelegramCore has no
+/// retention engine (the Postbox replay deletes and edits as Telegram does), the settings that drove it do not exist,
+/// and no message is a kept copy whose server copy is gone.
+final class SGRetainedHistoryLiteTests: XCTestCase {
+    func test_lite_theRetentionSettingsDoNotExist() {
+        for key in ["showDeletedMessages", "editHistoryEnabled", "editHistoryPurgeBefore", "keptDeletedPurgeBefore", "deletedMessagesRegistry", "deletedMessagesLastSweep"] {
+            XCTAssertNil(SGSimpleSettings.Keys(rawValue: key), key)
+            XCTAssertNil(SGSimpleSettings.defaultValues[key], key)
+            XCTAssertNil(SGSimpleSettings.groupDefaultValues[key], key)
+        }
+    }
+
+    func test_lite_noMessageIsAKeptCopy() {
+        let peerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(2001))
+        let message = Message(
+            stableId: 1, stableVersion: 0, id: MessageId(peerId: peerId, namespace: Namespaces.Message.Cloud, id: 1), globallyUniqueId: nil,
+            groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 0, flags: [.Incoming], tags: [], globalTags: [], localTags: [],
+            customTags: [], forwardInfo: nil, author: nil, text: "hello", attributes: [], media: [],
+            peers: SimpleDictionary(), associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:],
+            associatedThreadInfo: nil, associatedStories: [:]
+        )
+        XCTAssertFalse(message.sgServerCopyGone)
+        XCTAssertFalse(EngineMessage(message).sgServerCopyGone)
+    }
+}
+
+#endif

@@ -5,7 +5,6 @@ import AsyncDisplayKit
 import SwiftSignalKit
 import Postbox
 import TelegramCore
-import SGSecretVault
 import TelegramPresentationData
 import AccountContext
 import TelegramIntents
@@ -1729,7 +1728,7 @@ final class ShareControllerNode: ViewControllerTracingNode, ASScrollViewDelegate
             |> deliverOnMainQueue).startStandalone(next: { peers, peerRequiresPremiumForMessaging in
                 if let strongSelf = self {
                     // SG: Secret Vault — keyed by the account this sheet currently shows (audit #6 / #19).
-                    let recentPeers: [(peer: EngineRenderedPeer, requiresPremiumForMessaging: Bool)] = peers.filter({ $0.peer.peerId.namespace != Namespaces.Peer.SecretChat && !SecretVaultManager.shared.shouldHide($0.peer.peerId, accountPeerId: context.accountPeerId) }).map({
+                    let recentPeers: [(peer: EngineRenderedPeer, requiresPremiumForMessaging: Bool)] = peers.filter({ $0.peer.peerId.namespace != Namespaces.Peer.SecretChat && !sgShareSheetHidesPeer($0.peer.peerId, accountPeerId: context.accountPeerId) }).map({
                         (EngineRenderedPeer($0.peer), peerRequiresPremiumForMessaging[$0.peer.peerId] ?? false)
                     })
                     

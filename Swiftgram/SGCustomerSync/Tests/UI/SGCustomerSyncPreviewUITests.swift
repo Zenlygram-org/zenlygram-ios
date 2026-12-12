@@ -121,6 +121,8 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         let message = try XCTUnwrap(texts.first { $0.contains(try text(SGCustomerSyncPreviewScenario.withdrawConfirmTextKey)) }, "\(context): no message with the withdraw text among \(texts)")
 
         var expected = [try text(SGCustomerSyncPreviewScenario.withdrawConfirmTextKey)]
+        // A lite build's confirmation has no unsent Tasks changes (docs/lite.md, "Tasks").
+        #if !SG_LITE
         if let unsent = withdrawal.unsent {
             if unsent > 0 {
                 expected.append(String(format: try text("DataConsent.Withdraw.Confirm.Unsent.\(Self.pluralForm(unsent, lang: lang))"), unsent))
@@ -128,6 +130,7 @@ final class SGCustomerSyncPreviewUITests: XCTestCase {
         } else {
             expected.append(try text("DataConsent.Withdraw.Confirm.UnsentUnknown"))
         }
+        #endif
         expected.append(try text("DataConsent.Withdraw.Optional"))
         if !withdrawal.linked {
             expected.append(try text("DataConsent.Withdraw.PendingUpload"))

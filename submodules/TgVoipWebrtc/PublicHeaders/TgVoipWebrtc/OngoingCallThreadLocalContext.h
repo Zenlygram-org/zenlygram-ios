@@ -12,8 +12,11 @@
 #endif
 
 // SG: Zenlygram — the call-recording tap on SharedCallAudioDevice returns one of these, and that
-// interface is declared further down this header.
+// interface is declared further down this header. A lite build (docs/lite.md) has no call recording, so no tap: this
+// target compiles with SG_LITE there (SG_LITE_COPTS) and its sources see none of the tap's declarations.
+#ifndef SG_LITE
 @class GroupCallDisposable;
+#endif
 
 @interface OngoingCallConnectionDescription : NSObject
 
@@ -55,6 +58,7 @@
 
 @end
 
+#ifndef SG_LITE
 // MARK: Zenlygram — local call recording.
 //
 // Which side of the call a buffer came from. The shared audio device sees both: the microphone in
@@ -73,6 +77,7 @@ typedef NS_ENUM(int32_t, SGCallAudioTapDirection) {
 /// Invoked on the audio-unit render thread, inside the device's own mutex. It must do nothing but
 /// copy: no allocation, no locks it could wait on, no file I/O.
 typedef void (^SGCallAudioTapBlock)(int32_t direction, int16_t const * _Nonnull samples, NSUInteger sampleCount, NSUInteger channelCount, int32_t sampleRate);
+#endif
 
 @interface SharedCallAudioDevice : NSObject
 
@@ -84,10 +89,12 @@ typedef void (^SGCallAudioTapBlock)(int32_t direction, int16_t const * _Nonnull 
 
 - (void)setTone:(CallAudioTone * _Nullable)tone;
 
+#ifndef SG_LITE
 // MARK: Zenlygram — installs the recording tap. At most one is active at a time; installing a
 // second replaces the first. Disposing removes it. Shaped after -setTone: above, which is the
 // existing precedent for reaching into the wrapped device from Objective-C.
 - (GroupCallDisposable * _Nonnull)addAudioTap:(SGCallAudioTapBlock _Nonnull)tap;
+#endif
 
 @end
 

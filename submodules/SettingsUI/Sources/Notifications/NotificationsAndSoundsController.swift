@@ -15,7 +15,9 @@ import TelegramNotices
 import NotificationSoundSelectionUI
 import TelegramStringFormatting
 import NotificationPeerExceptionController
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 private struct CounterTagSettings: OptionSet {
     var rawValue: Int32
@@ -754,6 +756,9 @@ public func notificationsAndSoundsController(context: AccountContext, exceptions
                 })
                 let reset = resetPeerNotificationSettings(network: context.account.network)
                 let signal = combineLatest(modifyPeers, updateGlobal, reset)
+                #if SG_LITE
+                let _ = signal.start()
+                #else
                 // SG: Secret Vault — audit #23: the reset also clears the mutes the vault put on this account's
                 // vault chats. Once it has completed (locally and on the server, so the server reset cannot undo
                 // it), mute them again and record that the vault did so — the reset removed any user mute, so
@@ -765,6 +770,7 @@ public func notificationsAndSoundsController(context: AccountContext, exceptions
                         let _ = context.engine.peers.updatePeerMuteSetting(peerId: peerId, threadId: nil, muteInterval: Int32.max).startStandalone()
                     }
                 })
+                #endif
             })
         ]), ActionSheetItemGroup(items: [
             ActionSheetButtonItem(title: presentationData.strings.Common_Cancel, color: .accent, font: .bold, action: { [weak actionSheet] in
@@ -866,13 +872,13 @@ public func notificationsAndSoundsController(context: AccountContext, exceptions
     
     // SG: Secret Vault — audit #23: the per-category "N exceptions" counters do not count vault chats (the
     // vault mutes them); re-counted whenever the vault changes.
-    let visibleNotificationExceptions = combineLatest(notificationExceptions.get(), SecretVaultManager.shared.changes())
+    let visibleNotificationExceptions = combineLatest(notificationExceptions.get(), sgNotificationExceptionFilterChanges())
     |> map { exceptions, _ -> (users: NotificationExceptionMode, groups: NotificationExceptionMode, channels: NotificationExceptionMode, stories: NotificationExceptionMode) in
         return (
-            users: sgVaultVisibleNotificationExceptions(exceptions.users, context: context),
-            groups: sgVaultVisibleNotificationExceptions(exceptions.groups, context: context),
-            channels: sgVaultVisibleNotificationExceptions(exceptions.channels, context: context),
-            stories: sgVaultVisibleNotificationExceptions(exceptions.stories, context: context)
+            users: sgVisibleNotificationExceptions(exceptions.users, context: context),
+            groups: sgVisibleNotificationExceptions(exceptions.groups, context: context),
+            channels: sgVisibleNotificationExceptions(exceptions.channels, context: context),
+            stories: sgVisibleNotificationExceptions(exceptions.stories, context: context)
         )
     }
 

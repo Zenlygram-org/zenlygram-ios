@@ -1,6 +1,10 @@
 import SGAppGroupIdentifier
+#if !SG_LITE
 import SGProtectedStore
+// Zenlygram — "Hide Calls from Phone Recents" (the Secret Vault page): a lite build has neither the switch nor the
+// module here (docs/lite.md).
 import SGSimpleSettings
+#endif
 import Foundation
 import UIKit
 import CallKit
@@ -98,14 +102,21 @@ public final class CallKitIntegration {
     }
     
     private func donateIntent(peerId: EnginePeer.Id, displayTitle: String, localContactId: String?) {
+        #if !SG_LITE
         // SG: Secret Vault / Chat Lock — never donate a call to a chat that is vaulted in any account or Chat-Locked
-        // (Siri suggestions, Contacts' "recent" row); nothing while that state is unreadable (#16).
+        // (Siri suggestions, Contacts' "recent" row); nothing while that state is unreadable (#16). A lite build has
+        // neither (docs/lite.md).
         switch SGProtectedStore.shared.deviceProtection(peerId: peerId.toInt64()) {
         case .none:
             break
-        case .locked, .vaulted, .unknown:
+        case .locked, .unknown:
             return
+        #if !SG_LITE
+        case .vaulted:
+            return
+        #endif
         }
+        #endif
         let handle = INPersonHandle(value: "tg\(peerId.id._internalGetInt64Value())", type: .unknown)
         let contact = INPerson(personHandle: handle, nameComponents: nil, displayName: displayTitle, image: nil, contactIdentifier: localContactId, customIdentifier: "tg\(peerId.id._internalGetInt64Value())")
     
@@ -134,7 +145,8 @@ public final class CallKitIntegration {
         sharedProviderDelegate?.updateCallIsConference(uuid: uuid, title: title)
     }
 
-    // SG: Zenlygram — local call recording.
+    #if !SG_LITE
+    // SG: Zenlygram — local call recording (none in a lite build, docs/lite.md).
     //
     // While the app is backgrounded it cannot draw anything of its own: there is no ActivityKit /
     // Live Activity anywhere in this app and no widget extension that could host one, so the only
@@ -149,6 +161,7 @@ public final class CallKitIntegration {
     public func updateCallRecordingIndicator(uuid: UUID, displayTitle: String, recordingMarker: String, isRecording: Bool) {
         sharedProviderDelegate?.updateCallRecordingIndicator(uuid: uuid, displayTitle: displayTitle, recordingMarker: recordingMarker, isRecording: isRecording)
     }
+    #endif
 }
 
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
@@ -181,18 +194,22 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         }
     }
     
+    #if !SG_LITE
     // SG: Zenlygram — the observer that keeps includesCallsInRecents in step with the "Hide Calls from Phone
-    // Recents" switch.
+    // Recents" switch (Secret Vault page; a lite build has neither, docs/lite.md).
     private var sgRecentsObserver: NSObjectProtocol?
+    #endif
 
+    #if !SG_LITE
     // SG: Zenlygram — call recording. The name each call was reported to CallKit with, and the
     // calls whose name currently carries the recording marker. The marker is undone from the
     // remembered name — never from whatever the caller happens to pass, which is empty for an
     // outgoing call whose peer has not been resolved yet (audit #11) — and it is undone before the
     // call is reported ended on every path this delegate sees, so the ended call does not carry
-    // "● REC" into the Phone app's Recents (audit #60).
+    // "● REC" into the Phone app's Recents (audit #60). A lite build has no call recording (docs/lite.md).
     private var sgReportedCallerNames: [UUID: String] = [:]
     private var sgRecordingMarkedCalls = Set<UUID>()
+    #endif
     
     override init() {
         self.provider = CXProvider(configuration: CallKitProviderDelegate.providerConfiguration())
@@ -201,13 +218,16 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         
         self.provider.setDelegate(self, queue: nil)
         
+        #if !SG_LITE
         // SG: Zenlygram — re-apply the configuration when "Hide Calls from Phone Recents" is switched, so
         // includesCallsInRecents follows it without a relaunch.
         self.sgRecentsObserver = NotificationCenter.default.addObserver(forName: SGSimpleSettings.hideCallsFromRecentsDidChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.sgUpdateIncludesCallsInRecents()
         })
+        #endif
     }
     
+    #if !SG_LITE
     deinit {
         if let sgRecentsObserver = self.sgRecentsObserver {
             NotificationCenter.default.removeObserver(sgRecentsObserver)
@@ -220,6 +240,7 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
             self.provider.configuration = CallKitProviderDelegate.providerConfiguration()
         }
     }
+    #endif
     
     func setup(audioSessionActivePromise: ValuePromise<Bool>, startCall: @escaping (AccountContext, UUID, EnginePeer.Id?, String, Bool) -> Signal<Bool, NoError>, answerCall: @escaping (UUID) -> Void, endCall: @escaping (UUID) -> Signal<Bool, NoError>, setCallMuted: @escaping (UUID, Bool) -> Void, audioSessionActivationChanged: @escaping (Bool) -> Void, hasActiveCallsValue: ValuePromise<Bool>) {
         self.audioSessionActivePromise = audioSessionActivePromise
@@ -246,12 +267,14 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         providerConfiguration.maximumCallsPerCallGroup = 1
         providerConfiguration.maximumCallGroups = 1
         providerConfiguration.supportedHandleTypes = [.phoneNumber, .generic]
+        #if !SG_LITE
         // SG: Zenlygram — "Hide Calls from Phone Recents" (Settings ▸ Zenlygram ▸ Secret Vault, default OFF): while
         // the user has it on, no call is written to the Phone app's Recents — every call, not only vault chats.
         // The vault itself does not change Recents. Tracks the switch live: the provider's configuration is rebuilt
         // whenever this flag no longer matches it (sgUpdateIncludesCallsInRecents). Entries already in Recents
-        // cannot be removed.
+        // cannot be removed. A lite build has no such switch: every call goes into Recents, as in Telegram.
         providerConfiguration.includesCallsInRecents = !SGSimpleSettings.shared.hideCallsFromRecents
+        #endif
         if let image = UIImage(named: "Call/CallKitLogo", in: getAppBundle(), compatibleWith: nil) {
             providerConfiguration.iconTemplateImageData = image.pngData()
         }
@@ -284,7 +307,9 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         
         Logger.shared.log("CallKitIntegration", "report call ended \(uuid)")
         
+        #if !SG_LITE
         self.sgRestoreCallerNameBeforeEnd(uuid: uuid)
+        #endif
         self.provider.reportCall(with: uuid, endedAt: nil, reason: CXCallEndedReason.remoteEnded)
         
         self.activeCalls.remove(uuid)
@@ -309,7 +334,9 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         }
         
         self.uuidToPeerIdMapping[uuid] = peerId
+        #if !SG_LITE
         self.sgReportedCallerNames[uuid] = displayTitle
+        #endif
         
         let startCallAction = CXStartCallAction(call: uuid, handle: handle)
         startCallAction.contactIdentifier = displayTitle
@@ -340,7 +367,9 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
             return
         }
         self.alreadyReportedIncomingCalls.insert(uuid)
+        #if !SG_LITE
         self.sgReportedCallerNames[uuid] = displayTitle
+        #endif
 
         let update = CXCallUpdate()
         let nativeHandle: CXHandle
@@ -392,11 +421,14 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         update.supportsUngrouping = false
         update.supportsDTMF = false
         self.provider.reportCall(with: uuid, updated: update)
+        #if !SG_LITE
         // The conference title replaced the name, marker included; the card is the conference's now.
         self.sgReportedCallerNames[uuid] = title
         self.sgRecordingMarkedCalls.remove(uuid)
+        #endif
     }
 
+    #if !SG_LITE
     // SG: Zenlygram — see CallKitIntegration.updateCallRecordingIndicator.
     func updateCallRecordingIndicator(uuid: UUID, displayTitle: String, recordingMarker: String, isRecording: Bool) {
         if !isRecording {
@@ -444,13 +476,16 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
         }
         self.sgReportedCallerNames.removeValue(forKey: uuid)
     }
+    #endif
     
     func providerDidReset(_ provider: CXProvider) {
         Logger.shared.log("CallKitIntegration", "providerDidReset")
         
         self.activeCalls.removeAll()
+        #if !SG_LITE
         self.sgReportedCallerNames.removeAll()
         self.sgRecordingMarkedCalls.removeAll()
+        #endif
     }
     
     func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
@@ -499,9 +534,11 @@ class CallKitProviderDelegate: NSObject, CXProviderDelegate {
             action.fail()
             return
         }
+        #if !SG_LITE
         // SG: Zenlygram — the end may come from the system UI (lock screen, Dynamic Island), before
         // the app knows: undo the recording marker while the call is still live (audit #60).
         self.sgRestoreCallerNameBeforeEnd(uuid: action.callUUID)
+        #endif
         let disposable = MetaDisposable()
         self.disposableSet.add(disposable)
         disposable.set((endCall(action.callUUID)

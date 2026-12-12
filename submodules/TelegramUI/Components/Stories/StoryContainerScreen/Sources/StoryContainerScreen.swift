@@ -1,7 +1,9 @@
 // MARK: Swiftgram
 import TelegramUIPreferences
 import SGSimpleSettings
+#if !SG_LITE
 import SGChatLock // SG: Secret Vault — #20/#7
+#endif
 
 import Foundation
 import UIKit
@@ -2195,12 +2197,14 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     public var customBackAction: (() -> Void)?
     public var performReorderAction: (() -> Void)?
     
+    #if !SG_LITE
     // SG: Secret Vault — #20/#7: a viewer opened on a vault contact holds that account's vault open and is evicted
     // with it. `sgVaultPendingContent`: the content whose focused peer was not known yet at init.
     private var sgVaultHoldDisposable: Disposable?
     private var sgVaultPendingContent: StoryContentContext?
     // SG: Secret Vault — #20/#7: the viewer's content (owned by its component), for the picture-in-picture restore check.
     private weak var sgContent: StoryContentContext?
+    #endif
     
     public init(
         context: AccountContext,
@@ -2226,6 +2230,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         
         self.context.sharedContext.hasPreloadBlockingContent.set(.single(true))
         
+        #if !SG_LITE
         // SG: Secret Vault — #20/#7
         self.sgContent = content
         if content.stateValue != nil {
@@ -2233,6 +2238,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         } else {
             self.sgVaultPendingContent = content
         }
+        #endif
     }
     
     required public init(coder aDecoder: NSCoder) {
@@ -2242,9 +2248,12 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     deinit {
         self.context.sharedContext.hasPreloadBlockingContent.set(.single(false))
         self.focusedItemPromise.set(.single(nil))
+        #if !SG_LITE
         self.sgVaultHoldDisposable?.dispose() // SG: Secret Vault — #20/#7
+        #endif
     }
     
+    #if !SG_LITE
     // SG: Secret Vault — #20/#7: every entry point (story rows, avatars, notifications via openPeerStoriesCustom,
     // links) builds this screen, so the viewer registers itself when its focused peer is hidden in this account's
     // vault: it keeps the vault open while it is in its stack, is evicted when the vault closes, and is evicted at
@@ -2258,6 +2267,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
             self.sgVaultHoldDisposable = ChatLockSession.shared.registerVaultContentScreen(self, accountPeerId: accountPeerId)
         }
     }
+    #endif
     
     override public func containerLayoutUpdated(_ layout: ContainerViewLayout, transition: ContainedViewLayoutTransition) {
         super.containerLayoutUpdated(layout, transition: transition)
@@ -2266,11 +2276,13 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         
+        #if !SG_LITE
         // SG: Secret Vault — #20/#7: the focused peer was not known at init; checked once, now.
         if let content = self.sgVaultPendingContent {
             self.sgVaultPendingContent = nil
             self.sgHoldVaultIfNeeded(content: content)
         }
+        #endif
         
         self.view.disablesInteractiveModalDismiss = true
         
@@ -2367,6 +2379,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
     }
     
     func restoreForPictureInPicture(navigationController: NavigationController, completion: @escaping () -> Void) {
+        #if !SG_LITE
         // SG: Secret Vault — #20/#7: never back from picture-in-picture while this viewer's vault is closed: the
         // restore would show a vault contact's stories without the vault PIN. The PiP just ends; the item has
         // already dropped the PiP closures that retained this dismissed viewer, so it is released.
@@ -2374,6 +2387,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
             completion()
             return
         }
+        #endif
         if self.isDismissed {
             self.isDismissed = false
             
@@ -2389,6 +2403,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         }
     }
     
+    #if !SG_LITE
     // SG: Secret Vault — #20/#7: this viewer shows vault content (it was opened on a vault contact, or its focused
     // peer is vault-hidden; fail closed while unreadable) and that vault is closed. Main thread.
     private func sgIsVaultClosedForContent() -> Bool {
@@ -2405,6 +2420,7 @@ public class StoryContainerScreen: ViewControllerComponentContainer, KeyShortcut
         }
         return session.isVaultHidden(peerId: peerId, accountPeerId: accountPeerId)
     }
+    #endif
     
     override public func dismiss(completion: (() -> Void)? = nil) {
         if !self.isDismissed {

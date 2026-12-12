@@ -83,7 +83,8 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
         public var isEnergySavingEnabled: Bool
         public var isConferencePossible: Bool
         public var enableVideoSharpening: Bool
-        // MARK: Zenlygram — local call recording.
+        #if !SG_LITE
+        // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
         //
         // The indicator has to be unmissable and has to survive every layout state this screen can
         // be in, including full-screen video with the controls hidden. It is drawn twice: as a
@@ -93,14 +94,17 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
         // `canRecord` is false when the feature cannot honestly be offered — the compile-time flag
         // is off, the call has become a conference, or the shared audio device the tap needs was
         // removed by the app-config killswitch. The button is then disabled, never silently useless.
-        public var canRecord: Bool
-        public var isRecording: Bool
+        //
+        // Not parameters of `init` (which `#if` cannot split): the caller sets them after creating the state.
+        public var canRecord: Bool = false
+        public var isRecording: Bool = false
         /// Localized, supplied by the caller: this component has no access to SGStrings.
-        public var recordButtonTitle: String
-        public var recordingNoticeText: String
+        public var recordButtonTitle: String = ""
+        public var recordingNoticeText: String = ""
         /// A short form of the same thing, for the Picture-in-Picture window — which is only about
         /// as wide as a phone is tall in landscape and cannot take the full sentence.
-        public var recordingShortText: String
+        public var recordingShortText: String = ""
+        #endif
         
         public init(
             strings: PresentationStrings,
@@ -117,12 +121,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             isRemoteBatteryLow: Bool,
             isEnergySavingEnabled: Bool,
             isConferencePossible: Bool,
-            enableVideoSharpening: Bool,
-            canRecord: Bool = false,
-            isRecording: Bool = false,
-            recordButtonTitle: String = "",
-            recordingNoticeText: String = "",
-            recordingShortText: String = ""
+            enableVideoSharpening: Bool
         ) {
             self.strings = strings
             self.lifecycleState = lifecycleState
@@ -139,11 +138,6 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             self.isEnergySavingEnabled = isEnergySavingEnabled
             self.isConferencePossible = isConferencePossible
             self.enableVideoSharpening = enableVideoSharpening
-            self.canRecord = canRecord
-            self.isRecording = isRecording
-            self.recordButtonTitle = recordButtonTitle
-            self.recordingNoticeText = recordingNoticeText
-            self.recordingShortText = recordingShortText
         }
         
         public static func ==(lhs: State, rhs: State) -> Bool {
@@ -192,6 +186,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             if lhs.enableVideoSharpening != rhs.enableVideoSharpening {
                 return false
             }
+            #if !SG_LITE
             if lhs.canRecord != rhs.canRecord {
                 return false
             }
@@ -207,6 +202,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             if lhs.recordingShortText != rhs.recordingShortText {
                 return false
             }
+            #endif
             return true
         }
     }
@@ -243,8 +239,10 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
     
     private var statusView: StatusView
     private var weakSignalView: WeakSignalView?
+    #if !SG_LITE
     // MARK: Zenlygram — local call recording indicator, drawn under the call timer.
     private var recordingBadgeView: SGRecordingBadgeView?
+    #endif
     
     private var emojiView: KeyEmojiView?
     private var emojiTooltipView: EmojiTooltipView?
@@ -289,9 +287,11 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
     public var flipCameraAction: (() -> Void)?
     public var videoAction: (() -> Void)?
     public var microhoneMuteAction: (() -> Void)?
+    #if !SG_LITE
     // MARK: Zenlygram — local call recording: the record button's tap. Nothing else starts or stops
     // a recording on this screen.
     public var recordAction: (() -> Void)?
+    #endif
     public var endCallAction: (() -> Void)?
     public var backAction: (() -> Void)?
     public var closeAction: (() -> Void)?
@@ -780,10 +780,12 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
         
         self.pipView.isRenderingEnabled = self.isPictureInPictureActive
         self.pipView.video = self.activeRemoteVideoSource ?? self.activeLocalVideoSource
+        #if !SG_LITE
         // MARK: Zenlygram — the PiP window is its own view-controller hierarchy, so neither the
         // badge below nor the notice in the button group reaches it. It gets its own indicator.
         self.pipView.recordingText = params.state.recordingShortText
         self.pipView.isRecording = params.state.isRecording
+        #endif
         if let pipVideoCallViewController = self.pipVideoCallViewController {
             if let video = self.pipView.video, let currentOutput = video.currentOutput {
                 var rotatedResolution = currentOutput.resolution
@@ -887,6 +889,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
                 self.speakerAction?()
             }), at: 0)
         }
+        #if !SG_LITE
         // MARK: Zenlygram — the record button sits immediately before End, and only appears at all
         // when the feature is available on this call. While a recording runs it stays regardless:
         // it is the Stop control, and `canRecord` can go false mid-recording (e.g. the connection
@@ -899,9 +902,11 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
                 self.recordAction?()
             }), at: max(0, buttons.count - 1))
         }
+        #endif
         
         var notices: [ButtonGroupView.Notice] = []
         if !isTerminated {
+            #if !SG_LITE
             // MARK: Zenlygram — "clear indication while recording" (Apple 2.5.14). Notices are the
             // one element of this screen that survives the controls being hidden for full-screen
             // video (ButtonGroupView moves them to the bottom edge rather than fading them out), so
@@ -909,6 +914,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             if params.state.isRecording {
                 notices.append(ButtonGroupView.Notice(id: AnyHashable("sgRecording"), iconImage: sgRecordingNoticeIconImage, text: params.state.recordingNoticeText))
             }
+            #endif
             if params.state.isLocalAudioMuted {
                 notices.append(ButtonGroupView.Notice(id: AnyHashable(0 as Int), icon: "Call/CallToastMicrophone", text: params.state.strings.Call_YourMicrophoneOff))
             }
@@ -1505,6 +1511,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             genericAlphaTransition.setAlpha(view: self.statusView, alpha: (currentAreControlsHidden || self.isAnimatedOutToGroupCall || (havePrimaryVideo && self.isEmojiKeyExpanded)) ? 0.0 : 1.0)
         }
         
+        #if !SG_LITE
         var recordingBadgeMaxY: CGFloat?
         // MARK: Zenlygram — the recording badge sits directly under the call timer, which is the one
         // element present in every layout state of this screen. When the controls are hidden (video
@@ -1534,6 +1541,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
                 recordingBadgeView?.removeFromSuperview()
             })
         }
+        #endif
         
         if case .active = params.state.lifecycleState {
             if let emojiView = self.emojiView, !self.isEmojiKeyExpanded, let emojiViewSize = emojiViewSizeValue {
@@ -1598,6 +1606,13 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             }
             let weakSignalSize = weakSignalView.update(strings: params.state.strings, constrainedSize: CGSize(width: params.size.width - 32.0, height: 100.0))
             let weakSignalY: CGFloat
+            #if SG_LITE
+            if currentAreControlsHidden {
+                weakSignalY = params.insets.top + 2.0
+            } else {
+                weakSignalY = statusFrame.maxY + (havePrimaryVideo ? 12.0 : 12.0)
+            }
+            #else
             if currentAreControlsHidden {
                 weakSignalY = params.insets.top + 2.0
             } else if let recordingBadgeMaxY {
@@ -1607,6 +1622,7 @@ public final class PrivateCallScreen: OverlayMaskContainerView, AVPictureInPictu
             } else {
                 weakSignalY = statusFrame.maxY + (havePrimaryVideo ? 12.0 : 12.0)
             }
+            #endif
             let weakSignalFrame = CGRect(origin: CGPoint(x: floor((params.size.width - weakSignalSize.width) * 0.5), y: weakSignalY), size: weakSignalSize)
             if weakSignalView.bounds.isEmpty {
                 weakSignalView.frame = weakSignalFrame

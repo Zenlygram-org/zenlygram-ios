@@ -1,13 +1,18 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) links no Secret Vault and no Tasks.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//submodules/BuildConfig:BuildConfig",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGStrings:SGStrings",
-    "//Swiftgram/SGSecretVault:SGSecretVault",
+] + sg_unless_lite([
     # Zenlygram — Tasks R4: the logout confirmation's cloud-tasks notice (`sgTasksLogoutNotice`).
     "//Swiftgram/SGTasks:SGTasks",
-]
+]) + sg_unless_lite([
+    # Zenlygram — the Notification Exceptions surfaces leave out the chats the Secret Vault hides.
+    "//Swiftgram/SGSecretVault:SGSecretVault",
+])
 
 sgsrc = [
     "//Swiftgram/SGRecentSessionApiId:SGRecentSessionApiId",
@@ -24,7 +29,7 @@ swift_library(
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",

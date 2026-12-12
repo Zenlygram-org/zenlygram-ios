@@ -69,6 +69,12 @@ load("//build-system/bazel-utils:spm.bzl",
     "generate_spm",
 )
 
+# Zenlygram — the lite build (docs/lite.md): the widget and Siri libraries have no protection verdict (neither a
+# Secret Vault nor Chat Lock) and do not depend on the protection store. A lite build has no call recording either,
+# so its microphone purpose string does not name it (MicrophoneUsageInfoPlist, LiteInfoPlistStrings_*,
+# LiteLocalizable_en.strings).
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "ZENLYGRAM_LITE_SETTING", "sg_lite_only", "sg_unless_lite")
+
 config_setting(
     name = "debug",
     values = {
@@ -169,6 +175,29 @@ selects.config_setting_group(
     visibility = ["//visibility:public"],
 )
 
+# Zenlygram — the one build boundary of the lite build (docs/lite.md; owner decision 2026-12-11 after the third
+# Guideline 5.6 rejection): the first App Store release is a Telegram client with the local interface settings and
+# translation. Secret Vault, Chat Lock, the kept deleted / edited messages, call recording, Tasks and everything that
+# talks to Zenlygram's own server (sg_config api_url) are compiled out, not hidden: their modules enter the build only
+# through `sg_unless_lite` and their branches sit under `#if !SG_LITE`, whose define the modules take from
+# SG_LITE_COPTS (both in //Telegram:zenlygram_lite.bzl, which also exports this setting's label for a select with
+# more keys). Make.py sets the flag with --zenlygramLite (build and test) and refuses it together with a
+# configuration that sells, with --enablePayments or with --enableLenta, so :paymentsSetting is never on in a lite
+# build.
+bool_flag(
+    name = "zenlygramLite",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+config_setting(
+    name = "zenlygramLiteSetting",
+    flag_values = {
+        ":zenlygramLite": "True",
+    },
+    visibility = ["//visibility:public"],
+)
+
 # Zenlygram — the Telegram Login return domain applinks:app{lentaTelegramLoginAppId}-login.tg.dev (the
 # BotFather-issued app id of Lenta's Telegram Login client). Make.py sets this flag together with
 # --define=lentaTelegramLoginAppId= when the configuration has `lenta_telegram_login_app_id`; it only
@@ -213,19 +242,38 @@ genrule(
     cmd = "touch $(OUTS)",
 )
 
+# Zenlygram — the en table of a lite build (docs/lite.md): the same table with the call recordings taken out of its
+# mirror of the microphone purpose string (`InfoPlist.NSMicrophoneUsageDescription`, scripts/lite-purpose-strings.py).
+# Both the bundled table (AppStringResources) and PresentationStrings are made from it in a lite build.
+genrule(
+    name = "LiteLocalizable_en.strings",
+    srcs = ["Telegram-iOS/en.lproj/Localizable.strings"],
+    outs = ["LiteStrings/en.lproj/Localizable.strings"],
+    tools = ["//scripts:lite-purpose-strings.py"],
+    cmd = "python3 -I $(location //scripts:lite-purpose-strings.py) localizable $(SRCS) $(OUTS)",
+)
+
+GENERATE_PRESENTATION_STRINGS_CMD = '''
+        python3 $(location //build-system:GenerateStrings/GenerateStrings.py) \\
+            --source=$(location {source}) \\
+            --outImplementation=$(location GeneratedPresentationStrings/Sources/PresentationStrings.m) \\
+            --outHeader=$(location GeneratedPresentationStrings/PublicHeaders/PresentationStrings/PresentationStrings.h) \\
+            --outData=$(location GeneratedPresentationStrings/Resources/PresentationStrings.data) \\
+    '''
+
 genrule(
     name = "GeneratedPresentationStrings",
     srcs = [
         "//build-system:GenerateStrings/GenerateStrings.py",
+    ] + sg_unless_lite([
         "Telegram-iOS/en.lproj/Localizable.strings",
-    ],
-    cmd = '''
-        python3 $(location //build-system:GenerateStrings/GenerateStrings.py) \\
-            --source=$(location Telegram-iOS/en.lproj/Localizable.strings) \\
-            --outImplementation=$(location GeneratedPresentationStrings/Sources/PresentationStrings.m) \\
-            --outHeader=$(location GeneratedPresentationStrings/PublicHeaders/PresentationStrings/PresentationStrings.h) \\
-            --outData=$(location GeneratedPresentationStrings/Resources/PresentationStrings.data) \\
-    ''',
+    ]) + sg_lite_only([
+        ":LiteLocalizable_en.strings",
+    ]),
+    cmd = select({
+        ZENLYGRAM_LITE_SETTING: GENERATE_PRESENTATION_STRINGS_CMD.format(source = ":LiteLocalizable_en.strings"),
+        "//conditions:default": GENERATE_PRESENTATION_STRINGS_CMD.format(source = "Telegram-iOS/en.lproj/Localizable.strings"),
+    }),
     outs = [
         "GeneratedPresentationStrings/PublicHeaders/PresentationStrings/PresentationStrings.h",
         "GeneratedPresentationStrings/Sources/PresentationStrings.m",
@@ -384,6 +432,13 @@ filegroup(
         "//Swiftgram/SGStrings:SGLocalizableStringsShipped",
     ] + select({
         ":enableLentaSetting": [":LentaLocalizableStrings"],
+        # Zenlygram — a lite build (never with Lenta, docs/lite.md) bundles the en table without the call recordings
+        # (LiteLocalizable_en.strings above).
+        ZENLYGRAM_LITE_SETTING: [
+            ":LiteLocalizable_en.strings",
+        ] + [
+            "{}.lproj/Localizable.strings".format(language) for language in empty_languages
+        ],
         "//conditions:default": [
             "Telegram-iOS/en.lproj/Localizable.strings",
         ] + [
@@ -401,11 +456,30 @@ filegroup(
     ], exclude = ["Telegram-iOS/*.lproj/**/.*"]),
 )
 
+INFO_PLIST_STRINGS = glob([
+    "Telegram-iOS/*.lproj/InfoPlist.strings",
+], exclude = ["Telegram-iOS/*.lproj/**/.*"])
+
+# Zenlygram — a lite build (docs/lite.md) has no call recording: its localized microphone purpose strings do not name it.
+# Each table is the same file with that one line replaced (scripts/lite-purpose-strings.py, which holds the lite text of
+# every language and fails on a language it lacks).
+[
+    genrule(
+        name = "LiteInfoPlistStrings_{}".format(path.split("/")[1].replace(".lproj", "")),
+        srcs = [path],
+        outs = ["LiteInfoPlist/{}/InfoPlist.strings".format(path.split("/")[1])],
+        tools = ["//scripts:lite-purpose-strings.py"],
+        cmd = "python3 -I $(location //scripts:lite-purpose-strings.py) infoplist {} $(SRCS) $(OUTS)".format(
+            path.split("/")[1].replace(".lproj", ""),
+        ),
+    ) for path in INFO_PLIST_STRINGS
+]
+
 filegroup(
     name = "InfoPlistStringResources",
-    srcs = glob([
-        "Telegram-iOS/*.lproj/InfoPlist.strings",
-    ], exclude = ["Telegram-iOS/*.lproj/**/.*"]),
+    srcs = sg_unless_lite(INFO_PLIST_STRINGS) + sg_lite_only([
+        ":LiteInfoPlistStrings_{}".format(path.split("/")[1].replace(".lproj", "")) for path in INFO_PLIST_STRINGS
+    ]),
 )
 
 filegroup(
@@ -424,10 +498,22 @@ filegroup(
 
 # MARK: Zenlygram — iOS Privacy Manifest (required by App Store; rules_apple places a file named
 # PrivacyInfo.xcprivacy at the .app bundle root when it is listed in resources).
+#
+# Zenlygram — a lite build (docs/lite.md) sends nothing to Zenlygram's server, so its two manifests that carry collected
+# data (the app's and TelegramUIFramework's, see TELEGRAM_UI_PRIVACY_MANIFEST) declare only what the code it keeps
+# collects: Google reCAPTCHA's device id and interaction signals, for Telegram's own sign-up check (App Functionality).
+# They are their own files under LitePrivacy/, byte-identical to each other; the full build's manifests are unchanged.
 filegroup(
     name = "PrivacyManifest",
-    srcs = ["Telegram-iOS/PrivacyInfo.xcprivacy"],
+    srcs = sg_unless_lite(["Telegram-iOS/PrivacyInfo.xcprivacy"]) + sg_lite_only([
+        "LitePrivacy/App/PrivacyInfo.xcprivacy",
+    ]),
 )
+
+# The TelegramUI framework's manifest (its `resources` below), selected the same way.
+TELEGRAM_UI_PRIVACY_MANIFEST = sg_unless_lite(["ExtensionPrivacy/TelegramUI/PrivacyInfo.xcprivacy"]) + sg_lite_only([
+    "LitePrivacy/TelegramUI/PrivacyInfo.xcprivacy",
+])
 
 # MARK: Zenlygram — privacy manifests for the embedded extensions. App Store Connect checks each
 # PlugIns/*.appex executable against its own bundle's manifest (ITMS-91053), so the .app one above does
@@ -510,8 +596,12 @@ objc_library(
     ],
 )
 
-# Zenlygram — the paywall's `pro` image (SGPayWallAssets) is bundled only with the purchase code.
-SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets"] + select({
+# Zenlygram — the paywall's `pro` image (SGPayWallAssets) is bundled only with the purchase code. A lite build
+# (docs/lite.md, "Strings and images") does not bundle the Zenlygram Pro row's icon either (SGUIProAssets): only
+# purchase code shows it.
+SGRESOURCES = ["//Swiftgram/SGSettingsUI:SGUIAssets"] + sg_unless_lite([
+    "//Swiftgram/SGSettingsUI:SGUIProAssets",
+]) + select({
     ":paymentsSetting": ["//Swiftgram/SGPayWall:SGPayWallAssets"],
     "//conditions:default": [],
 })
@@ -1256,8 +1346,8 @@ ios_framework(
     ipa_post_processor = strip_framework,
     # MARK: Zenlygram — PrivacyInfo.xcprivacy at the .framework root: UserDefaults (incl. app group),
     # activeInputModes, file timestamps (incl. document-picker files), low-disk check + Storage
-    # Usage screen, mach_absolute_time.
-    resources = ["ExtensionPrivacy/TelegramUI/PrivacyInfo.xcprivacy"],
+    # Usage screen, mach_absolute_time. A lite build's own manifest (TELEGRAM_UI_PRIVACY_MANIFEST).
+    resources = TELEGRAM_UI_PRIVACY_MANIFEST,
     deps = [
         "//submodules/TelegramUI:TelegramUI",
     ] + debug_deps,
@@ -1507,7 +1597,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     data = [
         ":WidgetAssets",
     ],
@@ -1521,9 +1611,10 @@ swift_library(
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/OpenSSLEncryptionProvider:OpenSSLEncryptionProvider",
         "//Telegram:GeneratedSources",
+    ] + sg_unless_lite([
         # Zenlygram — Secret Vault / Chat Lock state shared with the app (audit batch 3, #15).
         "//Swiftgram/SGProtectedStore:SGProtectedStore",
-    ],
+    ]),
 )
 
 genrule(
@@ -1646,7 +1737,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     data = glob([
         "SiriIntents/*.lproj/Intents.intentdefinition"
     ]) + [
@@ -1662,9 +1753,10 @@ swift_library(
         "//submodules/AppLockState:AppLockState",
         "//Telegram:GeneratedSources",
         "//submodules/WidgetItems:WidgetItems",
+    ] + sg_unless_lite([
         # Zenlygram — Secret Vault / Chat Lock state shared with the app (audit batch 3, #15/#16, Siri).
         "//Swiftgram/SGProtectedStore:SGProtectedStore",
-    ],
+    ]),
 )
 
 '''genrule(
@@ -2107,8 +2199,6 @@ plist_fragment(
     <string>When you send your location to your friends, Zenlygram needs access to show them a map.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>When you send your location to your friends, Zenlygram needs access to show them a map.</string>
-    <key>NSMicrophoneUsageDescription</key>
-    <string>Zenlygram uses your microphone for calls, voice messages, videos with sound, and call recordings you choose to start.</string>
     <key>NSMotionUsageDescription</key>
     <string>Zenlygram uses your device's motion sensors to orient the photos and videos you take and for Mini Apps that ask for motion data. It does not read your activity or fitness data.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
@@ -2215,6 +2305,24 @@ plist_fragment(
     )
 )
 
+# Zenlygram — the microphone purpose string, a fragment of its own (merged into the app's Info.plist with
+# TelegramInfoPlist) so that a lite build (docs/lite.md), which has no call recording, gets one that does not name it.
+# InfoPlistStringResources carries the localized texts the same way.
+plist_fragment(
+    name = "MicrophoneUsageInfoPlist",
+    extension = "plist",
+    template = select({
+        ZENLYGRAM_LITE_SETTING: """
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Zenlygram uses your microphone for calls, voice messages and videos with sound.</string>
+    """,
+        "//conditions:default": """
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Zenlygram uses your microphone for calls, voice messages, videos with sound, and call recordings you choose to start.</string>
+    """,
+    }),
+)
+
 local_provisioning_profile(
     name = "Telegram_local_profile",
     profile_name = "iOS Team Provisioning Profile: {}".format(telegram_bundle_id),
@@ -2263,6 +2371,7 @@ ios_application(
     }),
     infoplists = [
         ":TelegramInfoPlist",
+        ":MicrophoneUsageInfoPlist",
         ":BuildNumberInfoPlist",
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",
@@ -2390,6 +2499,7 @@ ios_application(
     entitlements = ":TelegramEntitlements.entitlements",
     infoplists = [
         ":TelegramInfoPlist",
+        ":MicrophoneUsageInfoPlist",
         ":BuildNumberInfoPlist",
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",
@@ -2433,6 +2543,7 @@ ios_application(
     entitlements = ":TelegramEntitlements.entitlements",
     infoplists = [
         ":TelegramInfoPlist",
+        ":MicrophoneUsageInfoPlist",
         ":BuildNumberInfoPlist",
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",
@@ -2458,6 +2569,7 @@ ios_application(
     entitlements = ":TelegramEntitlements.entitlements",
     infoplists = [
         ":TelegramInfoPlist",
+        ":MicrophoneUsageInfoPlist",
         ":BuildNumberInfoPlist",
         ":VersionInfoPlist",
         ":RequiredDeviceCapabilitiesPlist",

@@ -850,7 +850,8 @@ public final class OngoingCallContext {
             })
         }
 
-        // MARK: Zenlygram — local call recording.
+        #if !SG_LITE
+        // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md, whose shared device has no tap).
         //
         // Installs the audio tap on the shared device. The block is invoked on the audio-unit render
         // thread inside the device's own mutex, so it must do nothing but copy: no allocation, no
@@ -868,6 +869,7 @@ public final class OngoingCallContext {
                 disposable.dispose()
             }
         }
+        #endif
     }
     
     public static func setupAudioSession() {

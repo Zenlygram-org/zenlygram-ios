@@ -94,7 +94,11 @@ extension ChatControllerImpl {
 
                         let search = self.context.engine.messages.searchMessages(location: searchState.location, query: searchState.query, state: nil, limit: limit)
                         |> map { result, state -> (SearchMessagesResult, SearchMessagesState) in
+                            #if SG_LITE
+                            return (result, state) // a lite build keeps no deleted message (docs/lite.md)
+                            #else
                             return (sgFilterHiddenKeptDeletedSearchResults(result), state) // SG: no hit, count or scroll on kept-deleted copies the chat hides (Show Deleted off)
+                            #endif
                         }
                         |> delay(0.2, queue: Queue.mainQueue())
                         self.searchResult.set(search
@@ -152,7 +156,11 @@ extension ChatControllerImpl {
                         }
                         searchDisposable.set((self.context.engine.messages.searchMessages(location: searchState.location, query: searchState.query, state: loadMoreState, limit: limit)
                         |> map { result, state -> (SearchMessagesResult, SearchMessagesState) in
+                            #if SG_LITE
+                            return (result, state)
+                            #else
                             return (sgFilterHiddenKeptDeletedSearchResults(result), state) // SG: same cut on load-more
+                            #endif
                         }
                         |> delay(0.2, queue: Queue.mainQueue())
                         |> deliverOnMainQueue).startStrict(next: { [weak self] results, updatedState in

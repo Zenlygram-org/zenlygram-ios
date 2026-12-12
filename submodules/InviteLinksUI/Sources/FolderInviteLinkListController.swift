@@ -20,7 +20,9 @@ import ItemListPeerItem
 import UndoUI
 import QrCodeUI
 import PromptUI
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 private final class FolderInviteLinkListControllerArguments {
     let context: AccountContext
@@ -360,6 +362,12 @@ public func folderInviteLinkListController(context: AccountContext, updatedPrese
     
     var didDisplayAddPeerNotice: Bool = false
     
+    #if SG_LITE
+    // A lite build has no Secret Vault (docs/lite.md): the screen lists and compares the whole server-side list.
+    let sgVisible: ([EnginePeer.Id]) -> Set<EnginePeer.Id> = { ids in
+        return Set(ids)
+    }
+    #else
     // SG: Secret Vault — audit #82: a chat that this account's vault hides is neither listed nor selectable
     // here, so a new or updated folder link never carries it (saving an existing link that still contains one
     // drops it). Fail closed: while the vault state is unreadable every peer except the account is hidden.
@@ -372,19 +380,32 @@ public func folderInviteLinkListController(context: AccountContext, updatedPrese
     let sgVisible: ([EnginePeer.Id]) -> Set<EnginePeer.Id> = { ids in
         return Set(ids.filter { !sgVaultHides($0) })
     }
+    #endif
 
     var combinedPeerIds: [EnginePeer.Id] = []
     if let currentInvitation {
         for peerId in currentInvitation.peerIds {
+            #if SG_LITE
+            if !combinedPeerIds.contains(peerId) {
+                combinedPeerIds.append(peerId)
+            }
+            #else
             if !combinedPeerIds.contains(peerId) && !sgVaultHides(peerId) {
                 combinedPeerIds.append(peerId)
             }
+            #endif
         }
     }
     for peerId in allPeerIds {
+        #if SG_LITE
+        if !combinedPeerIds.contains(peerId) {
+            combinedPeerIds.append(peerId)
+        }
+        #else
         if !combinedPeerIds.contains(peerId) && !sgVaultHides(peerId) {
             combinedPeerIds.append(peerId)
         }
+        #endif
     }
     
     let arguments = FolderInviteLinkListControllerArguments(context: context, shareMainLink: { inviteLink in
@@ -654,6 +675,12 @@ public func folderInviteLinkListController(context: AccountContext, updatedPrese
             dismissImpl?()
         }
     }
+    #if SG_LITE
+    // A lite build has no Secret Vault (docs/lite.md): nothing hidden to confirm, Save applies at once.
+    let sgConfirmThenApply: () -> Void = {
+        applyChangesImpl?()
+    }
+    #else
     // SG: Secret Vault — #82: a real change saved to a link that still carries vault chats (never listed, so never
     // selected) drops them from the live link. The user confirms that first, with a generic text naming no chat.
     // The gate wraps applyChangesImpl instead of living inside it: applyChangesImpl never references this wrapper,
@@ -677,6 +704,7 @@ public func folderInviteLinkListController(context: AccountContext, updatedPrese
         }
         applyChangesImpl?()
     }
+    #endif
     
     let _ = (allPeers
     |> take(1)
@@ -685,9 +713,15 @@ public func folderInviteLinkListController(context: AccountContext, updatedPrese
             var state = state
             
             if let currentInvitation {
+                #if SG_LITE
+                for peerId in currentInvitation.peerIds {
+                    state.selectedPeerIds.insert(peerId)
+                }
+                #else
                 for peerId in currentInvitation.peerIds where !sgVaultHides(peerId) { // SG: Secret Vault — #82
                     state.selectedPeerIds.insert(peerId)
                 }
+                #endif
             } else {
                 for peerId in peers.map(\.id) {
                     if let peer = peers.first(where: { $0.id == peerId }) {

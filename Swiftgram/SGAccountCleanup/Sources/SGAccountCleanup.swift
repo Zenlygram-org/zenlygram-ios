@@ -6,15 +6,26 @@ import AccountContext
 import SGSimpleSettings
 import SGUnreadReminder
 import SGAutoAccept
+// Zenlygram — a lite build has no Tasks (docs/lite.md): no task database, cloud store or marker to clean up.
+#if !SG_LITE
 import SGTasks
+#endif
+#if !SG_LITE
 import SGChatLock
 import SGSecretVault
+#endif
 #if SG_PAYMENTS
 import SGKeychainBackupManager
 #endif
+// Zenlygram — a lite build has no call recording (docs/lite.md): no recordings, sends or consent to clean up.
+#if !SG_LITE
 import SGCallRecording
 import SGCallRecordingDelivery
+#endif
+// Zenlygram — a lite build has no entitlement (docs/lite.md): no linked session to log out of.
+#if !SG_LITE
 import SGEntitlement
+#endif
 
 /// Zenlygram — cleans up fork state that outlives an account's logout (audit #96, Batch 6).
 ///
@@ -39,6 +50,11 @@ import SGEntitlement
 ///    In a build that sells (SG_PAYMENTS: Accounts Backup is a screen of SGProUI, which only such a build
 ///    links) Session Backups are NOT touched here — surviving a logout is the whole point of that
 ///    feature; a build that sells nothing has no Session Backup store at all.
+///
+/// A lite build (`SG_LITE`, docs/lite.md) has neither a Secret Vault nor Chat Lock, so it has no vault state and
+/// no Chat Lock configuration to forget or reset. It keeps neither deleted nor edited messages either: no legacy
+/// retention registry to drop and no local-retention switch to turn off. It has no call recording: no recordings,
+/// queued sends or recording consent to remove. It has no Tasks: no task database, cloud tasks or Tasks markers.
 public enum SGAccountCleanup {
     private static var started = false
     private static let disposable = MetaDisposable()
@@ -46,8 +62,10 @@ public enum SGAccountCleanup {
     #if SG_PAYMENTS
     private static var accessibilitySweepRetryObserver: NSObjectProtocol?
     #endif
+    #if !SG_LITE
     private static var recordingCleanupPending = false
     private static var recordingCleanupRetryObservers: [NSObjectProtocol] = []
+    #endif
 
     /// Optional feature hook, awaited for an account before its stored session (Keychain items) of the
     /// optional feature is deleted: per removed account, for each signed-out account found by the launch
@@ -63,11 +81,13 @@ public enum SGAccountCleanup {
             return
         }
         self.started = true
+        #if !SG_LITE
         for name in [UIApplication.protectedDataDidBecomeAvailableNotification, UIApplication.didBecomeActiveNotification] {
             self.recordingCleanupRetryObservers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main, using: { _ in
                 SGAccountCleanup.retryRecordingCleanup()
             }))
         }
+        #endif
 
         self.disposable.set((sharedContext.activeAccountContexts
         |> map { activeAccounts -> Set<Int64> in
@@ -90,11 +110,19 @@ public enum SGAccountCleanup {
             // This build does not include the optional feature: none of its state may remain.
             SGFeatureStorageCleanup.shared.removeEverything()
             #endif
+            #if !SG_LITE
             SGTasksCloudRepository.reconcileAccounts(activeAccountPeerIds: current)
+            #endif
+            #if !SG_LITE
             self.reconcileRecordingCleanup(current: current)
+            #endif
             SGUnreadReminderManager.removeOrphanedReminders(activeAccountPeerIds: current)
+            #if !SG_LITE
             SGSimpleSettings.shared.removeLegacyRetentionState(exceptAccountIds: current)
+            #endif
+            #if !SG_LITE
             SecretVaultManager.shared.forgetAccounts(notIn: Set(current.map { EnginePeer.Id($0) }))
+            #endif
             #if SG_PAYMENTS
             // Audit #72: sessions written by an older build may still be `WhenUnlocked`, which DOES
             // ride an encrypted iTunes/Finder backup and Quick Start — contradicting the device-only
@@ -115,9 +143,12 @@ public enum SGAccountCleanup {
         self.previousAccountPeerIds = current
 
         for accountPeerId in previous.subtracting(current) {
+            #if !SG_LITE
             // Fence cloud responses before removing the binding; no late response may recreate
             // this account's shared tasks, drafts or cursor after logout.
             SGTasksCloudRepository.purgeAccount(accountPeerId: accountPeerId)
+            #endif
+            #if !SG_LITE
             // Cancel readable legacy sends before retiring delivery state or changing protection.
             // Their destination may be another signed-in account because old sidecars had no owner.
             for (recordingId, _) in SGCallRecordingStore.shared.pendingSends() {
@@ -129,10 +160,15 @@ public enum SGAccountCleanup {
             if !SGCallRecordingDelivery.shared.accountRemoved(accountPeerId: accountPeerId) {
                 self.recordingCleanupPending = true
             }
+            #endif
             SGUnreadReminderManager.stop(accountPeerId: accountPeerId)
             SGAutoAcceptManager.accountRemoved(EnginePeer.Id(accountPeerId))
+            #if !SG_LITE
             SGSimpleSettings.shared.removeLegacyRetentionState(accountId: accountPeerId)
+            #endif
+            #if !SG_LITE
             SecretVaultManager.shared.forgetAccount(EnginePeer.Id(accountPeerId))
+            #endif
             // Zenlygram Pro — the account's binding, refresh token and cached JWS go with it. Until
             // now they stayed in the Keychain until an explicit unlink on the paywall, so a signed-out
             // account kept a live server session and its old token governed again on the next sign-in.
@@ -141,8 +177,11 @@ public enum SGAccountCleanup {
             // it captured, so a slow revoke can neither keep the session alive nor wipe a re-bind
             // that lands after it. Only THIS account's material: other accounts, the device id, the
             // local grace and the StoreKit outbox (an unfinished paid transaction is still owed its
-            // attach) are untouched.
+            // attach) are untouched. A lite build has no entitlement and no linked session (docs/lite.md).
+            #if !SG_LITE
             SGEntitlement.shared.logout(accountPeerId: accountPeerId)
+            #endif
+            #if !SG_LITE
             // Zenlygram — recordings are per-account too. This is a multi-account client: logging
             // out of the work account while the personal one stays signed in used to leave that
             // account's calls listed, playable and shareable, labelled with the work contact's
@@ -153,12 +192,14 @@ public enum SGAccountCleanup {
             if SGCallRecordingStore.shared.deleteAll(accountPeerId: accountPeerId) != .completed {
                 self.recordingCleanupPending = true
             }
+            #endif
             // Zenlygram — the optional feature's session, drafts, upload queue and cache of this account.
             SGFeatureStorageCleanup.shared.removeAccount(accountPeerId, beforeRemoval: self.beforeAccountRemoval)
         }
 
         if !previous.isEmpty && current.isEmpty {
             // Last account logged out: nothing account-independent should survive either.
+            #if !SG_LITE
             TodoStorage.removeAllData()
             SGTasksCloudRepository.removeAllCloudData()
             // wf15 §7.4: the per-account `sgtasks.*` markers (the D4 sheet's marker, `remaining`, the
@@ -166,16 +207,24 @@ public enum SGAccountCleanup {
             // scope-key sweep) go with the device rows they describe — except the durable manual
             // invitation answers (`sgtasks.inviteAnswers.*`), which survive every logout (§5.3).
             SGTasksLocalMarkers.removeAll()
+            #endif
             SGAutoAcceptManager.resetForNoAccounts()
+            #if !SG_LITE
             // The stored data went away with the accounts' Postbox folders; the next login starts
-            // with both local-retention features off (opt-in again).
+            // with both local-retention features off (opt-in again). A lite build has neither (docs/lite.md).
             SGSimpleSettings.shared.showDeletedMessages = false
             SGSimpleSettings.shared.editHistoryEnabled = false
+            #endif
             // Secret Vault and Chat Lock are device-wide (one vault PIN, one master PIN, locks keyed by
             // peer only): reset them the same way. The vault first, so disableChatLock has no vault
-            // credential left to carry over.
+            // credential left to carry over. A lite build has neither (docs/lite.md).
+            #if !SG_LITE
             SecretVaultManager.shared.resetForNoAccounts()
+            #endif
+            #if !SG_LITE
             ChatPincodeManager.shared.disableChatLock()
+            #endif
+            #if !SG_LITE
             // Zenlygram — call recordings live in the app's own container, outside every Postbox, so
             // nothing else deletes them. They must not greet whoever signs in next: wipe the whole
             // directory, and drop the one-time recording consent with it so the next user is asked
@@ -194,6 +243,7 @@ public enum SGAccountCleanup {
             // the next person's first recorded call leaves the device before they have ever seen
             // the screen that explains what that means.
             SGCallRecordingGate.sendToSavedMessages = false
+            #endif
             // Zenlygram — every account's state of the optional feature (device-level items stay).
             SGFeatureStorageCleanup.shared.removeAllAccounts(beforeRemoval: self.beforeAccountRemoval)
             // Audit #43 (a build that sells; see the type comment): the Session Backup is deliberately
@@ -206,12 +256,18 @@ public enum SGAccountCleanup {
             // account. The keys are protected by the Session Backup screen's device-owner gate instead,
             // and clearing them stays an explicit, confirmed action on that screen ("Delete All").
             // Nothing is left to recover, so a pending restore/recovery state from a previous
-            // device migration must not greet the next account (Batch 4 recovery bits).
+            // device migration must not greet the next account (Batch 4 recovery bits). A lite build has
+            // no Chat Lock and no vault, so it has no recovery state.
+            #if !SG_LITE
             ChatPincodeManager.shared.clearProtectionRecovery()
+            #endif
         }
+        #if !SG_LITE
         self.reconcileRecordingCleanup(current: current)
+        #endif
     }
 
+    #if !SG_LITE
     private static func reconcileRecordingCleanup(current: Set<Int64>) {
         // Delivery's content-free ledger can cancel work even while sidecars are locked.
         // Preserve that evidence until cancellation is attempted, then reconcile local files.
@@ -230,6 +286,7 @@ public enum SGAccountCleanup {
         let removal = SGCallRecordingStore.shared.retryPendingAccountRemovals()
         self.recordingCleanupPending = !deliveryCleared || removal != .completed
     }
+    #endif
 
     #if SG_PAYMENTS
     /// The launch reconciliation above runs once per process, so an app launched into the background

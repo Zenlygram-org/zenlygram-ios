@@ -1,7 +1,9 @@
 import Foundation
 import SGSimpleSettings
+#if !SG_LITE
 import SGSecretVault
 import SGChatLock
+#endif
 import UIKit
 import AsyncDisplayKit
 import Display
@@ -43,51 +45,73 @@ import EdgeEffect
 import ComponentFlow
 import ComponentDisplayAdapters
 
-// SG: Secret Vault — per-search-session state shared by the search container and every pane.
+// SG: Secret Vault / Chat Lock — per-search-session state shared by the search container and every pane. A lite
+// build has neither a Secret Vault nor Chat Lock (docs/lite.md): its scope excludes nothing.
 final class ChatListSearchFenixScope {
+    #if !SG_LITE
     /// This search runs on the vault screen: results show ONLY vaulted chats (inverse of the
     /// main list, where vaulted chats are hidden).
     let vaultMode: Bool
+    #endif
     /// SG: Secret Vault — the account this search runs in: vault membership is per account (audit #19 / #47).
     let accountPeerId: EnginePeer.Id
 
+    #if SG_LITE
+    init(accountPeerId: EnginePeer.Id) {
+        self.accountPeerId = accountPeerId
+    }
+    #else
     init(vaultMode: Bool, accountPeerId: EnginePeer.Id) {
         self.vaultMode = vaultMode
         self.accountPeerId = accountPeerId
     }
+    #endif
 
     /// True when a peer must not appear in this search's results.
     func excludes(_ peerId: EnginePeer.Id) -> Bool {
+        #if SG_LITE
+        return false
+        #else
         if self.vaultMode {
             return !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: self.accountPeerId)
         }
         return SecretVaultManager.shared.shouldHide(peerId, accountPeerId: self.accountPeerId)
+        #endif
     }
 
     /// SG: Chat Lock — message/media hits must not come from locked chats (peer rows keep using excludes, so a
     /// locked chat stays findable by name and opens through its PIN). Hits are dropped, never redacted: a
-    /// redacted hit would still reveal that the text occurs in the locked chat. `unlockedPeerId` (see
-    /// chatLockUnlockedPeer) is exempt from the lock part only; the vault policy always applies.
-    func excludesContent(_ message: EngineMessage, accountPeerId: EnginePeer.Id, unlockedPeerId: EnginePeer.Id?) -> Bool {
+    /// redacted hit would still reveal that the text occurs in the locked chat. `exemptPeerId` (see
+    /// contentExemptPeer) is exempt from the lock part only; the vault policy always applies. A lite build has no
+    /// Chat Lock (docs/lite.md): only `excludes` decides.
+    func excludesContent(_ message: EngineMessage, accountPeerId: EnginePeer.Id, exemptPeerId: EnginePeer.Id?) -> Bool {
         let peerId = message.id.peerId
         if self.excludes(peerId) {
             return true
         }
+        #if SG_LITE
+        return false
+        #else
         var lockPeerIds: [EnginePeer.Id] = [peerId]
         // A basic group's pre-upgrade history keeps the old group's id; it belongs to the (possibly locked) supergroup.
         if let group = message.peers[peerId] as? TelegramGroup, let migrationReference = group.migrationReference {
             lockPeerIds.append(migrationReference.peerId)
         }
         return lockPeerIds.contains(where: { lockPeerId in
-            return lockPeerId != unlockedPeerId && ChatLockSession.shared.isProtected(peerId: lockPeerId, accountPeerId: accountPeerId)
+            return lockPeerId != exemptPeerId && ChatLockSession.shared.isProtected(peerId: lockPeerId, accountPeerId: accountPeerId)
         })
+        #endif
     }
 
     /// SG: Chat Lock — the chat whose own messages stay searchable although it is locked: the forum this search
     /// runs inside, while the user has it unlocked (nil otherwise; global search never exempts anything). Emits at
     /// once, then whenever that or the locked set changes, so results already on screen re-filter (e.g. a chat
-    /// locked from a search result's context menu) without searching again.
-    func chatLockUnlockedPeer(location: ChatListControllerLocation, accountPeerId: EnginePeer.Id) -> Signal<EnginePeer.Id?, NoError> {
+    /// locked from a search result's context menu) without searching again. A lite build has no Chat Lock
+    /// (docs/lite.md): nothing is exempt, since nothing is locked.
+    func contentExemptPeer(location: ChatListControllerLocation, accountPeerId: EnginePeer.Id) -> Signal<EnginePeer.Id?, NoError> {
+        #if SG_LITE
+        return .single(nil)
+        #else
         let lockedPeersChanged = Signal<Void, NoError> { subscriber in
             subscriber.putNext(Void())
             let observer = NotificationCenter.default.addObserver(forName: ChatPincodeManager.lockedPeersDidChangeNotification, object: nil, queue: .main, using: { _ in
@@ -108,6 +132,7 @@ final class ChatListSearchFenixScope {
                 return nil
             }
         }
+        #endif
     }
 }
 
@@ -255,7 +280,7 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
     private var recentAppsDisposable: Disposable?
     private var refreshedGlobalPostSearchStateDisposable: Disposable?
     
-    public init(context: AccountContext, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, filter: ChatListNodePeersFilter, requestPeerType: [ReplyMarkupButtonRequestPeerType]?, excludedPeerIds: Set<EnginePeer.Id> = [], location: ChatListControllerLocation, communityId: EnginePeer.Id? = nil, folder: (Int32, String)?, displaySearchFilters: Bool, hasDownloads: Bool, initialFilter: ChatListSearchFilter = .chats, openPeer originalOpenPeer: @escaping (EnginePeer, EnginePeer?, Int64?, Bool) -> Void, openDisabledPeer: @escaping (EnginePeer, Int64?, ChatListDisabledPeerReason) -> Void, openRecentPeerOptions: @escaping (EnginePeer) -> Void, openMessage originalOpenMessage: @escaping (EnginePeer, Int64?, EngineMessage.Id, Bool) -> Void, addContact: ((String) -> Void)?, peerContextAction: ((EnginePeer, ChatListSearchContextActionSource, ASDisplayNode, ContextGesture?, CGPoint?) -> Void)?, present: @escaping (ViewController, Any?) -> Void, presentInGlobalOverlay: @escaping (ViewController, Any?) -> Void, fenixVaultMode: Bool = false, navigationController: NavigationController?, parentController: @escaping () -> ViewController?) { // SG: Secret Vault — `fenixVaultMode` seeds the search scope (audit #31/#62)
+    public init(context: AccountContext, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, updatedPresentationData: (initial: PresentationData, signal: Signal<PresentationData, NoError>)? = nil, filter: ChatListNodePeersFilter, requestPeerType: [ReplyMarkupButtonRequestPeerType]?, excludedPeerIds: Set<EnginePeer.Id> = [], location: ChatListControllerLocation, communityId: EnginePeer.Id? = nil, folder: (Int32, String)?, displaySearchFilters: Bool, hasDownloads: Bool, initialFilter: ChatListSearchFilter = .chats, openPeer originalOpenPeer: @escaping (EnginePeer, EnginePeer?, Int64?, Bool) -> Void, openDisabledPeer: @escaping (EnginePeer, Int64?, ChatListDisabledPeerReason) -> Void, openRecentPeerOptions: @escaping (EnginePeer) -> Void, openMessage originalOpenMessage: @escaping (EnginePeer, Int64?, EngineMessage.Id, Bool) -> Void, addContact: ((String) -> Void)?, peerContextAction: ((EnginePeer, ChatListSearchContextActionSource, ASDisplayNode, ContextGesture?, CGPoint?) -> Void)?, present: @escaping (ViewController, Any?) -> Void, presentInGlobalOverlay: @escaping (ViewController, Any?) -> Void, fenixScopedList: Bool = false, navigationController: NavigationController?, parentController: @escaping () -> ViewController?) { // SG: Secret Vault — `fenixScopedList` (the vault screen's search) seeds the search scope (audit #31/#62); a lite build has no Secret Vault and ignores it (docs/lite.md)
         var initialFilter = initialFilter
         if case .chats = initialFilter, case .forum = location {
             initialFilter = .topics
@@ -289,7 +314,11 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
         
         self.filterContainerNode = ChatListSearchFiltersContainerNode()
         // SG: Secret Vault — the scope has to exist before the pane container, which takes it.
-        self.fenixScope = ChatListSearchFenixScope(vaultMode: fenixVaultMode, accountPeerId: context.account.peerId)
+        #if SG_LITE
+        self.fenixScope = ChatListSearchFenixScope(accountPeerId: context.account.peerId)
+        #else
+        self.fenixScope = ChatListSearchFenixScope(vaultMode: fenixScopedList, accountPeerId: context.account.peerId)
+        #endif
         self.paneContainerNode = ChatListSearchPaneContainerNode(context: context, animationCache: animationCache, animationRenderer: animationRenderer, updatedPresentationData: updatedPresentationData, peersFilter: self.peersFilter, requestPeerType: self.requestPeerType, excludedPeerIds: self.excludedPeerIds, location: location, communityId: communityId, searchQuery: self.searchQuery.get(), searchOptions: self.searchOptions.get(), navigationController: navigationController, parentController: parentController(), fenixScope: self.fenixScope)
         self.paneContainerNode.clipsToBounds = true
         
@@ -349,6 +378,7 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
                         guard let strongSelf = self else {
                             return
                         }
+                        #if !SG_LITE
                         // SG: Secret Vault — the vault screen lists only hidden chats' recent searches, so
                         // "Clear" there must not wipe the main list's history too.
                         if strongSelf.fenixScope.vaultMode {
@@ -358,6 +388,7 @@ public final class ChatListSearchContainerNode: SearchDisplayControllerContentNo
                             let _ = combineLatest(removals).startStandalone()
                             return
                         }
+                        #endif
                         let _ = (strongSelf.context.engine.peers.clearRecentlySearchedPeers()
                         |> deliverOnMainQueue).startStandalone()
                     }

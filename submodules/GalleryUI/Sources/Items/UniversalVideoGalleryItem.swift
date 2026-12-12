@@ -1,5 +1,7 @@
 import SGSimpleSettings
+#if !SG_LITE
 import SGChatLock
+#endif
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -1616,12 +1618,15 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
                 } else if Namespaces.Message.allNonRegular.contains(message.id.namespace) || message.id.namespace == Namespaces.Message.Local {
                     disablePictureInPicture = true
                 }
+                #if !SG_LITE
                 // SG: Chat Lock — a floating PiP window (and its restore, which re-presents the gallery) outlives the chat's unlock.
-                // forceEnablePiP is also set for message files played as PlatformVideoContent, so clear it too.
+                // forceEnablePiP is also set for message files played as PlatformVideoContent, so clear it too. A lite
+                // build has no Chat Lock (docs/lite.md).
                 if ChatLockSession.shared.shouldHideContentGlobally(peerId: message.id.peerId, accountPeerId: item.context.account.peerId) {
                     disablePictureInPicture = true
                     forceEnablePiP = false
                 }
+                #endif
                 
                 if message.paidContent == nil {
                     let throttledSignal = videoNode.status
@@ -3136,10 +3141,13 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
         if isAd {
             useNative = false
         }
+        #if !SG_LITE
         // SG: Chat Lock — no native PiP content for locked chats, so no auto-PiP on backgrounding and no restore path
+        // (a lite build has no Chat Lock, docs/lite.md)
         if case let .message(message, _) = item.contentInfo, ChatLockSession.shared.shouldHideContentGlobally(peerId: message.id.peerId, accountPeerId: self.context.account.peerId) {
             useNative = false
         }
+        #endif
         if let content = item.content as? NativeVideoContent {
             if content.fileReference.media.isAnimated {
                 useNative = false

@@ -6,6 +6,12 @@ load(
 )
 # Zenlygram — the fork's debug menu (SGDebugUI), and so `tg://sg/sgdebug`, is in a debug build only (debug_ui.bzl).
 load("//Swiftgram/SGDebugUI:debug_ui.bzl", "SG_DEBUG_UI_DEPS")
+# Zenlygram — the lite build (docs/lite.md) links neither the Secret Vault nor Chat Lock: no SGSecretVault, SGChatLock or
+# SGProtectedStore, and no SGChatLockUI glue (its call sites sit under `#if !SG_LITE`). It keeps neither deleted nor
+# edited messages either: no SGEditedHistory (the edit history page) and none of SGKeptDeletedUI.swift. It has no call
+# recording: neither SGCallRecording nor SGCallRecordingDelivery. It has no Tasks: no SGTasks (the tab and the sync). It
+# talks to no Zenlygram server: no SGEntitlement, SGCustomerSync, SGLinkAccount, SGBindAttest or SGAppUpdateUI.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//Swiftgram/SGSettingsUI:SGSettingsUI",
@@ -13,36 +19,45 @@ sgdeps = [
     "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGUnreadReminder:SGUnreadReminder",
-    "//Swiftgram/SGChatLock:SGChatLock",
-    "//Swiftgram/SGSecretVault:SGSecretVault",
-    "//Swiftgram/SGProtectedStore:SGProtectedStore",
-    # Zenlygram — the entitlement: AppDelegate configures / prewarms it, SharedAccountContext
-    # feeds it the active account and mirrors the derived flags.
-    "//Swiftgram/SGEntitlement:SGEntitlement",
     "//Swiftgram/SGAutoAccept:SGAutoAccept",
-    "//Swiftgram/SGEditedHistory:SGEditedHistory",
     "//Swiftgram/SGLogging:SGLogging",
     "//Swiftgram/SGStrings:SGStrings",
     "//Swiftgram/SGActionRequestHandlerSanitizer:SGActionRequestHandlerSanitizer",
     "//Swiftgram/Wrap:Wrap",
+    "//Swiftgram/SGAccountCleanup:SGAccountCleanup",
+    # "//Swiftgram/SGContentAnalysis:SGContentAnalysis"
+] + sg_unless_lite([
+    # Zenlygram — the entitlement: AppDelegate configures / prewarms it, SharedAccountContext
+    # feeds it the active account and mirrors the derived flags.
+    "//Swiftgram/SGEntitlement:SGEntitlement",
+    # Zenlygram — "Link Telegram Account" (a build that sells opens it from SharedAccountContext).
     "//Swiftgram/SGBindAttest:SGBindAttest",
     "//Swiftgram/SGLinkAccount:SGLinkAccount",
-    "//Swiftgram/SGAccountCleanup:SGAccountCleanup",
-    # Zenlygram — resumes call recordings queued for Saved Messages at launch.
-    "//Swiftgram/SGCallRecordingDelivery:SGCallRecordingDelivery",
-    # Zenlygram — SGDBReset's sources (compiled into this module via `sgsrcs`) wipe the call
-    # recordings directory on Reset All.
-    "//Swiftgram/SGCallRecording:SGCallRecording",
-    # Zenlygram — TelegramRootController puts the Tasks list in the bottom tab bar.
-    "//Swiftgram/SGTasks:SGTasks",
     # Zenlygram — the customer-data pipeline (design 40): AppDelegate starts it before the Tasks
     # coordinator; the consent wall attaches to each account root.
     "//Swiftgram/SGCustomerSync:SGCustomerSync",
     # Zenlygram — the app-update block and reminder (update_policy_spec §4e–h): AppDelegate configures
     # it, both application contexts attach their roots, SharedAccountContext places call screens above it.
     "//Swiftgram/SGAppUpdate:SGAppUpdateUI",
-    # "//Swiftgram/SGContentAnalysis:SGContentAnalysis"
-]
+]) + sg_unless_lite([
+    "//Swiftgram/SGSecretVault:SGSecretVault",
+    "//Swiftgram/SGChatLock:SGChatLock",
+    # Zenlygram — Secret Vault / Chat Lock state shared with the extensions (the expanded notification's redaction in
+    # NotificationContentContext, Spotlight's vault filter).
+    "//Swiftgram/SGProtectedStore:SGProtectedStore",
+]) + sg_unless_lite([
+    # Zenlygram — the edit history page the message menu's "Edit History" item pushes (ChatInterfaceStateContextMenus).
+    "//Swiftgram/SGEditedHistory:SGEditedHistory",
+]) + sg_unless_lite([
+    # Zenlygram — resumes call recordings queued for Saved Messages at launch (AppDelegate).
+    "//Swiftgram/SGCallRecordingDelivery:SGCallRecordingDelivery",
+    # Zenlygram — SGDBReset's sources (compiled into this module via `sgsrcs`) wipe the call
+    # recordings directory on Reset All.
+    "//Swiftgram/SGCallRecording:SGCallRecording",
+]) + sg_unless_lite([
+    # Zenlygram — TelegramRootController puts the Tasks list in the bottom tab bar; AppDelegate starts its sync.
+    "//Swiftgram/SGTasks:SGTasks",
+])
 
 sgsrcs = [
     "//Swiftgram/SGDBReset:SGDBReset",
@@ -51,8 +66,10 @@ sgsrcs = [
     "//Swiftgram/SGSharedAccountContextMigration:SGSharedAccountContextMigration",
     "//Swiftgram/SGOutgoingTranslationLanguageSelection:SGOutgoingTranslationLanguageSelection",
     "//Swiftgram/SGSafariControllerUrlOpening:SGSafariControllerUrlOpening",
+] + sg_unless_lite([
+    # Zenlygram — the Chat Lock glue (session wiring, chat gate, navigation intercept) and the vault's app glue.
     "//Swiftgram/SGChatLockUI:SGChatLockUI",
-]
+])
 
 filegroup(
     name = "TelegramUIResources",
@@ -103,7 +120,7 @@ swift_library(
     }) + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = sgdeps + [
         "//third-party/recaptcha:RecaptchaEnterprise",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",

@@ -703,7 +703,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                     }
                     
                     if let updatedFile = updatedFile, updatedMedia {
-                        if let resource = updatedFile.previewRepresentations.first?.resource, !item.message.sgIsKeptDeleted { // SG: no thumbnail fetch for a kept-deleted round video (#85)
+                        if let resource = updatedFile.previewRepresentations.first?.resource, !item.message.sgServerCopyGone { // SG: no thumbnail fetch for a kept-deleted round video (#85)
                             strongSelf.fetchedThumbnailDisposable.set(item.context.engine.resources.fetch(reference: FileMediaReference.message(message: MessageReference(item.message), media: updatedFile).resourceReference(resource), userLocation: .peer(item.message.id.peerId), userContentType: .video).startStrict())
                         } else {
                             strongSelf.fetchedThumbnailDisposable.set(nil)
@@ -1350,7 +1350,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                             state = .none
                         }
                     case .Remote, .Paused:
-                        state = item.message.sgIsKeptDeleted ? .none : .download // SG: server copy deleted — no download button; a tap reports it unavailable (#85)
+                        state = item.message.sgServerCopyGone ? .none : .download // SG: server copy deleted — no download button; a tap reports it unavailable (#85)
                 }
             default:
                 var isLocal = false
@@ -1609,7 +1609,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
         guard let item = self.item, self.shouldOpen() else {
             return
         }
-        if item.message.sgIsKeptDeleted, let status = self.status, case let .fetchStatus(fetchStatus) = status.mediaStatus, fetchStatus != .Local { let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default)); return } // SG: kept-deleted copy not downloaded — no videoNode fetch (it bypasses the FetchMediaUtils guard); openMessage reports it unavailable (#85)
+        if item.message.sgServerCopyGone, let status = self.status, case let .fetchStatus(fetchStatus) = status.mediaStatus, fetchStatus != .Local { let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default)); return } // SG: kept-deleted copy not downloaded — no videoNode fetch (it bypasses the FetchMediaUtils guard); openMessage reports it unavailable (#85)
         if self.infoBackgroundNode.alpha.isZero {
             if let status = self.status, case let .fetchStatus(fetchStatus) = status.mediaStatus, case .Remote = fetchStatus {
                 item.context.sharedContext.mediaManager.playlistControl(.playback(.pause), type: .voice)
@@ -1677,7 +1677,7 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
                                 messageMediaFileCancelInteractiveFetch(context: item.context, messageId: item.message.id, file: file)
                             }
                         case .Remote, .Paused:
-                            if item.message.sgIsKeptDeleted { let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default)); return } // SG: server copy deleted — no fetch; openMessage reports it unavailable (#85)
+                            if item.message.sgServerCopyGone { let _ = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default)); return } // SG: server copy deleted — no fetch; openMessage reports it unavailable (#85)
                             if let file = self.media {
                                 self.fetchDisposable.set(messageMediaFileInteractiveFetched(context: item.context, message: item.message, file: file, userInitiated: true).startStrict())
                             }

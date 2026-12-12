@@ -4158,7 +4158,9 @@ func replayFinalState(
     
     var isPremiumUpdated = false
     
+    #if !SG_LITE
     let sgDeletionContext = SGDeletionReplayContext(operations: finalState.state.operations) // SG: keep-deleted policy (SGMessageRetention.swift)
+    #endif
     for operation in optimizedOperations(finalState.state.operations) {
         switch operation {
             case let .AddMessages(messages, location):
@@ -4441,7 +4443,12 @@ func replayFinalState(
                     }
                 }
             case let .DeleteMessagesWithGlobalIds(sgAllIds):
+                #if SG_LITE
+                // Zenlygram — a lite build keeps no deleted message (docs/lite.md): every id is deleted, as in Telegram.
+                let ids = sgAllIds
+                #else
                 let ids = sgRetainDeletedMessagesWithGlobalIds(transaction: transaction, mediaBox: mediaBox, accountPeerId: accountPeerId, globalIds: sgAllIds, context: sgDeletionContext) // SG: kept-deleted are stamped, not deleted or reported
+                #endif
                 var resourceIds: [MediaResourceId] = []
                 transaction.deleteMessagesWithGlobalIds(ids, forEachMedia: { media in
                     addMessageMediaResourceIdsToRemove(media: media, resourceIds: &resourceIds)
@@ -4451,7 +4458,12 @@ func replayFinalState(
                 }
                 deletedMessageIds.append(contentsOf: ids.map { .global($0) })
             case let .DeleteMessages(sgAllIds):
+                #if SG_LITE
+                // Zenlygram — a lite build keeps no deleted message (docs/lite.md): every id is deleted, as in Telegram.
+                let ids = sgAllIds
+                #else
                 let ids = sgRetainDeletedMessages(transaction: transaction, mediaBox: mediaBox, accountPeerId: accountPeerId, ids: sgAllIds, context: sgDeletionContext) // SG: kept-deleted are stamped, not deleted or reported
+                #endif
                 _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, manualAddMessageThreadStatsDifference: { id, add, remove in
                     addMessageThreadStatsDifference(threadKey: id, remove: remove, addedMessagePeer: nil, addedMessageId: nil, isOutgoing: false)
                 })
@@ -4520,7 +4532,10 @@ func replayFinalState(
                         }
                     }
                     
+                    #if !SG_LITE
+                    // A lite build records no edit history (docs/lite.md).
                     sgCaptureEditHistory(previousMessage: previousMessage, updatedText: message.text, updatedMedia: message.media, attributes: &updatedAttributes) // SG: opt-in edit history (SGMessageRetention.swift)
+                    #endif
 
                     if let previousFactCheckAttribute = previousMessage.attributes.first(where: { $0 is FactCheckMessageAttribute }) as? FactCheckMessageAttribute, let updatedFactCheckAttribute = message.attributes.first(where: { $0 is FactCheckMessageAttribute }) as? FactCheckMessageAttribute {
                         if case .Pending = updatedFactCheckAttribute.content, updatedFactCheckAttribute.hash == previousFactCheckAttribute.hash {

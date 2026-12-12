@@ -1,6 +1,33 @@
 import Foundation
 import BuildConfig
 
+#if SG_LITE
+// MARK: Zenlygram — a lite build (docs/lite.md) talks to no Zenlygram server: of `sg_config` it reads the privacy
+// policy's address alone (the Privacy Policy row of Settings ▸ Zenlygram). The server's keys — `api_url`, the pinned
+// entitlement keys, the public policy, the consent mode and operator, the Tasks wire, the link bot — are neither
+// declared nor decoded here, so no code of a lite build reads them, and Make.py embeds `privacy_policy_url` alone
+// (BuildConfiguration.LITE_SG_CONFIG_KEYS; `ipa_check.py --lite` fails on a binary that carries another key).
+public struct SGConfig: Codable {
+    public var privacyPolicyUrl: String?
+
+    // Raw values are the camelCase names: `convertFromSnakeCase` rewrites the JSON keys before matching.
+    enum CodingKeys: String, CodingKey {
+        case privacyPolicyUrl
+    }
+}
+
+// The full build's leniency: a missing or mistyped value is absent, never the whole config. In an extension so the
+// implicit `SGConfig()` initializer survives.
+extension SGConfig {
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try? container.decodeIfPresent(String.self, forKey: .privacyPolicyUrl) {
+            self.privacyPolicyUrl = value
+        }
+    }
+}
+#else
 public struct SGConfig: Codable {
     // MARK: Zenlygram — exposed so a consumer can tell "the config said this" from "the config said
     // nothing". Empty: a build whose `sg_config` names no `api_url` has no authenticated backend,
@@ -191,6 +218,7 @@ extension SGConfig {
         }
     }
 }
+#endif
 
 private func parseSGConfig(_ jsonString: String) -> SGConfig {
     let jsonData = Data(jsonString.utf8)

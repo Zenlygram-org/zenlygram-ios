@@ -19,6 +19,10 @@ import PhotoResources
 import SGStrings
 import SGSimpleSettings
 
+// A lite build (`SG_LITE`, docs/lite.md) keeps no deleted message: none of these helpers, and their call sites in
+// ChatInterfaceStateContextMenus, ChatController and ChatControllerUpdateSearch are `#if !SG_LITE`.
+#if !SG_LITE
+
 /// Context menu item shown on a kept-deleted message: removes every kept-deleted copy of this chat
 /// from the device after a confirmation that shows how many there are (#44).
 func sgRemoveKeptDeletedInChatContextItem(context: AccountContext, peerId: EnginePeer.Id, strings: PresentationStrings, controllerInteraction: ChatControllerInteraction) -> ContextMenuItem {
@@ -79,13 +83,13 @@ func sgKeptDeletedMediaIsLocal(message: Message, mediaBox: MediaBox) -> Bool {
 /// not show. Same cut as the chat-list search (`ChatListSearchListPaneNode`): the hits leave the result and its count.
 /// Remote results never contain kept-deleted copies, so a filtered result is never "incomplete".
 func sgFilterHiddenKeptDeletedSearchResults(_ result: SearchMessagesResult) -> SearchMessagesResult {
-    guard result.messages.contains(where: { $0.sgIsKeptDeleted }) else {
+    guard result.messages.contains(where: { $0.sgServerCopyGone }) else {
         return result
     }
     guard !SGSimpleSettings.shared.showDeletedMessages else {
         return result
     }
-    let messages = result.messages.filter { !$0.sgIsKeptDeleted }
+    let messages = result.messages.filter { !$0.sgServerCopyGone }
     let dropped = Int32(result.messages.count - messages.count)
     return SearchMessagesResult(messages: messages, readStates: result.readStates, threadInfo: result.threadInfo, totalCount: max(0, result.totalCount - dropped), completed: result.completed)
 }
@@ -93,9 +97,11 @@ func sgFilterHiddenKeptDeletedSearchResults(_ result: SearchMessagesResult) -> S
 /// openMessage hook: for a kept-deleted message whose media was never downloaded, shows an
 /// "unavailable" toast instead of starting a fetch/gallery that would spin forever. Returns true when handled.
 func sgHandleKeptDeletedMediaOpen(message: Message, context: AccountContext, presentationData: PresentationData, present: (ViewController) -> Void) -> Bool {
-    guard message.sgIsKeptDeleted, !sgKeptDeletedMediaIsLocal(message: message, mediaBox: context.account.postbox.mediaBox) else {
+    guard message.sgServerCopyGone, !sgKeptDeletedMediaIsLocal(message: message, mediaBox: context.account.postbox.mediaBox) else {
         return false
     }
     present(UndoOverlayController(presentationData: presentationData, content: .info(title: nil, text: i18n("Chat.KeptDeleted.MediaUnavailable.Text", presentationData.strings.baseLanguageCode), timeout: nil, customUndoText: nil), elevatedLayout: false, action: { _ in return true }))
     return true
 }
+
+#endif

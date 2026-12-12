@@ -574,7 +574,7 @@ public final class ChatMessageItemImpl: ChatMessageItem, CustomStringConvertible
             } else {
                 // Zenlygram — #61: no Quick Translate for secret-chat (E2E) or copy-protected text, whatever the service.
                 // Zenlygram — a kept-deleted copy is gone from the server: Telegram cannot translate it by ID (only Google, by text).
-                let sgBlocked = self.message.id.peerId.namespace == Namespaces.Peer.SecretChat || self.message.isCopyProtected() || self.associatedData.isCopyProtectionEnabled || (self.message.sgIsKeptDeleted && !sgTranslationUsesGoogle())
+                let sgBlocked = self.message.id.peerId.namespace == Namespaces.Peer.SecretChat || self.message.isCopyProtected() || self.associatedData.isCopyProtectionEnabled || (self.message.sgServerCopyGone && !sgTranslationUsesGoogle())
                 if sgBlocked {
                     needsQuickTranslateButton = false
                 } else {

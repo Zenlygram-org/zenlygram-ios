@@ -5,7 +5,10 @@ import TelegramCore
 import AccountContext
 import TelegramPresentationData
 import SGEntitlement
+// Zenlygram — the Tasks retire / erase effects; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 import SGCustomerSyncCore
 
 /// Zenlygram — the app-side driver of `SGCustomerCoordinatorCore` (design 40 §6.6). It holds no
@@ -370,10 +373,16 @@ final class SGCustomerSyncCoordinator {
             }
         case let .forgetErasedAccount(account):
             SGEntitlement.shared.forgetErasedAccount(accountPeerId: account)
+        #if SG_LITE
+        case .tasksRetire, .tasksErased:
+            // A lite build has no Tasks: nothing to retire or erase.
+            break
+        #else
         case let .tasksRetire(account):
             SGTasksCloudRepository.retireForConsentWithdrawal(accountPeerId: account)
         case let .tasksErased(account):
             SGTasksCloudRepository.purgeAfterAccountErasure(accountPeerId: account)
+        #endif
         case let .deletionReport(account, report):
             self.deletionReports[account] = report
             NotificationCenter.default.post(name: SGCustomerSync.deletionDidChangeNotification, object: nil, userInfo: [SGCustomerSync.accountPeerIdKey: account])

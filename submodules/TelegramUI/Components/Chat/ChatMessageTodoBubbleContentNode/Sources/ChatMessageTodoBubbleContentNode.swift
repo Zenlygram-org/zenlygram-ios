@@ -732,7 +732,7 @@ private final class ChatMessageTodoItemNode: ASDisplayNode {
         
         return { context, presentationData, presentationContext, message, todo, option, completion, translation, constrainedWidth in
             var canMark = false
-            if (todo.flags.contains(.othersCanComplete) || message.author?.id == context.account.peerId), !message.sgIsKeptDeleted { // SG: kept-deleted to-do is read-only — renders like a forwarded list (#116)
+            if (todo.flags.contains(.othersCanComplete) || message.author?.id == context.account.peerId), !message.sgServerCopyGone { // SG: kept-deleted to-do is read-only — renders like a forwarded list (#116)
                 if let _ = message.forwardInfo {
                 } else {
                     canMark = true

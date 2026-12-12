@@ -1,6 +1,10 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+# Zenlygram — the lite build (docs/lite.md) keeps neither deleted nor edited messages: the retention engine
+# (State/SGMessageRetention.swift), its two attributes and their replay, validation, merge and sweeper call sites are
+# `#if !SG_LITE`. A define only: no module, and nothing UIKit (TelegramCore stays shared with Telegram-Mac, rule 7).
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 sgdeps = [
     "//Swiftgram/SGGTranslate:SGGTranslate",
@@ -25,7 +29,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ] + SG_PAYMENTS_COPTS,
+    ] + SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/TelegramApi:TelegramApi",
         "//submodules/MtProtoKit:MtProtoKit",
@@ -51,12 +55,13 @@ swift_library(
 
 # Zenlygram — retained message history on the real Postbox replay path (a temporary on-disk Postbox):
 # the delete / global-id delete / validation / edit capture entrypoints, and in a build that sells
-# (--enablePayments) the same entrypoints under the app-group capture flag.
-#   Make.py test ... --target //submodules/TelegramCore:SGRetainedHistoryCaptureTests [--enablePayments]
+# (--enablePayments) the same entrypoints under the app-group capture flag. A lite build (--zenlygramLite) has no
+# retention engine: the suite there checks that its settings do not exist and that no message is a kept copy.
+#   Make.py test ... --target //submodules/TelegramCore:SGRetainedHistoryCaptureTests [--enablePayments | --zenlygramLite]
 swift_library(
     name = "SGRetainedHistoryCaptureTestsLib",
     testonly = True,
-    copts = SG_PAYMENTS_COPTS,
+    copts = SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     srcs = [
         "Tests/SGRetainedHistoryCaptureTests.swift",
     ],

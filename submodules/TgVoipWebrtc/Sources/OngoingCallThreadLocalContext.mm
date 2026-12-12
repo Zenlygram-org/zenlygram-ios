@@ -139,7 +139,8 @@ public:
 
 class WrappedAudioDeviceModuleIOS : public tgcalls::DefaultWrappedAudioDeviceModule, public webrtc::AudioTransport {
 public:
-    // SG: Zenlygram — local call recording.
+#ifndef SG_LITE
+    // SG: Zenlygram — local call recording (none in a lite build, docs/lite.md: no sink, no tap).
     //
     // This wrapper is the one place that sees BOTH directions of BOTH call kinds: it registers
     // itself as the real iOS ADM's audio callback and fans out to every live call's AudioTransport,
@@ -155,11 +156,13 @@ public:
         kRecordingSinkDirectionLocal = 0,
         kRecordingSinkDirectionRemote = 1
     };
+#endif
 
     WrappedAudioDeviceModuleIOS(webrtc::scoped_refptr<webrtc::AudioDeviceModule> impl) :
     tgcalls::DefaultWrappedAudioDeviceModule(impl) {
     }
 
+#ifndef SG_LITE
     // SG: Zenlygram — install or remove the recording tap. At most one at a time. Guarded by the
     // same mutex the callbacks below hold, so the swap can never race an in-flight invocation.
     void setRecordingSink(std::shared_ptr<RecordingSink> sink) {
@@ -167,6 +170,7 @@ public:
         _recordingSink = sink;
         _mutex.Unlock();
     }
+#endif
 
     virtual ~WrappedAudioDeviceModuleIOS() {
         ActualStop();
@@ -529,10 +533,12 @@ public:
                 );
             }
         }
+#ifndef SG_LITE
         // SG: Zenlygram — call recording. Raw captured microphone, before WebRTC's software APM.
         if (_recordingSink) {
             (*_recordingSink)(kRecordingSinkDirectionLocal, (const int16_t *)audioSamples, nSamples * nChannels, nChannels, samplesPerSec);
         }
+#endif
         _mutex.Unlock();
         return 0;
     }
@@ -568,11 +574,13 @@ public:
                 );
             }
         }
+#ifndef SG_LITE
         // SG: Zenlygram — call recording. WebRTC picks one of the two overloads at build time, so
         // both have to be tapped or recording silently produces an empty microphone track.
         if (_recordingSink) {
             (*_recordingSink)(kRecordingSinkDirectionLocal, (const int16_t *)audioSamples, nSamples * nChannels, nChannels, samplesPerSec);
         }
+#endif
         _mutex.Unlock();
         return 0;
     }
@@ -652,6 +660,7 @@ public:
             nSamplesOut = 0;
         }
         
+#ifndef SG_LITE
         // SG: Zenlygram — call recording. Tapped AFTER the fan-out, where audioSamples finally holds
         // the mixed buffer; reading it any earlier gives uninitialised memory. Note this is the mix
         // of every simultaneously active call — there is no per-call separation at this layer.
@@ -666,6 +675,7 @@ public:
             }
             (*_recordingSink)(kRecordingSinkDirectionRemote, (const int16_t *)audioSamples, tapSampleCount, nChannels, samplesPerSec);
         }
+#endif
         
         _mutex.Unlock();
         
@@ -746,8 +756,10 @@ private:
     std::vector<std::pair<webrtc::AudioTransport *, bool>> _audioTransports;
     webrtc::Mutex _mutex;
     std::vector<int16_t> _mixAudioSamples;
+#ifndef SG_LITE
     // SG: Zenlygram — call recording tap; null unless a recording is running.
     std::shared_ptr<RecordingSink> _recordingSink;
+#endif
 };
 
 class WrappedChildAudioDeviceModule : public tgcalls::DefaultWrappedAudioDeviceModule {
@@ -859,7 +871,8 @@ private:
     });
 }
 
-// MARK: Zenlygram — local call recording.
+#ifndef SG_LITE
+// MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
 //
 // Installs the tap on the shared audio device, forwarding through `perform(...)` exactly as
 // -setTone: above does, because the device lives on the tgcalls worker thread. The returned
@@ -886,6 +899,7 @@ private:
         });
     }];
 }
+#endif
 
 - (std::shared_ptr<tgcalls::ThreadLocalObject<tgcalls::SharedAudioDeviceModule>>)getAudioDeviceModule {
     return _audioDeviceModule;

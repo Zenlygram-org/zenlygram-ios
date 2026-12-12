@@ -1,7 +1,10 @@
 import Foundation
 import SGAppGroupIdentifier
 import SGLogging
+#if !SG_LITE
+// Zenlygram — the settings migration below; a lite build (docs/lite.md) links no SGProtectedStore.
 import SGProtectedStore
+#endif
 
 let APP_GROUP_IDENTIFIER = sgAppGroupIdentifier()
 
@@ -24,7 +27,10 @@ public class SGSimpleSettings {
     private init() {
         // Zenlygram — M0 / M6 (audit batch 3, #49): move the settings the app extensions read (Secret Vault flags,
         // kept-deleted messages and edit history rules) to the app-group suite before any wrapper below caches a value.
+        // A lite build (docs/lite.md) has none of them and does not link the migration's module (SGProtectedStore).
+        #if !SG_LITE
         SGSharedDefaultsMigration.runIfNeeded()
+        #endif
         setDefaultValues()
         migrate()
         preCacheValues()
@@ -94,6 +100,10 @@ public class SGSimpleSettings {
         // These features keep copies of messages OTHER people deleted, on this device, so
         // `appstore/privacy-policy.html` and the store metadata state that they are on by default
         // and how to turn them off.
+        //
+        // A lite build keeps neither deleted nor edited messages (docs/lite.md): it has neither switch, so nothing to
+        // turn on.
+        #if !SG_LITE
         let captureDefaultsMigrationKey = "migrated_captureDefaultsOnV1"
         if let groupUserDefaults = UserDefaults(suiteName: APP_GROUP_IDENTIFIER) {
             if !groupUserDefaults.bool(forKey: captureDefaultsMigrationKey) {
@@ -111,6 +121,7 @@ public class SGSimpleSettings {
         } else {
             SGLogger.shared.log("SGSimpleSettings", "Unable to apply capture defaults. Shared UserDefaults suite is not available for '\(APP_GROUP_IDENTIFIER)'.")
         }
+        #endif
     }
 
     private func preCacheValues() {
@@ -220,9 +231,12 @@ public class SGSimpleSettings {
         #if DEBUG
         case legacyNotificationsFix
         #endif
+        // Zenlygram — the Secret Vault's keys: a lite build has no Secret Vault (docs/lite.md).
+        #if !SG_LITE
         case secretVaultEnabled
         case secretVaultPeerIds
         case secretVaultMutedPeerIds
+        #endif
         case transcriptionBackend
         case translationBackend
         case wideTabBar
@@ -240,11 +254,17 @@ public class SGSimpleSettings {
         case autoDownloadDisabled
         case autoAcceptRequests
         case showViewFirstMessage
+        // MARK: Zenlygram — the kept deleted messages and the edit history: a lite build has neither (docs/lite.md).
+        #if !SG_LITE
         case showDeletedMessages
+        #endif
+        #if !SG_LITE
         // MARK: Zenlygram — the Secret Vault page's "Hide Calls from Phone Recents" switch.
         case hideCallsFromRecents
+        #endif
         case newBadgeFirstSeen
         case newBadgeInteracted
+        #if !SG_LITE
         case deletedMessagesRegistry
         case deletedMessagesLastSweep
         case editHistoryEnabled
@@ -254,10 +274,13 @@ public class SGSimpleSettings {
         // MARK: Zenlygram — the entitlement's retained-history capture flag: a build that sells only.
         case editHistoryCaptureBlocked
         #endif
-        // MARK: Zenlygram — local call recording (SGCallRecording).
+        #endif
+        // MARK: Zenlygram — local call recording (SGCallRecording): a lite build has none (docs/lite.md).
+        #if !SG_LITE
         case callRecordingConsentAccepted
         case callRecordingNotifyOtherParty
         case callRecordingSendToSavedMessages
+        #endif
         #if SG_APP_UPDATE_DEBUG_OVERRIDE
         // MARK: Zenlygram — QA override of the app-update decision (update_policy_spec §4h): debug builds of a
         // non-store configuration only (Swiftgram/SGAppUpdate/debug_override.bzl).
@@ -315,7 +338,8 @@ public class SGSimpleSettings {
         // Make sure to update TranslationConfiguration
     }
     
-    public static let defaultValues: [String: Any] = [
+    public static let defaultValues: [String: Any] = {
+        var values: [String: Any] = [
         Keys.hidePhoneInSettings.rawValue: true,
         Keys.showTabNames.rawValue: true,
         Keys.startTelescopeWithRearCam.rawValue: false,
@@ -372,8 +396,6 @@ public class SGSimpleSettings {
         Keys.secondsInMessages.rawValue: false,
         Keys.confirmCalls.rawValue: true,
         Keys.videoPIPSwipeDirection.rawValue: VideoPIPSwipeDirection.up.rawValue,
-        Keys.secretVaultPeerIds.rawValue: [],
-        Keys.secretVaultMutedPeerIds.rawValue: [],
         Keys.transcriptionBackend.rawValue: TranscriptionBackend.default.rawValue,
         Keys.translationBackend.rawValue: TranslationBackend.default.rawValue,
         Keys.wideTabBar.rawValue: false,
@@ -393,28 +415,45 @@ public class SGSimpleSettings {
         Keys.showViewFirstMessage.rawValue: false,
         Keys.newBadgeFirstSeen.rawValue: [:],
         Keys.newBadgeInteracted.rawValue: [:],
+        ]
         // MARK: Zenlygram — call recording. Consent OFF: recording never happens without the one-time
         // consent screen. The "tell the other party" notice is ON by default (Guideline 2.5.14: a clear
-        // indication while recording); the user may turn it off.
-        Keys.callRecordingConsentAccepted.rawValue: false,
-        Keys.callRecordingNotifyOtherParty.rawValue: true,
+        // indication while recording); the user may turn it off. A lite build has no call recording (docs/lite.md).
+        #if !SG_LITE
+        values[Keys.callRecordingConsentAccepted.rawValue] = false
+        values[Keys.callRecordingNotifyOtherParty.rawValue] = true
         // OFF: nothing is uploaded until the user turns this on and reads what turning it on means.
-        Keys.callRecordingSendToSavedMessages.rawValue: false,
+        values[Keys.callRecordingSendToSavedMessages.rawValue] = false
+        #endif
+        // Zenlygram — the Secret Vault's keys: a lite build has no Secret Vault (docs/lite.md).
+        #if !SG_LITE
+        values[Keys.secretVaultPeerIds.rawValue] = [] as [String]
+        values[Keys.secretVaultMutedPeerIds.rawValue] = [] as [String]
         // MARK: Zenlygram — OFF: every call goes into the Phone app's Recents, as in Telegram, until the user
         // turns "Hide Calls from Phone Recents" on (Secret Vault page). The vault itself never changes Recents.
-        Keys.hideCallsFromRecents.rawValue: false
-    ]
+        values[Keys.hideCallsFromRecents.rawValue] = false
+        #endif
+        return values
+    }()
     
-    public static let groupDefaultValues: [String: Any] = [
+    public static let groupDefaultValues: [String: Any] = {
+        var values: [String: Any] = [
         Keys.showRepostToStoryV2.rawValue: true,
-        // Zenlygram — shared with the app extensions (audit batch 3): Secret Vault flags, kept-deleted messages.
-        Keys.secretVaultEnabled.rawValue: false,
+        ]
         // Zenlygram — ON by default (2026-09-24). The migration in `migrate()` also persists it,
         // because an extension that never builds `SGSimpleSettings.shared` never installs this
-        // registration domain.
-        Keys.showDeletedMessages.rawValue: true,
-        Keys.editHistoryEnabled.rawValue: true,
-    ]
+        // registration domain. A lite build keeps neither deleted nor edited messages (docs/lite.md).
+        #if !SG_LITE
+        values[Keys.showDeletedMessages.rawValue] = true
+        values[Keys.editHistoryEnabled.rawValue] = true
+        #endif
+        // Zenlygram — shared with the app extensions (audit batch 3): the Secret Vault flag (the kept-deleted
+        // messages above too). A lite build has no Secret Vault (docs/lite.md).
+        #if !SG_LITE
+        values[Keys.secretVaultEnabled.rawValue] = false
+        #endif
+        return values
+    }()
     
     @UserDefault(key: Keys.hidePhoneInSettings.rawValue)
     public var hidePhoneInSettings: Bool
@@ -632,7 +671,8 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.sendRoundVideoFromGallery.rawValue)
     public var sendRoundVideoFromGallery: Bool
 
-    // MARK: Zenlygram — local call recording.
+    #if !SG_LITE
+    // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
     //
     // One-time consent for recording a call.
     // Apple guideline 2.5.14 requires explicit consent before an app makes a record of user
@@ -652,6 +692,7 @@ public class SGSimpleSettings {
     // encrypted. The switch's description says exactly that.
     @UserDefault(key: Keys.callRecordingSendToSavedMessages.rawValue)
     public var callRecordingSendToSavedMessages: Bool
+    #endif
 
     #if SG_APP_UPDATE_DEBUG_OVERRIDE
     // MARK: Zenlygram — QA override of the app-update DECISION (update_policy_spec §4h).
@@ -684,7 +725,9 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.showViewFirstMessage.rawValue)
     public var showViewFirstMessage: Bool
 
-    // Zenlygram — in the app-group suite (audit #49): the Share / Notification Service extensions honour it too.
+    #if !SG_LITE
+    // Zenlygram — in the app-group suite (audit #49): the Share / Notification Service extensions honour it too. A lite
+    // build keeps no deleted message (docs/lite.md): no such switch.
     @UserDefault(key: Keys.showDeletedMessages.rawValue, userDefaults: UserDefaults(suiteName: APP_GROUP_IDENTIFIER) ?? .standard)
     private var cachedShowDeletedMessages: Bool
 
@@ -692,7 +735,7 @@ public class SGSimpleSettings {
     /// uncached, so a toggle in the app applies to them without a relaunch.
     public var showDeletedMessages: Bool {
         get {
-            if SGProtectedStore.isAppExtension {
+            if SGSharedDefaultsMigration.isAppExtension {
                 return SGSimpleSettings.sharedGroupDefaults.bool(forKey: Keys.showDeletedMessages.rawValue)
             }
             return self.cachedShowDeletedMessages
@@ -701,11 +744,14 @@ public class SGSimpleSettings {
             self.cachedShowDeletedMessages = newValue
         }
     }
+    #endif
 
+    #if !SG_LITE
     // Zenlygram — "Hide Calls from Phone Recents" (Settings ▸ Zenlygram ▸ Secret Vault, its own switch, default
     // OFF): while on, the CallKit provider adds no call of this app to the Phone app's Recents — every call, not
     // only vault chats. Main app only (the provider lives there). Setting it posts
-    // `hideCallsFromRecentsDidChangeNotification`, so the provider follows the switch without a relaunch.
+    // `hideCallsFromRecentsDidChangeNotification`, so the provider follows the switch without a relaunch. A lite
+    // build has no Secret Vault page and no such switch (docs/lite.md), so every call goes into Recents.
     @UserDefault(key: Keys.hideCallsFromRecents.rawValue)
     private var storedHideCallsFromRecents: Bool
 
@@ -730,6 +776,7 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.secretVaultMutedPeerIds.rawValue)
     public var secretVaultMutedPeerIds: [String]
+    #endif
 
     @UserDefault(key: Keys.transcriptionBackend.rawValue)
     public var transcriptionBackend: String
@@ -743,7 +790,9 @@ public class SGSimpleSettings {
     @UserDefault(key: Keys.tabBarSearchEnabled.rawValue)
     public var tabBarSearchEnabled: Bool
 
-    // MARK: Kept-deleted messages and edit history retention (Batch 6)
+    // MARK: Kept-deleted messages and edit history retention (Batch 6). A lite build keeps neither (docs/lite.md): none
+    // of this block, down to the end of the class, is compiled there.
+    #if !SG_LITE
     // The retention registry is the account Postbox itself: kept-deleted stamps and edit-history revisions
     // are indexed by Postbox (SGTimestampBasedMessageAttributesTable) and swept by TelegramCore
     // (State/SGMessageRetention.swift). It replaces the UserDefaults registry (#91), including Batch 3's
@@ -932,7 +981,7 @@ public class SGSimpleSettings {
 
     private func filterLegacyRetentionState(keepAccount: (String) -> Bool) {
         // Main app only: the group-suite keys are shared with the extensions, which have nothing to migrate.
-        if SGProtectedStore.isAppExtension {
+        if SGSharedDefaultsMigration.isAppExtension {
             return
         }
         self.deletedMessagesRetentionLock.lock()
@@ -969,6 +1018,7 @@ public class SGSimpleSettings {
             }
         }
     }
+    #endif
 }
 
 extension SGSimpleSettings {

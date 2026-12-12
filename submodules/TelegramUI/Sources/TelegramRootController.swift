@@ -1,9 +1,15 @@
 import SGSimpleSettings
+// Zenlygram — the Tasks tab; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 #if SG_LENTA
 import SGFeedUI
 #endif
+// Zenlygram — the tab-level screen views of the usage statistics; a lite build sends no statistics (docs/lite.md).
+#if !SG_LITE
 import SGCustomerSyncCore
+#endif
 import Foundation
 import UIKit
 import Display
@@ -86,8 +92,11 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
     public var callListController: CallListController?
     public var chatListController: ChatListController?
     // Zenlygram — the Tasks tab (between Chats and Settings); created on first show and retained so
-    // tab-visibility rebuilds reuse the same instance. Hiding it only removes it from the tab bar.
+    // tab-visibility rebuilds reuse the same instance. Hiding it only removes it from the tab bar. A lite build
+    // has no Tasks tab.
+    #if !SG_LITE
     private var tasksController: ViewController?
+    #endif
     #if SG_LENTA
     // Zenlygram — the Lenta tab (right after Chats), created on first show and retained like Tasks.
     // Its visibility is pushed by AuthorizedApplicationContext (stored choice + availability rule).
@@ -214,7 +223,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         super.containerLayoutUpdated(layout, transition: transition)
     }
     
-    public func addRootControllers(hidePhoneInSettings: Bool, showContactsTab: Bool, showCallsTab: Bool, showTasksTab: Bool) {
+    /// `tabSettings`: the stored tab choices (Settings ▸ Zenlygram ▸ Tab Bar) the tab bar is built from.
+    public func addRootControllers(hidePhoneInSettings: Bool, tabSettings: CallListSettings) {
         let tabBarController = TabBarControllerImpl(theme: self.presentationData.theme, strings: self.presentationData.strings)
         tabBarController.navigationPresentation = .master
         let chatListController = self.context.sharedContext.makeChatListController(context: self.context, location: .chatList(groupId: .root), controlsHistoryPreload: true, hideNetworkActivityStatus: false, previewing: false, enableDebugActions: !GlobalExperimentalSettings.isAppStoreBuild)
@@ -256,7 +266,9 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         
         // MARK: Swiftgram
         // Settings is selected when restored on account switch; otherwise Chats, looked up by identity.
-        let (tabs, controllers) = self.visibleRootTabControllers(showContactsTab: showContactsTab, showCallsTab: showCallsTab, showTasksTab: showTasksTab)
+        let (tabs, controllers) = self.visibleRootTabControllers(tabSettings: tabSettings)
+        // A lite build sends no usage statistics (docs/lite.md): no screen views.
+        #if !SG_LITE
         // Zenlygram — tab-level screen views (design 40 §10.2), attributed to THIS root's account. Tasks reports its
         // own `tasks.board`.
         let accountPeerId = self.context.account.peerId.toInt64()
@@ -274,8 +286,10 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
                 screen = .tgCalls
             case .settings:
                 screen = .tgSettings
+            #if !SG_LITE
             case .tasks:
                 return
+            #endif
             #if SG_LENTA
             case .lenta:
                 return
@@ -283,6 +297,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             }
             SGAnalytics.screen(screen, accountPeerId: accountPeerId)
         }
+        #endif
         tabBarController.setControllers(controllers, selectedIndex: rootTabSelectionIndex(previouslySelected: restoreSettignsController != nil ? .settings : .chats, in: tabs))
         
         self.rootTabController = tabBarController
@@ -300,11 +315,11 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             return
         }
         let currentTabs = rootTabController.controllers.compactMap { self.rootTab(for: $0) }
-        self.updateRootControllers(showContactsTab: currentTabs.contains(.contacts), showCallsTab: currentTabs.contains(.calls), showTasksTab: currentTabs.contains(.tasks))
+        self.updateRootControllers(tabSettings: CallListSettings(showContactsTab: currentTabs.contains(.contacts), showTab: currentTabs.contains(.calls), showTasksTab: currentTabs.contains(.tasks)))
     }
     #endif
     
-    public func updateRootControllers(showContactsTab: Bool, showCallsTab: Bool, showTasksTab: Bool) {
+    public func updateRootControllers(tabSettings: CallListSettings) {
         guard let rootTabController = self.rootTabController as? TabBarControllerImpl else {
             return
         }
@@ -315,17 +330,17 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         if rootTabController.controllers.indices.contains(rootTabController.selectedIndex) {
             previouslySelectedTab = self.rootTab(for: rootTabController.controllers[rootTabController.selectedIndex])
         }
-        let (tabs, controllers) = self.visibleRootTabControllers(showContactsTab: showContactsTab, showCallsTab: showCallsTab, showTasksTab: showTasksTab)
+        let (tabs, controllers) = self.visibleRootTabControllers(tabSettings: tabSettings)
         rootTabController.setControllers(controllers, selectedIndex: rootTabSelectionIndex(previouslySelected: previouslySelectedTab, in: tabs))
     }
     
-    private func visibleRootTabControllers(showContactsTab: Bool, showCallsTab: Bool, showTasksTab: Bool) -> (tabs: [RootTab], controllers: [ViewController]) {
+    private func visibleRootTabControllers(tabSettings: CallListSettings) -> (tabs: [RootTab], controllers: [ViewController]) {
         var tabs: [RootTab] = []
         var controllers: [ViewController] = []
         #if SG_LENTA
-        let visibleTabs = visibleRootTabs(showContactsTab: showContactsTab, showCallsTab: showCallsTab, showTasksTab: showTasksTab, showLentaTab: self.showLentaTab)
+        let visibleTabs = visibleRootTabs(showContactsTab: tabSettings.showContactsTab, showCallsTab: tabSettings.showTab, showTasksTab: tabSettings.showTasksTab, showLentaTab: self.showLentaTab)
         #else
-        let visibleTabs = visibleRootTabs(showContactsTab: showContactsTab, showCallsTab: showCallsTab, showTasksTab: showTasksTab)
+        let visibleTabs = tabSettings.visibleRootTabs
         #endif
         for tab in visibleTabs {
             if let controller = self.rootTabControllerInstance(for: tab) {
@@ -353,6 +368,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             self.lentaController = lentaController
             return lentaController
         #endif
+        #if !SG_LITE
         case .tasks:
             if let tasksController = self.tasksController {
                 return tasksController
@@ -360,6 +376,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             let tasksController = tasksTabController(context: self.context)
             self.tasksController = tasksController
             return tasksController
+        #endif
         case .settings:
             return self.accountSettingsController
         }
@@ -371,14 +388,17 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             return .lenta
         }
         #endif
+        #if !SG_LITE
+        if let tasksController = self.tasksController, controller === tasksController {
+            return .tasks
+        }
+        #endif
         if controller === self.contactsController {
             return .contacts
         } else if controller === self.callListController {
             return .calls
         } else if controller === self.chatListController {
             return .chats
-        } else if controller === self.tasksController {
-            return .tasks
         } else if controller === self.accountSettingsController {
             return .settings
         } else {

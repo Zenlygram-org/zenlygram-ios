@@ -4,7 +4,9 @@ import AsyncDisplayKit
 import Display
 import SwiftSignalKit
 import TelegramCore
+#if !SG_LITE
 import SGSecretVault
+#endif
 import TelegramPresentationData
 import TelegramUIPreferences
 import MergeLists
@@ -467,10 +469,12 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                         if existingPeerIds.contains(peer.id) {
                             continue
                         }
+                        #if !SG_LITE
                         // Secret Vault: keep vaulted peers out of contact search results.
                         if SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: context.account.peerId) { // SG: Secret Vault — keyed (#19)
                             continue
                         }
+                        #endif
                         
                         if case let .user(user) = peer {
                             if requirePhoneNumbers {
@@ -509,10 +513,12 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                             } else {
                                 continue
                             }
+                            #if !SG_LITE
                             // SG: Secret Vault — server results must not re-add a vault peer the local pass dropped.
                             if SecretVaultManager.shared.shouldHide(peer.peer.id, accountPeerId: context.account.peerId) {
                                 continue
                             }
+                            #endif
 
                             if case let .user(user) = peer.peer {
                                 if requirePhoneNumbers {
@@ -554,10 +560,12 @@ public final class ContactsSearchContainerNode: SearchDisplayControllerContentNo
                             } else {
                                 continue
                             }
+                            #if !SG_LITE
                             // SG: Secret Vault — likewise for global server results.
                             if SecretVaultManager.shared.shouldHide(peer.peer.id, accountPeerId: context.account.peerId) {
                                 continue
                             }
+                            #endif
 
                             if case let .user(user) = peer.peer, requirePhoneNumbers {
                                 let phone = user.phone ?? ""

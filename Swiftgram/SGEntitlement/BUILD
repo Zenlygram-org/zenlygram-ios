@@ -9,7 +9,9 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 # --//Telegram:enablePayments or --//Telegram:enableLenta). A build that sells nothing makes no decision:
 # it keeps the linked session (bind, rotation without a push token, logout) and the app-update policy,
 # and carries none of that code. The test libraries take the same define, so each suite is compiled for
-# the module it links: the purchase suites only with payments, the rest in both.
+# the module it links: the purchase suites only with payments, the rest in both. A lite build (docs/lite.md) talks to
+# no Zenlygram server and does not build this package: every dependent lists it in `sg_unless_lite([...])`, and its
+# suites run in a full build only (a lite SGConfig has none of the keys they read).
 SG_PAYMENTS_COPTS = select({
     "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
     "//conditions:default": [],

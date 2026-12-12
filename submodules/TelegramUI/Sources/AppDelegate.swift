@@ -4,14 +4,26 @@ import SGLogging
 import SGSimpleSettings
 import SGAutoAccept
 import SGAccountCleanup
+// Zenlygram — call recordings sent to Saved Messages; a lite build has no call recording (docs/lite.md).
+#if !SG_LITE
 import SGCallRecordingDelivery
+#endif
+// Zenlygram — the entitlement, the customer-data pipeline and the app-update policy talk to Zenlygram's server; a lite
+// build talks to none (docs/lite.md).
+#if !SG_LITE
 import SGEntitlement
+#endif
 #if SG_LENTA
 import SGFeedUI
 #endif
+#if !SG_LITE
 import SGCustomerSync
 import SGAppUpdateUI
+#endif
+// Zenlygram — the Tasks sync; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 import UIKit
 import SwiftSignalKit
 import Display
@@ -278,6 +290,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     private var contextValue: AuthorizedApplicationContext?
 
+    // A lite build has no app-update policy (docs/lite.md), so no presenter to resolve a shared context for.
+    #if !SG_LITE
     /// Zenlygram — the shared context whichever root holds it, for the app-update presenter's closures
     /// (update_policy_spec §4f–g): resolved when a closure runs, never when the environment is installed.
     /// `sgSharedContextValue` covers the FIRST FRAME of a cold launch: the block is presented from
@@ -295,6 +309,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     /// The shared context as soon as an account context is built over it (`SharedApplicationContext`
     /// keeps it alive for the app's lifetime).
     private weak var sgSharedContextValue: SharedAccountContextImpl?
+    #endif
     private let context = Promise<AuthorizedApplicationContext?>()
     private let contextDisposable = MetaDisposable()
     
@@ -445,7 +460,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         precondition(!testIsLaunched)
         testIsLaunched = true
+        #if !SG_LITE
         SGCallRecordingDelivery.installUploadGate()
+        #endif
         
         let _ = voipTokenPromise.get().start(next: { token in
             self.voipDeviceToken.set(.single(token))
@@ -654,6 +671,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         let appVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "unknown"
 
+        // A lite build has no entitlement (docs/lite.md): no transport to configure.
+        #if !SG_LITE
         // MARK: Zenlygram — the entitlement's transport configuration. This performs no I/O and no
         // network call (it only builds a URLSession configuration and reads SG_CONFIG), so it is safe
         // here on the launch critical path. The first network call is scheduled by `prewarm()` below,
@@ -664,6 +683,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             // Zenlygram — the generic model ("iPhone"), never the user-assigned device name (design 40 §9.2).
             deviceName: UIDevice.current.model
         )
+        #endif
 
         let baseAppBundleId = Bundle.main.bundleIdentifier!
         let appGroupName = "group.\(baseAppBundleId)"
@@ -672,6 +692,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
 
+        // A lite build has no app-update policy (docs/lite.md): no "Update required" block, no reminder.
+        #if !SG_LITE
         // MARK: Zenlygram — the app-update presenter (update_policy_spec §4e–h): what it needs from the app,
         // installed before any root exists, so the first frame already knows the QA override. No I/O here; the
         // shared context is resolved when a closure runs.
@@ -707,6 +729,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 return (self?.mainWindow.viewController as? NavigationController) === root
             }
         ))
+        #endif
         let signatureDict = BuildConfigExtra.signatureDict()
         
         let apiId: Int32 = buildConfig.apiId
@@ -1433,13 +1456,20 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             SGFeedAccountLifecycle.start(sharedContext: sharedApplicationContext.sharedContext)
             #endif
             SGAccountCleanup.start(sharedContext: sharedApplicationContext.sharedContext) // SG: logout cleanup of fork state (#96)
+            // A lite build has no customer-data pipeline: no consent, upload or usage statistics (docs/lite.md).
+            #if !SG_LITE
             SGCustomerSync.shared.start(sharedContext: sharedApplicationContext.sharedContext) // design 40 (I-3): gate published before Tasks reads it
+            #endif
+            #if !SG_LITE
             SGTasksSyncCoordinator.shared.start(sharedContext: sharedApplicationContext.sharedContext) // design 30 (TR4-I3)
+            #endif
+            #if !SG_LITE
             // Zenlygram — call recordings queued for Saved Messages: the message itself is already
             // in Postbox and is retried by the pending-message manager on its own, but the local
             // file may only be deleted once the server has acknowledged it, and nothing observes
             // that unless this is running.
             SGCallRecordingDelivery.start(sharedContext: sharedApplicationContext.sharedContext)
+            #endif
         })
 
         // MARK: Swiftgram — Auto-Accept join requests: run the proactive monitor for the primary account.
@@ -1496,10 +1526,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             |> deliverOnMainQueue
             |> map { accountAndSettings -> AuthorizedApplicationContext? in
                 return accountAndSettings.flatMap { context, callListSettings -> AuthorizedApplicationContext in
+                    #if !SG_LITE
                     // Zenlygram — before the context's init attaches the app-update block (its first frame reads the
                     // in-app language and theme through `sgAppUpdateSharedContext`).
                     self.sgSharedContextValue = sharedApplicationContext.sharedContext
-                    let applicationContext = AuthorizedApplicationContext(sharedApplicationContext: sharedApplicationContext, mainWindow: self.mainWindow, context: context as! AccountContextImpl, accountManager: sharedApplicationContext.sharedContext.accountManager, showContactsTab: callListSettings.showContactsTab, showCallsTab: callListSettings.showTab, showTasksTab: callListSettings.showTasksTab, reinitializedNotificationSettings: {
+                    #endif
+                    let applicationContext = AuthorizedApplicationContext(sharedApplicationContext: sharedApplicationContext, mainWindow: self.mainWindow, context: context as! AccountContextImpl, accountManager: sharedApplicationContext.sharedContext.accountManager, tabSettings: callListSettings, reinitializedNotificationSettings: {
                         let _ = (self.context.get()
                         |> take(1)
                         |> deliverOnMainQueue).start(next: { context in
@@ -1509,7 +1541,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                         })
                     })
                     #if SG_LENTA
-                    // Zenlygram — the Lenta tab next to showTasksTab, from the same settings snapshot.
+                    // Zenlygram — the Lenta tab next to the other tabs, from the same settings snapshot.
                     applicationContext.applyInitialLentaTabPreference(callListSettings._showLentaTab)
                     #endif
                     return applicationContext
@@ -1609,10 +1641,12 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
                     self.mainWindow.debugAction = nil
                     self.mainWindow.viewController = context.rootController
+                    #if !SG_LITE
                     // MARK: Zenlygram — this root is on screen now (update_policy_spec §4e–g): the previous account's
                     // root drops its "Update required" block with it, and the one "Update available" reminder of a
                     // launch is measured from here, never from a root the window did not show yet.
                     SGAppUpdate.shared.rootDidAppear(context.rootController)
+                    #endif
                     
                     if firstTime {
                         let layer = context.rootController.view.layer
@@ -1633,11 +1667,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     
                     self.resetIntentsIfNeeded(context: context.context)
                     
+                    #if !SG_LITE
                     // MARK: Zenlygram — `prewarm()` computes the first entitlement decision on a
                     // utility queue and only then, after the first idle window (8 s), schedules the
                     // first network call — nothing about the entitlement is on the launch critical
-                    // path, and no gate ever waits for it (invariant I1).
+                    // path, and no gate ever waits for it (invariant I1). A lite build has no entitlement
+                    // and makes no such call (docs/lite.md).
                     SGEntitlement.shared.prewarm()
+                    #endif
 
                 }))
             } else {
@@ -1702,12 +1739,16 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                 |> take(1)
                 |> deliverOnMainQueue).start(next: { _ in
                     progressDisposable.dispose()
+                    #if !SG_LITE
                     // MARK: Zenlygram — a known-blocked install shows the "Update required" block over the login
                     // from its first frame (update_policy_spec §4e): decided synchronously from the stored policy and
                     // presented as a global overlay of this root before the root goes on screen.
                     let _ = SGAppUpdate.shared.attachRoot(context.rootController, kind: .unauthorized)
+                    #endif
                     self.mainWindow.present(context.rootController, on: .root)
+                    #if !SG_LITE
                     SGAppUpdate.shared.rootDidAppear(context.rootController)
+                    #endif
                 }))
             } else {
                 authContextReadyDisposable.set(nil)
@@ -2840,7 +2881,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     private func openUrl(url: URL) {
+        #if !SG_LITE
         SGAppUpdate.shared.noteExternalActivation() // Zenlygram — a deep link is not an idle activation (update_policy_spec §4g)
+        #endif
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> mapToSignal { sharedApplicationContext -> Signal<(SharedAccountContextImpl, AuthorizedApplicationContext?, UnauthorizedApplicationContext?), NoError> in
@@ -2894,7 +2937,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        #if !SG_LITE
         SGAppUpdate.shared.noteExternalActivation() // Zenlygram — a user activity (universal link, Siri, Spotlight) is not an idle activation (update_policy_spec §4g)
+        #endif
         if #available(iOS 10.0, *) {
             var startCallContacts: [INPerson]?
             var isVideo = false
@@ -3063,7 +3108,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     @available(iOS 9.0, *)
     func application(_ application: UIApplication, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        #if !SG_LITE
         SGAppUpdate.shared.noteExternalActivation() // Zenlygram — a shortcut is not an idle activation (update_policy_spec §4g)
+        #endif
         let _ = (self.sharedContextPromise.get()
         |> take(1)
         |> deliverOnMainQueue).start(next: { sharedContext in
@@ -3133,6 +3180,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         self.openChatWhenReadyDisposable.set((signal
         |> deliverOnMainQueue).start(next: { context in
+            #if !SG_LITE
             // SG: Secret Vault — a call started from outside the app (Phone Recents call-back, Contacts, Siri
             // INStartCallIntent) to a chat hidden in this account's closed vault asks for the vault PIN before the
             // call screen names the contact.
@@ -3141,6 +3189,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
             }) {
                 return
             }
+            #endif
             context.startCall(peerId: peerId, isVideo: isVideo)
         }))
     }
@@ -3230,7 +3279,9 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+        #if !SG_LITE
         SGAppUpdate.shared.noteExternalActivation() // Zenlygram — a notification tap is not an idle activation (update_policy_spec §4g)
+        #endif
         #if SG_LENTA
         // Zenlygram — a tapped Lenta push (BIL-07): switch to the Telegram account whose Lenta user id is
         // `lenta.account` and open its Activity; an unknown `v` or account opens only the Lenta tab.

@@ -8,7 +8,8 @@ load("@build_configuration//:variables.bzl", "telegram_is_appstore_build")
 # not say `is_appstore_build` (the same value `BuildConfig.isAppStoreBuild` / `GlobalExperimentalSettings
 # .isAppStoreBuild` carry at run time). A release build (`-c opt`: release_arm64, release_sim_arm64) and an App Store
 # build therefore have none of it, not even the key's name. The runtime guard (`resolve(raw:isAppStoreBuild:)`)
-# stays as the belt.
+# stays as the belt. A lite build (//Telegram:zenlygramLite, docs/lite.md) has no app-update policy, so none of it in
+# any compilation mode: both config_settings require the lite flag off.
 SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS = [] if telegram_is_appstore_build == "true" else select({
     "//Swiftgram/SGAppUpdate:debug_compilation_mode": ["-DSG_APP_UPDATE_DEBUG_OVERRIDE"],
     "//Swiftgram/SGAppUpdate:fastbuild_compilation_mode": ["-DSG_APP_UPDATE_DEBUG_OVERRIDE"],

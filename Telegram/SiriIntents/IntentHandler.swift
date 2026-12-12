@@ -10,17 +10,23 @@ import AppLockState
 import UIKit
 import GeneratedSources
 import WidgetItems
+#if !SG_LITE
 // Zenlygram — Secret Vault / Chat Lock state shared with the app (audit batch 3).
 import SGProtectedStore
+#endif
 
 private var accountCache: Account?
 
 // Zenlygram — Secret Vault / Chat Lock (audit batch 3): verdicts for Siri, Shortcuts and the widget picker.
 // `accountPeerId == nil` (no account at hand) checks every account. `.unknown` means protection is configured but the
-// shared state is unreadable right now and is treated like `.vaulted` (fail closed).
+// shared state is unreadable right now and is treated like `.vaulted` (fail closed). A lite build has neither a Secret
+// Vault nor Chat Lock (docs/lite.md): no chat is hidden or protected, so Siri treats every chat as Telegram does.
 
 /// Vaulted (or unknown): never offered, resolved, read out or acted on. Locked chats stay reachable.
 func sgIntentsHidesPeer(_ peerId: PeerId, accountPeerId: PeerId?) -> Bool {
+    #if SG_LITE
+    return false
+    #else
     let protection: SGPeerProtection
     if let accountPeerId {
         protection = SGProtectedStore.shared.protection(peerId: peerId.toInt64(), accountPeerId: accountPeerId.toInt64())
@@ -28,11 +34,16 @@ func sgIntentsHidesPeer(_ peerId: PeerId, accountPeerId: PeerId?) -> Bool {
         protection = SGProtectedStore.shared.deviceProtection(peerId: peerId.toInt64())
     }
     return protection == .vaulted || protection == .unknown
+    #endif
 }
 
 /// Locked, vaulted or unknown: its messages are never read out or marked read by Siri.
 func sgIntentsProtectsContent(_ peerId: PeerId, accountPeerId: PeerId) -> Bool {
+    #if SG_LITE
+    return false
+    #else
     return SGProtectedStore.shared.protection(peerId: peerId.toInt64(), accountPeerId: accountPeerId.toInt64()) != .none
+    #endif
 }
 
 /// A person carrying a "tg<peerId>" identifier whose chat is vaulted (or unknown) in some account.
@@ -570,13 +581,16 @@ class DefaultIntentHandler: INExtension, INSendMessageIntentHandling, INSearchFo
                 return
             }
         }
-        // Zenlygram — audit batch 3: while the shared protection state is unreadable, Siri reads nothing out.
+        #if !SG_LITE
+        // Zenlygram — audit batch 3: while the shared protection state is unreadable, Siri reads nothing out. A lite
+        // build has no protection state (docs/lite.md).
         if SGProtectedStore.shared.isAnyProtectionConfigured && !SGProtectedStore.shared.isMembershipKnown {
             let userActivity = NSUserActivity(activityType: NSStringFromClass(INSearchForMessagesIntent.self))
             let response = INSearchForMessagesIntentResponse(code: .failureRequiringAppLaunch, userActivity: userActivity)
             completion(response)
             return
         }
+        #endif
         
         self.actionDisposable.set((self.accountPromise.get()
         |> take(1)

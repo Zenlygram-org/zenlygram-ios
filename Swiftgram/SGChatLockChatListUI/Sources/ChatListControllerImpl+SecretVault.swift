@@ -1,3 +1,7 @@
+// Zenlygram — the whole file is the Secret Vault's: a lite build (docs/lite.md) has no Secret Vault and compiles none
+// of it; its hooks in ChatListController.swift (and the `sgOpenSecretVault` requirement of AccountContext's
+// ChatListController) sit under `#if !SG_LITE` too.
+#if !SG_LITE
 import Foundation
 import UIKit
 import Display
@@ -66,15 +70,25 @@ private func sgSecretVaultPresentList(_ controller: ChatListControllerImpl, in n
         let _ = navigationController.popToViewController(existing, animated: true)
         return
     }
-    let vaultController = ChatListControllerImpl(
-        context: controller.context,
-        location: .chatList(groupId: .root),
-        controlsHistoryPreload: false,
-        enableDebugActions: false,
-        fenixIsVaultList: true
-    )
+    let vaultController = SGSecretVaultListController(context: controller.context)
     vaultController.navigationPresentation = .master
     navigationController.pushViewController(vaultController)
+}
+
+/// The vault list: the root chat list with `fenixIsVaultList` set. A subclass rather than an init parameter, so the
+/// chat list's public initializer names no vault (the base class reads the flag in its own init, for the title).
+final class SGSecretVaultListController: ChatListControllerImpl {
+    override var fenixIsVaultList: Bool {
+        return true
+    }
+
+    init(context: AccountContext) {
+        super.init(context: context, location: .chatList(groupId: .root), controlsHistoryPreload: false, enableDebugActions: false)
+    }
+
+    required init(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }
 
 /// Fail closed: a vault list on screen without an open vault removes itself from its stack. Called from
@@ -99,3 +113,4 @@ func sgSecretVaultListDidAppear(_ controller: ChatListControllerImpl) {
 func sgSecretVaultParentGroupId(_ controller: ChatListControllerImpl, _ defaultValue: EnginePeerGroupId) -> EnginePeerGroupId? {
     return controller.fenixIsVaultList ? nil : defaultValue
 }
+#endif

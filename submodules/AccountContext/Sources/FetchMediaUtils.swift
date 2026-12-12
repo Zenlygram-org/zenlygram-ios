@@ -35,7 +35,7 @@ private func fetchCategoryForFile(_ file: TelegramMediaFile) -> FetchManagerCate
 }
 
 public func messageMediaFileInteractiveFetched(context: AccountContext, message: Message, file: TelegramMediaFile, userInitiated: Bool, storeToDownloadsPeerId: EnginePeer.Id? = nil) -> Signal<Void, NoError> {
-    if message.sgIsKeptDeleted { return .complete() } // SG: server copy deleted — fetch cannot succeed (#85)
+    if message.sgServerCopyGone { return .complete() } // SG: server copy deleted — fetch cannot succeed (#85)
     return messageMediaFileInteractiveFetched(fetchManager: context.fetchManager, messageId: message.id, messageReference: MessageReference(message), file: file, userInitiated: userInitiated, priority: .userInitiated, storeToDownloadsPeerId: storeToDownloadsPeerId)
 }
 
@@ -49,7 +49,7 @@ public func messageMediaFileCancelInteractiveFetch(context: AccountContext, mess
 }
 
 public func messageMediaImageInteractiveFetched(context: AccountContext, message: Message, image: TelegramMediaImage, resource: MediaResource, range: Range<Int64>? = nil, userInitiated: Bool = true, storeToDownloadsPeerId: EnginePeer.Id?) -> Signal<Void, NoError> {
-    if message.sgIsKeptDeleted { return .complete() } // SG: server copy deleted — fetch cannot succeed (#85)
+    if message.sgServerCopyGone { return .complete() } // SG: server copy deleted — fetch cannot succeed (#85)
     return messageMediaImageInteractiveFetched(fetchManager: context.fetchManager, messageId: message.id, messageReference: MessageReference(message), image: image, resource: resource, range: range, userInitiated: userInitiated, priority: .userInitiated, storeToDownloadsPeerId: storeToDownloadsPeerId)
 }
 

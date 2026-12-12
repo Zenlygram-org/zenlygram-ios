@@ -1,7 +1,12 @@
 import SGAppGroupIdentifier
+#if !SG_LITE
 import SGProtectedStore
+#endif
 import SGSimpleSettings
+// Zenlygram — the entitlement mirror (a build that sells reads it); a lite build has no entitlement (docs/lite.md).
+#if !SG_LITE
 import SGEntitlement
+#endif
 import Foundation
 import UserNotifications
 import SwiftSignalKit
@@ -540,15 +545,18 @@ private struct NotificationContent: CustomStringConvertible {
     
     var isLockedMessage: String?
     
+    #if !SG_LITE
     // Zenlygram — Secret Vault / Chat Lock (audit batch 3): protection of the chat this push belongs to. Stamped on
     // every content the handler delivers (see NotificationServiceHandler.init); anything but `.none` makes
-    // `generate()` return the redacted form (sgGenerateRedacted).
+    // `generate()` return the redacted form (sgGenerateRedacted). A lite build has neither (docs/lite.md): no push
+    // is redacted.
     var sgProtection: SGPeerProtection = .none
     /// Generic text shown instead of the message when `sgProtection != .none` (the passcode-lock string by default).
     var sgRedactedBody: String?
     /// An incoming call (CallKit integration off): even for a vaulted peer it keeps its sound and interruption level —
     /// only the caller is hidden — so a real call is never downgraded to a silent Notification Center entry.
     var sgIsCall = false
+    #endif
     
     init(isLockedMessage: String?, isEmpty: Bool = false) {
         self.isLockedMessage = isLockedMessage
@@ -617,9 +625,11 @@ private struct NotificationContent: CustomStringConvertible {
         // working when the App Group mirror is missing or unreadable (design §4.7 rule 2). A billing
         // event that un-hid a preview would leak the exact thing the feature was bought for, on a lock
         // screen, with no way to undo it.
+        #if !SG_LITE
         if self.sgProtection != .none {
             return self.sgGenerateRedacted()
         }
+        #endif
         if let title = self.title {
             if self.silent {
                 content.title = "\(title) 🔕"
@@ -787,7 +797,11 @@ private func getCurrentRenderedTotalUnreadCount(accountManager: AccountManager<T
 
 // Zenlygram — Secret Vault / Chat Lock (audit batch 3): protection verdict of the chat a push belongs to. The
 // handler sets it as soon as the peer is known; the service also reads it on its timeout / fallback paths, so a raw
-// APNs alert is never shown for a protected chat.
+// APNs alert is never shown for a protected chat. A lite build has neither (docs/lite.md): there the box is `Void`, so
+// no type of it is compiled, and the handler's initializer (which takes it in every build) gets an empty value.
+#if SG_LITE
+private typealias SGNotificationProtectionBox = Void
+#else
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
 private final class SGNotificationProtectionBox {
     let protection = Atomic<SGPeerProtection>(value: .none)
@@ -812,6 +826,10 @@ private final class SGNotificationProtectionBox {
         content.threadIdentifier = "sg-private"
         content.badge = initialContent.badge
         content.userInfo = initialContent.userInfo
+        #if SG_LITE
+        // A lite build has no Secret Vault (docs/lite.md): no quiet delivery.
+        content.sound = initialContent.sound
+        #else
         if protection == .vaulted {
             if #available(iOSApplicationExtension 15.0, iOS 15.0, *) {
                 content.interruptionLevel = .passive
@@ -819,9 +837,11 @@ private final class SGNotificationProtectionBox {
         } else {
             content.sound = initialContent.sound
         }
+        #endif
         return content
     }
 }
+#endif
 
 @available(iOSApplicationExtension 10.0, iOS 10.0, *)
 private final class NotificationServiceHandler {
@@ -835,6 +855,10 @@ private final class NotificationServiceHandler {
 
     init?(queue: Queue, episode: String, sgProtectionBox: SGNotificationProtectionBox, updateCurrentContent sgUpdateCurrentContent: @escaping (NotificationContent) -> Void, completed: @escaping () -> Void, payload: [AnyHashable: Any]) {
         //debug_linker_fail_test()
+        #if SG_LITE
+        // A lite build has neither a Secret Vault nor Chat Lock (docs/lite.md): every content is delivered as is.
+        let updateCurrentContent = sgUpdateCurrentContent
+        #else
         // Zenlygram — Secret Vault / Chat Lock (audit batch 3): every content this handler delivers carries the chat's
         // protection, so all call sites below — including the paths that rebuild the content from scratch
         // (`isLockedMessage: nil`) — are redacted by generate() without touching each of them.
@@ -846,6 +870,7 @@ private final class NotificationServiceHandler {
             }
             sgUpdateCurrentContent(value)
         }
+        #endif
         
         self.queue = queue
 
@@ -930,8 +955,10 @@ private final class NotificationServiceHandler {
         let sgIncomingCallGeneric: String
         if let notificationsPresentationData = try? Data(contentsOf: URL(fileURLWithPath: notificationsPresentationDataPath(rootPath: rootPath))), let notificationsPresentationDataValue = try? JSONDecoder().decode(NotificationsPresentationData.self, from: notificationsPresentationData) {
             incomingCallMessage = notificationsPresentationDataValue.incomingCallString
+            #if !SG_LITE
             // Zenlygram — audit batch 3: localized generic text for pushes of protected chats.
             let _ = sgProtectionBox.redactedBody.swap(notificationsPresentationDataValue.applicationLockedMessageString)
+            #endif
             sgIncomingCallGeneric = notificationsPresentationDataValue.incomingCallGenericString ?? "Incoming Call"
         } else {
             incomingCallMessage = "is calling you"
@@ -1153,10 +1180,13 @@ private final class NotificationServiceHandler {
                     // Zenlygram — Secret Vault / Chat Lock (audit batch 3): decide the chat's protection as soon as the
                     // peer is known — before any message, call, story, media or sound work — so every content delivered
                     // from here on (and the timeout fallback) is redacted. Uses the sender / chat of the push, i.e. the
-                    // reactor for story reactions (whose peerId is later replaced by the account itself).
+                    // reactor for story reactions (whose peerId is later replaced by the account itself). A lite build has
+                    // neither (docs/lite.md).
+                    #if !SG_LITE
                     if let peerId {
                         let _ = sgProtectionBox.protection.swap(SGProtectedStore.shared.protection(peerId: peerId.toInt64(), accountPeerId: accountPeerId.toInt64()))
                     }
+                    #endif
                     
                     #if DEBUG
                     if let locKey = payloadJson["loc-key"] as? String, locKey == "CONF_CALL_REQUEST" {
@@ -1502,10 +1532,12 @@ private final class NotificationServiceHandler {
                                         })
                                     } else {
                                         var content = NotificationContent(isLockedMessage: nil)
+                                        #if !SG_LITE
                                         // Zenlygram — audit batch 3: shown (without the caller) if the peer is protected;
                                         // a call keeps its sound / interruption level even when vaulted (sgIsCall).
                                         content.sgRedactedBody = sgIncomingCallGeneric
                                         content.sgIsCall = true
+                                        #endif
                                         if let peer = callData.peer {
                                             content.title = peer.debugDisplayTitle
                                             content.body = incomingCallMessage
@@ -1551,10 +1583,12 @@ private final class NotificationServiceHandler {
                                         })
                                     } else {
                                         var content = NotificationContent(isLockedMessage: nil)
+                                        #if !SG_LITE
                                         // Zenlygram — audit batch 3: shown (without the caller) if the peer is protected;
                                         // a call keeps its sound / interruption level even when vaulted (sgIsCall).
                                         content.sgRedactedBody = sgIncomingCallGeneric
                                         content.sgIsCall = true
+                                        #endif
                                         if let peer = fromPeer {
                                             content.title = peer.debugDisplayTitle
                                             content.body = incomingCallMessage
@@ -1589,9 +1623,14 @@ private final class NotificationServiceHandler {
                                             return
                                         }
                                         
+                                        #if SG_LITE
+                                        // A lite build has neither a Secret Vault nor Chat Lock (docs/lite.md).
+                                        let mediaAttachment = mediaAttachment ?? customMedia
+                                        #else
                                         // Zenlygram — audit batch 3: a protected chat's push never shows media, so do not
                                         // fetch it (nor queue its autosave) at all.
                                         let mediaAttachment: Media? = sgProtectionBox.current == .none ? (mediaAttachment ?? customMedia) : nil
+                                        #endif
 
                                         var fetchMediaSignal: Signal<Data?, NoError> = .single(nil)
                                         if let mediaAttachment {
@@ -2475,14 +2514,20 @@ private final class NotificationServiceHandler {
                         case let .deleteMessage(ids):
                             Logger.shared.log("NotificationService \(episode)", "Will delete messages \(ids)")
                             let mediaBox = stateManager.postbox.mediaBox
+                            #if !SG_LITE
                             // Zenlygram — audit #49: with "Keep deleted messages" on, this push only removes the delivered
                             // notification; the deletion itself arrives through the regular update path
-                            // (AccountStateManagementUtils), which retains the message instead of erasing it here.
+                            // (AccountStateManagementUtils), which retains the message instead of erasing it here. A lite
+                            // build keeps no deleted message (docs/lite.md): it deletes here, as Telegram does.
                             let sgKeepDeletedMessages = SGSimpleSettings.shared.showDeletedMessages
+                            #endif
                             let _ = (stateManager.postbox.transaction { transaction -> Void in
-                                if !sgKeepDeletedMessages {
-                                    _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, deleteMedia: true)
+                                #if !SG_LITE
+                                if sgKeepDeletedMessages {
+                                    return
                                 }
+                                #endif
+                                _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids, deleteMedia: true)
                             }
                             |> deliverOn(strongSelf.queue)).start(completed: {
                                 UNUserNotificationCenter.current().getDeliveredNotifications(completionHandler: { notifications in
@@ -2694,8 +2739,10 @@ final class NotificationService: UNNotificationServiceExtension {
     private let content = Atomic<NotificationContent?>(value: nil)
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var episode: String?
+    #if !SG_LITE
     // Zenlygram — audit batch 3: protection of the current request's chat (redacts the fallback paths).
     private var sgProtectionBox = SGNotificationProtectionBox()
+    #endif
     // MARK: Swiftgram — the legacy empty-notification removal (a debug-build switch, see LEGACY_NOTIFICATIONS_FIX).
     #if DEBUG
     private var emptyNotificationsRemoved: Bool = false
@@ -2774,8 +2821,13 @@ final class NotificationService: UNNotificationServiceExtension {
         self.impl = nil
 
         let content = self.content
+        #if SG_LITE
+        // A lite build has no protection box (docs/lite.md): the handler takes an empty value in its place.
+        let sgProtectionBox: SGNotificationProtectionBox = ()
+        #else
         let sgProtectionBox = SGNotificationProtectionBox()
         self.sgProtectionBox = sgProtectionBox
+        #endif
 
         self.impl = QueueLocalObject(queue: queue, generate: { [weak self] in
             return BoxedNotificationServiceHandler(value: NotificationServiceHandler(
@@ -2809,8 +2861,12 @@ final class NotificationService: UNNotificationServiceExtension {
                             }
                             #endif
                         } else if let initialContent = strongSelf.initialContent {
+                            #if SG_LITE
+                            contentHandler(initialContent)
+                            #else
                             // Zenlygram — audit batch 3: redacted when the chat is protected.
                             contentHandler(sgProtectionBox.fallbackContent(initialContent))
+                            #endif
                         }
                     } else {
                         Logger.shared.log("NotificationService \(episode)", "Attempted to repeatedly complete handling notification")
@@ -2830,8 +2886,12 @@ final class NotificationService: UNNotificationServiceExtension {
             if let content = self.content.with({ $0 }) {
                 contentHandler(content.generate())
             } else if let initialContent = self.initialContent {
+                #if SG_LITE
+                contentHandler(initialContent)
+                #else
                 // Zenlygram — audit batch 3: redacted when the chat is protected.
                 contentHandler(self.sgProtectionBox.fallbackContent(initialContent))
+                #endif
             }
         }
     }
@@ -3264,9 +3324,10 @@ extension Customoji {
     }
 }
 
+#if !SG_LITE
 // Zenlygram — Secret Vault / Chat Lock (audit batch 3): the delivered form of a push for a locked or vaulted chat (or for
 // any chat while the shared protection state is unreadable). No title / subtitle / sender, generic text, no media, no
-// custom emoji, no INSendMessageIntent donation, no category actions.
+// custom emoji, no INSendMessageIntent donation, no category actions. A lite build has neither (docs/lite.md).
 extension NotificationContent {
     func sgGenerateRedacted() -> UNNotificationContent {
         let content = UNMutableNotificationContent()
@@ -3288,6 +3349,12 @@ extension NotificationContent {
         if !userInfo.isEmpty {
             content.userInfo = userInfo
         }
+        #if SG_LITE
+        // A lite build has no Secret Vault (docs/lite.md): no quiet delivery.
+        if let sound = self.sound {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: sound))
+        }
+        #else
         if self.sgProtection == .vaulted && !self.sgIsCall {
             // Vaulted chats are muted anyway: deliver quietly to Notification Center, without sound. Not for an incoming
             // call — that must still ring / alert like any call (only the caller is hidden, via sgRedactedBody).
@@ -3297,6 +3364,7 @@ extension NotificationContent {
         } else if let sound = self.sound {
             content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: sound))
         }
+        #endif
         // Keep Swiftgram's legacy empty-notification handling (removed later by removeEmptyNotifications()): a
         // debug-build switch, see LEGACY_NOTIFICATIONS_FIX.
         #if DEBUG
@@ -3312,3 +3380,4 @@ extension NotificationContent {
         return content
     }
 }
+#endif

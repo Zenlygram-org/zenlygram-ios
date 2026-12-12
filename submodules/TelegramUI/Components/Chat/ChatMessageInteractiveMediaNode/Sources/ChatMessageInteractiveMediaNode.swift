@@ -675,7 +675,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                 self.context?.account.pendingUpdateMessageManager.cancel(messageId: message.id)
             }
         } else if let fetchStatus = self.fetchStatus {
-            if canActivate, self.message?.sgIsKeptDeleted == true { self.activateLocalContent(.default); return } // SG: no fetch for a kept-deleted copy; openMessage reports it unavailable (#85)
+            if canActivate, self.message?.sgServerCopyGone == true { self.activateLocalContent(.default); return } // SG: no fetch for a kept-deleted copy; openMessage reports it unavailable (#85)
             var activateContent = false
             if let state = self.statusNode?.state, case .play = state {
                 activateContent = true
@@ -1415,7 +1415,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                         } else {
                                             onlyFullSizeVideoThumbnail = isSendingUpdated
                                             updateImageSignal = { synchronousLoad, _ in
-                                                return storyPreviewWithAddedReactions(context: context, storyItem: item, signal: mediaGridMessageVideo(postbox: context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), onlyFullSize: currentMedia?.id?.namespace == Namespaces.Media.LocalFile, autoFetchFullSizeThumbnail: !message.sgIsKeptDeleted)) // SG: (#85)
+                                                return storyPreviewWithAddedReactions(context: context, storyItem: item, signal: mediaGridMessageVideo(postbox: context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), onlyFullSize: currentMedia?.id?.namespace == Namespaces.Media.LocalFile, autoFetchFullSizeThumbnail: !message.sgServerCopyGone)) // SG: (#85)
                                             }
                                             updateBlurredImageSignal = { synchronousLoad, _ in
                                                 return chatSecretMessageVideo(account: context.account, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), synchronousLoad: true)
@@ -1484,7 +1484,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     
                                     updatedFetchControls = FetchControls(fetch: { manual in
                                         if let strongSelf = self {
-                                            if file.isAnimated && !message.sgIsKeptDeleted { // SG: kept-deleted copy uses the guarded interactive fetch below (#85)
+                                            if file.isAnimated && !message.sgServerCopyGone { // SG: kept-deleted copy uses the guarded interactive fetch below (#85)
                                                 strongSelf.fetchDisposable.set(fetchedMediaResource(mediaBox: context.account.postbox.mediaBox, userLocation: .peer(message.id.peerId), userContentType: MediaResourceUserContentType(file: file), reference: AnyMediaReference.message(message: MessageReference(message), media: file).resourceReference(file.resource), statsCategory: statsCategoryForFileWithAttributes(file.attributes)).startStrict())
                                             } else {
                                                 strongSelf.fetchDisposable.set(messageMediaFileInteractiveFetched(context: context, message: message, file: file, userInitiated: manual, storeToDownloadsPeerId: storeToDownloadsPeerId).startStrict())
@@ -1702,7 +1702,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                                 }
                                             }
                                         }
-                                        return mediaGridMessageVideo(postbox: context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: videoReference, hlsFiles: hlsFiles, onlyFullSize: currentMedia?.id?.namespace == Namespaces.Media.LocalFile, autoFetchFullSizeThumbnail: !message.sgIsKeptDeleted) // SG: (#85)
+                                        return mediaGridMessageVideo(postbox: context.account.postbox, userLocation: .peer(message.id.peerId), videoReference: videoReference, hlsFiles: hlsFiles, onlyFullSize: currentMedia?.id?.namespace == Namespaces.Media.LocalFile, autoFetchFullSizeThumbnail: !message.sgServerCopyGone) // SG: (#85)
                                     }
                                     updateBlurredImageSignal = { synchronousLoad, _ in
                                         return chatSecretMessageVideo(account: context.account, userLocation: .peer(message.id.peerId), videoReference: .message(message: MessageReference(message), media: file), synchronousLoad: true)
@@ -1713,7 +1713,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                             updatedFetchControls = FetchControls(fetch: { manual in
                                 if let strongSelf = self {
                                     let disposableSet = DisposableSet()
-                                    if file.isAnimated && !message.sgIsKeptDeleted { // SG: kept-deleted copy uses the guarded interactive fetch below (#85)
+                                    if file.isAnimated && !message.sgServerCopyGone { // SG: kept-deleted copy uses the guarded interactive fetch below (#85)
                                         disposableSet.add(fetchedMediaResource(mediaBox: context.account.postbox.mediaBox, userLocation: .peer(message.id.peerId), userContentType: MediaResourceUserContentType(file: file), reference: AnyMediaReference.message(message: MessageReference(message), media: file).resourceReference(file.resource), statsCategory: statsCategoryForFileWithAttributes(file.attributes)).startStrict())
                                     } else if NativeVideoContent.isHLSVideo(file: file) {
                                         strongSelf.fetchDisposable.set(nil)
@@ -2019,7 +2019,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                             enableSound: false,
                                             fetchAutomatically: false,
                                             onlyFullSizeThumbnail: (onlyFullSizeVideoThumbnail ?? false),
-                                            autoFetchFullSizeThumbnail: !message.sgIsKeptDeleted, // SG: (#85)
+                                            autoFetchFullSizeThumbnail: !message.sgServerCopyGone, // SG: (#85)
                                             codecConfiguration: HLSCodecConfiguration(context: context)
                                         )
                                     } else {
@@ -2033,7 +2033,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                             enableSound: false,
                                             fetchAutomatically: false,
                                             onlyFullSizeThumbnail: (onlyFullSizeVideoThumbnail ?? false),
-                                            autoFetchFullSizeThumbnail: !message.sgIsKeptDeleted, // SG: (#85)
+                                            autoFetchFullSizeThumbnail: !message.sgServerCopyGone, // SG: (#85)
                                             continuePlayingWithoutSoundOnLostAudioSession: isInlinePlayableVideo,
                                             placeholderColor: emptyColor,
                                             captureProtected: associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia,
@@ -2446,7 +2446,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                     }
                                 }
                                 
-                                if automaticDownload != .none, let file = media as? TelegramMediaFile, NativeVideoContent.isHLSVideo(file: file), !message.sgIsKeptDeleted { // SG: no HLS preload for a kept-deleted copy (#85)
+                                if automaticDownload != .none, let file = media as? TelegramMediaFile, NativeVideoContent.isHLSVideo(file: file), !message.sgServerCopyGone { // SG: no HLS preload for a kept-deleted copy (#85)
                                     let postbox = context.account.postbox
                                     let fetchSignal: Signal<Never, NoError>
                                     fetchSignal = HLSVideoContent.minimizedHLSQualityPreloadData(postbox: context.account.postbox, file: .message(message: MessageReference(message), media: file), userLocation: .peer(message.id.peerId), prefixSeconds: 10, autofetchPlaylist: true, codecConfiguration: HLSCodecConfiguration(context: context))
@@ -2492,7 +2492,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                         }
                                         strongSelf.fetchDisposable.set(visibilityAwareFetchSignal.startStrict())
                                     }
-                                } else if case .prefetch = automaticDownload, message.id.namespace != Namespaces.Message.SecretIncoming /*&& message.id.namespace != Namespaces.Message.Local*/, !message.sgIsKeptDeleted { // SG: no preloadVideoResource for a kept-deleted copy (#85)
+                                } else if case .prefetch = automaticDownload, message.id.namespace != Namespaces.Message.SecretIncoming /*&& message.id.namespace != Namespaces.Message.Local*/, !message.sgServerCopyGone { // SG: no preloadVideoResource for a kept-deleted copy (#85)
                                     if let file = media as? TelegramMediaFile {
                                         let fetchSignal = preloadVideoResource(postbox: context.account.postbox, userLocation: .peer(message.id.peerId), userContentType: MediaResourceUserContentType(file: file), resourceReference: AnyMediaReference.message(message: MessageReference(message), media: file).resourceReference(file.resource), duration: 4.0)
                                         let visibilityAwareFetchSignal = strongSelf.visibilityPromise.get()
@@ -2522,7 +2522,7 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                             
                             strongSelf.appliedHlsInlinePlaybackRange = hlsInlinePlaybackRange
                             
-                            if let loadHLSRangeVideoFile, NativeVideoContent.isHLSVideo(file: loadHLSRangeVideoFile), !message.sgIsKeptDeleted { // SG: no HLS playlist/range preload for a kept-deleted copy (#85)
+                            if let loadHLSRangeVideoFile, NativeVideoContent.isHLSVideo(file: loadHLSRangeVideoFile), !message.sgServerCopyGone { // SG: no HLS playlist/range preload for a kept-deleted copy (#85)
                                 if strongSelf.hlsInlinePlaybackRangeDisposable == nil {
                                     strongSelf.hlsInlinePlaybackRangeDisposable = (HLSVideoContent.minimizedHLSQualityPreloadData(
                                         postbox: context.account.postbox,
@@ -2924,10 +2924,16 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                         badgeContent = .mediaDownload(backgroundColor: messageTheme.mediaDateAndStatusFillColor, foregroundColor: messageTheme.mediaDateAndStatusTextColor, duration: durationString, size: nil, muted: muted, active: false)
                     }
                 case .Remote, .Paused:
-                    if message.sgIsKeptDeleted { // SG: server copy deleted before download — media unavailable (#85)
+                    #if !SG_LITE
+                    if message.sgServerCopyGone { // SG: server copy deleted before download — media unavailable (#85)
                         state = .none
                         badgeContent = .text(inset: 12.0, backgroundColor: messageTheme.mediaDateAndStatusFillColor, foregroundColor: messageTheme.mediaDateAndStatusTextColor, text: NSAttributedString(string: i18n("Chat.KeptDeleted.MediaUnavailable", strings.baseLanguageCode)), iconName: nil)
-                    } else if let file = media as? TelegramMediaFile, NativeVideoContent.isHLSVideo(file: file), let automaticDownload = self.automaticDownload, case .none = automaticDownload {
+                        // Leaves `switch fetchStatus`: nothing else of this case applies to a kept copy. A lite build keeps
+                        // no deleted message (docs/lite.md).
+                        break
+                    }
+                    #endif
+                    if let file = media as? TelegramMediaFile, NativeVideoContent.isHLSVideo(file: file), let automaticDownload = self.automaticDownload, case .none = automaticDownload {
                         state = .play(messageTheme.mediaOverlayControlColors.foregroundColor)
                     } else {
                         state = .download(messageTheme.mediaOverlayControlColors.foregroundColor)

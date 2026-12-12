@@ -61,6 +61,8 @@ class BazelCommandLine:
         self.lenta_telegram_login_app_id = None
         # Zenlygram — the purchase-code boundary (--//Telegram:enablePayments, App Store Guideline 5.6).
         self.enable_payments = False
+        # Zenlygram — the lite build (--//Telegram:zenlygramLite, docs/lite.md); never together with the two above.
+        self.zenlygram_lite = False
 
         self.common_args = [
             # https://docs.bazel.build/versions/master/command-line-reference.html
@@ -219,6 +221,9 @@ class BazelCommandLine:
     def set_enable_payments(self):
         self.enable_payments = True
 
+    def set_zenlygram_lite(self):
+        self.zenlygram_lite = True
+
     def get_startup_bazel_arguments(self):
         combined_arguments = []
         if self.bazel_user_root is not None:
@@ -267,6 +272,14 @@ class BazelCommandLine:
                     '--//Telegram:enableLentaTelegramLogin',
                     '--define=lentaTelegramLoginAppId={}'.format(self.lenta_telegram_login_app_id),
                 ]
+        # Zenlygram — the lite build compiles its excluded features out (docs/lite.md). build() and test() refuse it
+        # next to purchase code or Lenta before anything runs; whatever a caller set, the command line never holds
+        # --//Telegram:zenlygramLite together with --//Telegram:enablePayments or --//Telegram:enableLenta.
+        if getattr(self, 'zenlygram_lite', False):
+            if getattr(self, 'enable_payments', False) or self.enable_lenta:
+                raise Exception('--//Telegram:zenlygramLite is never combined with --//Telegram:enablePayments or '
+                                '--//Telegram:enableLenta: a lite build carries no purchase code and no Lenta (docs/lite.md).')
+            args += ['--//Telegram:zenlygramLite']
         return args
 
     def get_project_generation_arguments(self):
@@ -538,11 +551,38 @@ def _check_appstore_codesigning_arguments(arguments):
         raise ValueError('gitCodesigningRepository or codesigningInformationPath must be provided for App Store codesigning.')
 
 
+def zenlygram_lite_refusal(arguments, build_configuration=None):
+    """Zenlygram — why a lite build (--zenlygramLite, docs/lite.md) cannot be made from these arguments, or None.
+
+    A lite build never carries purchase code or Lenta: not with --enableLenta (Lenta's commerce also compiles the
+    purchase code in), not with --enablePayments (the test command's switch) and not from a configuration that sells
+    (BuildConfiguration.sells_in_app_purchases, which turns on --//Telegram:enablePayments). Arguments of a command
+    without the option are never refused."""
+    if not getattr(arguments, 'zenlygramLite', False):
+        return None
+    if getattr(arguments, 'enableLenta', False):
+        return '--zenlygramLite cannot be combined with --enableLenta: a lite build carries no Lenta (docs/lite.md).'
+    if getattr(arguments, 'enablePayments', False):
+        return '--zenlygramLite cannot be combined with --enablePayments: a lite build carries no purchase code (docs/lite.md).'
+    if build_configuration is not None and build_configuration.sells_in_app_purchases:
+        return ('--zenlygramLite refuses a configuration that sells (sg_config apple_backend_enabled true with a non-empty '
+                'iaps): a lite build carries no purchase code (docs/lite.md).')
+    return None
+
+
+def check_zenlygram_lite(arguments, build_configuration=None):
+    refusal = zenlygram_lite_refusal(arguments, build_configuration)
+    if refusal is not None:
+        raise Exception(refusal)
+
+
 def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, arguments, additional_codesigning_output_path, minimum_os_version='13.0'):
     configuration_repository_path = '{}/build-input/configuration-repository'.format(base_path)
     os.makedirs(configuration_repository_path, exist_ok=True)
 
     build_configuration = build_configuration_from_json(path=arguments.configurationPath)
+    # Zenlygram — a lite build from a configuration that sells is refused before anything is written.
+    check_zenlygram_lite(arguments, build_configuration)
     is_appstore_build = str(build_configuration.is_appstore_build).lower() == 'true'
     if is_appstore_build and arguments.xcodeManagedCodesigning:
         raise ValueError('App Store builds do not support --xcodeManagedCodesigning; provide the app and all six extension distribution profiles.')
@@ -601,8 +641,9 @@ def resolve_configuration(base_path, bazel_command_line: BazelCommandLine, argum
     if bazel_command_line is not None:
         # Zenlygram — `sg_config.lenta_iaps` is written only into a --enableLenta build's sg_config, and a build
         # that carries no purchase code (the configuration sells nothing and Lenta is off: //Telegram:paymentsSetting
-        # off) gets neither `iaps` nor `apple_backend_enabled` embedded (App Store Guideline 5.6).
-        build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl', minimum_os_version=minimum_os_version, enable_lenta=bool(getattr(arguments, 'enableLenta', False)), without_purchase_code=build_configuration.builds_without_purchase_code and not bool(getattr(arguments, 'enablePayments', False)))
+        # off) gets neither `iaps` nor `apple_backend_enabled` embedded (App Store Guideline 5.6). A lite build
+        # (--zenlygramLite, docs/lite.md) gets `privacy_policy_url` alone (BuildConfiguration.LITE_SG_CONFIG_KEYS).
+        build_configuration.write_to_variables_file(bazel_path=bazel_command_line.bazel, use_xcode_managed_codesigning=codesigning_data.use_xcode_managed_codesigning, aps_environment=codesigning_data.aps_environment, path=configuration_repository_path + '/variables.bzl', minimum_os_version=minimum_os_version, enable_lenta=bool(getattr(arguments, 'enableLenta', False)), without_purchase_code=build_configuration.builds_without_purchase_code and not bool(getattr(arguments, 'enablePayments', False)), lite=bool(getattr(arguments, 'zenlygramLite', False)))
 
     provisioning_profile_files = []
     for file_name in os.listdir(provisioning_path):
@@ -748,6 +789,9 @@ def build(bazel, arguments):
         raise Exception('--simulatorLegacyDeprecationWarnings requires a simulator build configuration.')
     if arguments.deviceLegacyDeprecationWarnings and arguments.configuration not in ('debug_arm64', 'release_arm64'):
         raise Exception('--deviceLegacyDeprecationWarnings requires a device build configuration (debug_arm64 or release_arm64).')
+    # Zenlygram — --zenlygramLite with --enableLenta is refused here; with a configuration that sells, by
+    # resolve_configuration as soon as the configuration is read.
+    check_zenlygram_lite(arguments)
 
     bazel_command_line = BazelCommandLine(
         bazel=bazel,
@@ -787,6 +831,9 @@ def build(bazel, arguments):
         bazel_command_line.set_enable_lenta(build_configuration.lenta_applinks_host, build_configuration.lenta_telegram_login_app_id)
     if build_configuration.sells_in_app_purchases:
         bazel_command_line.set_enable_payments()
+    # Zenlygram — the lite build (docs/lite.md): the refusals above leave neither purchase code nor Lenta here.
+    if arguments.zenlygramLite:
+        bazel_command_line.set_zenlygram_lite()
     if arguments.embedWatchApp:
         if arguments.configuration in ('debug_arm64', 'release_arm64'):
             if arguments.watchApiId is None or arguments.watchApiHash is None:
@@ -846,6 +893,10 @@ def build(bazel, arguments):
 
 
 def test(bazel, arguments):
+    # Zenlygram — --zenlygramLite with --enablePayments or --enableLenta is refused here; with a configuration that
+    # sells, by resolve_configuration.
+    check_zenlygram_lite(arguments)
+
     bazel_command_line = BazelCommandLine(
         bazel=bazel,
         override_bazel_version=arguments.overrideBazelVersion,
@@ -875,6 +926,9 @@ def test(bazel, arguments):
     # --enablePayments compiles them for any configuration (tests only; a build never takes the flag by hand).
     if build_configuration.sells_in_app_purchases or arguments.enablePayments:
         bazel_command_line.set_enable_payments()
+    # Zenlygram — --zenlygramLite compiles the suites as a lite build compiles their modules (docs/lite.md).
+    if arguments.zenlygramLite:
+        bazel_command_line.set_zenlygram_lite()
     bazel_command_line.set_configuration('debug_sim_arm64')
     bazel_command_line.set_build_number('10000')
 
@@ -1121,6 +1175,14 @@ if __name__ == '__main__':
              'sells. Without it the configuration decides, as for a build: one that sells nothing runs the suites of '
              'a build without purchase code. Tests only — a build derives the flag from its configuration alone.'
     )
+    testParser.add_argument(
+        '--zenlygramLite',
+        action='store_true',
+        default=False,
+        help='Build the tests with --//Telegram:zenlygramLite: every module compiles as in a lite build (SG_LITE, the '
+             'excluded features left out; docs/lite.md). Refused together with --enablePayments, with --enableLenta '
+             'and with a configuration that sells.'
+    )
 
     generateProjectParser = subparsers.add_parser('generateProject', help='Generate Xcode project')
     generateProjectParser.add_argument(
@@ -1304,6 +1366,15 @@ if __name__ == '__main__':
         help='Include the Lenta feed (--//Telegram:enableLenta): SGFeed* modules, SG_LENTA code paths and the Lenta '
              'entitlements. The applinks host comes from the configuration\'s optional "lenta_applinks_host"; the '
              'Telegram Login return domain is added when the configuration has "lenta_telegram_login_app_id".'
+    )
+    buildParser.add_argument(
+        '--zenlygramLite',
+        action='store_true',
+        default=False,
+        help='Build the lite app (--//Telegram:zenlygramLite, docs/lite.md): Secret Vault, Chat Lock, the kept deleted '
+             'and edited messages, call recording, Tasks and everything that talks to Zenlygram\'s own server are '
+             'compiled out (SG_LITE). Refused together with --enableLenta and with a configuration that sells; check '
+             'the IPA with `ipa_check.py --lite`.'
     )
     buildParser.add_argument(
         '--watchApiId',

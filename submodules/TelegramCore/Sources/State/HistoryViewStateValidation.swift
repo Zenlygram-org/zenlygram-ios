@@ -175,7 +175,9 @@ final class HistoryViewStateValidationContexts {
                             continue
                         }
                     }
-                    if entry.message.sgIsKeptDeleted { continue } // SG: local-only copy — never revalidate (#34)
+                    #if !SG_LITE
+                    if entry.message.sgServerCopyGone { continue } // SG: local-only copy — never revalidate (#34)
+                    #endif
                     if !historyState.isMessageValid(entry.message) {
                         addToRange(entry.message.id, &rangesToInvalidate)
                     } else {
@@ -284,7 +286,9 @@ final class HistoryViewStateValidationContexts {
                             continue
                         }
                     }
-                    if entry.message.sgIsKeptDeleted { continue } // SG: local-only copy — never revalidate (#34)
+                    #if !SG_LITE
+                    if entry.message.sgServerCopyGone { continue } // SG: local-only copy — never revalidate (#34)
+                    #endif
                     if !historyState.isMessageValid(entry.message) {
                         addToRange(entry.message.id, &rangesToInvalidate)
                     } else {
@@ -810,7 +814,9 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                     }
                 }
                 
+                #if !SG_LITE
                 let sgRemovalConfirmed = Atomic<Bool>(value: false) // SG
+                #endif
                 let actuallyRemovedMessagesSignal: Signal<Set<MessageId>, NoError>
                 if maybeRemovedMessageIds.isEmpty {
                     actuallyRemovedMessagesSignal = .single(Set())
@@ -821,7 +827,9 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                                 if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {
                                     return network.request(Api.functions.channels.getMessages(channel: inputChannel, id: maybeRemovedMessageIds.map({ Api.InputMessage.inputMessageID(.init(id: $0.id)) })))
                                     |> map { result -> Set<MessageId> in
+                                        #if !SG_LITE
                                         let _ = sgRemovalConfirmed.swap(true) // SG: server answered
+                                        #endif
                                         let apiMessages: [Api.Message]
                                         switch result {
                                             case let .channelMessages(channelMessagesData):
@@ -988,7 +996,9 @@ private func validateBatch(postbox: Postbox, network: Network, transaction: Tran
                                         return .update(StoreMessage(id: currentMessage.id, customStableId: nil, globallyUniqueId: currentMessage.globallyUniqueId, groupingKey: currentMessage.groupingKey, threadId: currentMessage.threadId, timestamp: currentMessage.timestamp, flags: StoreMessageFlags(currentMessage.flags), tags: updatedTags, globalTags: currentMessage.globalTags, localTags: currentMessage.localTags, forwardInfo: storeForwardInfo, authorId: currentMessage.author?.id, text: currentMessage.text, attributes: attributes, media: currentMessage.media))
                                     })
                                 } else {
+                                    #if !SG_LITE
                                     if sgRemovalConfirmed.with({ $0 }) && sgRetainMessageRemovedByValidation(transaction: transaction, mediaBox: postbox.mediaBox, accountPeerId: accountPeerId, id: id) { continue } // SG (#34)
+                                    #endif
                                     _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
                                     Logger.shared.log("HistoryValidation", "deleting message \(id) in \(id.peerId)")
                                 }
@@ -1067,7 +1077,9 @@ private func validateReplyThreadBatch(postbox: Postbox, network: Network, transa
                 }
             }
             
+            #if !SG_LITE
             let sgRemovalConfirmed = Atomic<Bool>(value: false) // SG
+            #endif
             let actuallyRemovedMessagesSignal: Signal<Set<MessageId>, NoError>
             if maybeRemovedMessageIds.isEmpty {
                 actuallyRemovedMessagesSignal = .single(Set())
@@ -1076,7 +1088,9 @@ private func validateReplyThreadBatch(postbox: Postbox, network: Network, transa
                     if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {
                         return network.request(Api.functions.channels.getMessages(channel: inputChannel, id: maybeRemovedMessageIds.map({ Api.InputMessage.inputMessageID(.init(id: $0.id)) })))
                         |> map { result -> Set<MessageId> in
+                            #if !SG_LITE
                             let _ = sgRemovalConfirmed.swap(true) // SG: server answered
+                            #endif
                             let apiMessages: [Api.Message]
                             switch result {
                                 case let .channelMessages(channelMessagesData):
@@ -1174,7 +1188,9 @@ private func validateReplyThreadBatch(postbox: Postbox, network: Network, transa
                 
                     for id in removedMessageIds {
                         if !validMessageIds.contains(id) {
+                            #if !SG_LITE
                             if sgRemovalConfirmed.with({ $0 }) && sgRetainMessageRemovedByValidation(transaction: transaction, mediaBox: postbox.mediaBox, accountPeerId: accountPeerId, id: id) { continue } // SG (#34)
+                            #endif
                             _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [id])
                             Logger.shared.log("HistoryValidation", "deleting thread message \(id) in \(id.peerId)")
                         }

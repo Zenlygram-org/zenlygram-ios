@@ -1,5 +1,9 @@
 import Foundation
 
+// Zenlygram — the protection store's snapshot: a lite build (`SG_LITE`, docs/lite.md) has neither a Secret Vault nor
+// Chat Lock, and no protection store (SGProtectedStore.swift).
+#if !SG_LITE
+
 /// Zenlygram — the protection state shared with the app extensions (audit batch 3).
 ///
 /// JSON: `{"v":1,"vault":{"<accountPeerId>":[peerId,...]},"unassigned":[peerId,...],"locked":[peerId,...]}`
@@ -131,3 +135,5 @@ public struct SGProtectionSnapshot: Codable, Equatable {
         return result
     }
 }
+
+#endif

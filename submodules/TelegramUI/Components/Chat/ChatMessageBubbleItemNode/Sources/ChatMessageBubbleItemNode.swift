@@ -1911,7 +1911,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             if !sgLocalNeedsQuickTranslateButton {
                 allowFullWidth = true
             }
-        } else if isFailed || Namespaces.Message.allNonRegular.contains(item.message.id.namespace) || item.message.sgIsKeptDeleted { // SG: kept-deleted copy cannot be shared (#84)
+        } else if isFailed || Namespaces.Message.allNonRegular.contains(item.message.id.namespace) || item.message.sgServerCopyGone { // SG: kept-deleted copy cannot be shared (#84)
             needsShareButton = false
         } else if item.message.id.peerId == item.context.account.peerId {
             if let _ = sourceReference {
@@ -7137,7 +7137,7 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
             } else {
                 // Zenlygram — #61: re-check at tap time; secret-chat and copy-protected text is never quick-translated.
                 // A kept-deleted copy only through Google (by text): Telegram translates by ID, and the ID is gone.
-                if item.message.id.peerId.namespace == Namespaces.Peer.SecretChat || item.message.isCopyProtected() || item.associatedData.isCopyProtectionEnabled || (item.message.sgIsKeptDeleted && !sgTranslationUsesGoogle()) {
+                if item.message.id.peerId.namespace == Namespaces.Peer.SecretChat || item.message.isCopyProtected() || item.associatedData.isCopyProtectionEnabled || (item.message.sgServerCopyGone && !sgTranslationUsesGoogle()) {
                     return
                 }
                 Queue.mainQueue().async {

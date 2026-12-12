@@ -172,7 +172,9 @@ open class NavigationController: UINavigationController, ContainableController, 
     private var inCallStatusBar: StatusBar?
     private var updateInCallStatusBarState: CallStatusBarNode?
     
+    #if !SG_LITE
     // MARK: Zenlygram — design 40 §5.1
+    // Not in a lite build (docs/lite.md, "Zenlygram's server"): it has neither raiser, so the bar keeps Telegram's place.
     /// Set by the consent wall's presenter while a wall or prompt is up on this root (the wall is a global overlay).
     /// The in-call bar is then the last subnode and drawn above both global-overlay parents, so a minimised call stays
     /// one tap away, and a modal pushed meanwhile goes below the parents. False (the default) keeps Telegram's layout.
@@ -207,6 +209,7 @@ open class NavigationController: UINavigationController, ContainableController, 
         }
         self.sgInCallStatusBarAboveGlobalOverlays = !self.sgInCallStatusBarRaisers.isEmpty
     }
+    #endif
 
     private var globalScrollToTopNode: ScrollToTopNode?
     private var windowScrollToTopProxyViews: WindowScrollToTopProxyViews?
@@ -920,6 +923,19 @@ open class NavigationController: UINavigationController, ContainableController, 
                     assert(previousModalContainer.supernode != nil)
                 }
                 
+                #if SG_LITE
+                if let previousModalContainer, previousModalContainer.supernode != nil {
+                    self.displayNode.insertSubnode(modalContainer, belowSubnode: previousModalContainer)
+                } else if let inCallStatusBar = self.inCallStatusBar {
+                    self.displayNode.insertSubnode(modalContainer, belowSubnode: inCallStatusBar)
+                } else if let previousOverlayContainer = previousOverlayContainer {
+                    self.displayNode.insertSubnode(modalContainer, belowSubnode: previousOverlayContainer)
+                } else if let globalScrollToTopNode = self.globalScrollToTopNode {
+                    self.displayNode.insertSubnode(modalContainer, belowSubnode: globalScrollToTopNode)
+                } else {
+                    self.displayNode.addSubnode(modalContainer)
+                }
+                #else
                 if let previousModalContainer, previousModalContainer.supernode != nil {
                     self.displayNode.insertSubnode(modalContainer, belowSubnode: previousModalContainer)
                 } else if let inCallStatusBar = self.inCallStatusBar, !self.sgInCallStatusBarAboveGlobalOverlays { // Zenlygram — a lifted bar is above the consent wall (design 40 §5.1)
@@ -931,6 +947,7 @@ open class NavigationController: UINavigationController, ContainableController, 
                 } else {
                     self.displayNode.addSubnode(modalContainer)
                 }
+                #endif
                 modalContainer.animateIn(transition: transition)
             }
             
@@ -1334,10 +1351,12 @@ open class NavigationController: UINavigationController, ContainableController, 
             }
         }
         
+        #if !SG_LITE
         // Zenlygram — white time and battery over the in-call bar lifted above the consent wall (design 40 §5.1).
         if self.sgInCallStatusBarAboveGlobalOverlays, self.inCallStatusBar != nil {
             statusBarStyle = .White
         }
+        #endif
         
         let resolvedStatusBarStyle: NavigationStatusBarStyle
         switch statusBarStyle {
@@ -1474,9 +1493,11 @@ open class NavigationController: UINavigationController, ContainableController, 
         
         self.updateWindowScrollToTopProxyViews(layout: layout)
 
+        #if !SG_LITE
         // Zenlygram — a global-overlay parent re-added above (back from the keyboard window with zPosition 1000) would
         // cover a lifted in-call bar (design 40 §5.1).
         self.sgLiftInCallStatusBarIfNeeded()
+        #endif
         self.isUpdatingContainers = false
         
         if notifyGlobalOverlayControllersUpdated {
@@ -1572,8 +1593,10 @@ open class NavigationController: UINavigationController, ContainableController, 
                 self.displayNode.addSubnode(inCallStatusBar)
             }
         }
+        #if !SG_LITE
         // Zenlygram — above the consent wall while one is up (design 40 §5.1).
         self.sgLiftInCallStatusBarIfNeeded()
+        #endif
     }
         
     public func pushViewController(_ controller: ViewController) {
@@ -2002,8 +2025,10 @@ open class NavigationController: UINavigationController, ContainableController, 
                         self.displayNode.addSubnode(inCallStatusBar)
                     }
                 }
+                #if !SG_LITE
                 // Zenlygram — above the consent wall while one is up (design 40 §5.1).
                 self.sgLiftInCallStatusBarIfNeeded()
+                #endif
                 if case let .animated(duration, _) = transition {
                     inCallStatusBar.layer.animatePosition(from: CGPoint(x: 0.0, y: -64.0), to: CGPoint(), duration: duration, timingFunction: CAMediaTimingFunctionName.easeOut.rawValue, additive: true)
                 }
@@ -2081,6 +2106,7 @@ open class NavigationController: UINavigationController, ContainableController, 
     }
 }
 
+#if !SG_LITE
 // MARK: Zenlygram — Telegram's in-call bar above the consent wall (design 40 §5.1)
 extension NavigationController {
     /// While `sgInCallStatusBarAboveGlobalOverlays` is set: the bar is the last subnode, so a tap reaches it before the
@@ -2122,3 +2148,4 @@ extension NavigationController {
         }
     }
 }
+#endif

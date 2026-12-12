@@ -35,12 +35,14 @@ final class ChatListContainerItemNode: ASDisplayNode {
     private let secondaryEmptyAction: () -> Void
     private let openArchiveSettings: () -> Void
     private let isInlineMode: Bool
+    #if !SG_LITE
     // SG: Secret Vault — audit #31/#62: true when this container backs the vault screen.
     private let fenixVaultMode: Bool
     // SG: Secret Vault — audit #113/#62: true only for the vault's OWN chat list. The inline
     // forum stack is hosted by the same vault controller (ChatListControllerNode.makeInlineChatList),
     // so `controller?.fenixIsVaultList` alone is not enough to tell the two apart.
     private let fenixVaultEmptyState: Bool
+    #endif
     
     private var floatingHeaderOffset: CGFloat?
     
@@ -76,6 +78,9 @@ final class ChatListContainerItemNode: ASDisplayNode {
         self.secondaryEmptyAction = secondaryEmptyAction
         self.openArchiveSettings = openArchiveSettings
         self.isInlineMode = isInlineMode
+        #if SG_LITE
+        self.listNode = ChatListNode(context: context, location: location, chatListFilter: filter, previewing: previewing, fillPreloadItems: controlsHistoryPreload, mode: chatListMode, theme: presentationData.theme, fontSize: presentationData.listsFontSize, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat, nameSortOrder: presentationData.nameSortOrder, nameDisplayOrder: presentationData.nameDisplayOrder, animationCache: animationCache, animationRenderer: animationRenderer, disableAnimations: true, isInlineMode: isInlineMode, autoSetReady: autoSetReady, isMainTab: isMainTab)
+        #else
         self.fenixVaultMode = controller?.fenixIsVaultList ?? false // SG: Secret Vault — audit #31/#62
         // SG: Secret Vault — audit #113/#62: an inline-opened forum inside the vault is built by the
         // same controller (isInlineMode: true, location: .forum), so it must keep the stock forum
@@ -86,7 +91,8 @@ final class ChatListContainerItemNode: ASDisplayNode {
         }
         self.fenixVaultEmptyState = self.fenixVaultMode && fenixIsOwnVaultList
         
-        self.listNode = ChatListNode(context: context, location: location, chatListFilter: filter, previewing: previewing, fillPreloadItems: controlsHistoryPreload, mode: chatListMode, theme: presentationData.theme, fontSize: presentationData.listsFontSize, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat, nameSortOrder: presentationData.nameSortOrder, nameDisplayOrder: presentationData.nameDisplayOrder, animationCache: animationCache, animationRenderer: animationRenderer, disableAnimations: true, isInlineMode: isInlineMode, autoSetReady: autoSetReady, isMainTab: isMainTab, fenixVaultMode: self.fenixVaultMode) // SG: Secret Vault — audit #31 view-level vault filtering / paging
+        self.listNode = ChatListNode(context: context, location: location, chatListFilter: filter, previewing: previewing, fillPreloadItems: controlsHistoryPreload, mode: chatListMode, theme: presentationData.theme, fontSize: presentationData.listsFontSize, strings: presentationData.strings, dateTimeFormat: presentationData.dateTimeFormat, nameSortOrder: presentationData.nameSortOrder, nameDisplayOrder: presentationData.nameDisplayOrder, animationCache: animationCache, animationRenderer: animationRenderer, disableAnimations: true, isInlineMode: isInlineMode, autoSetReady: autoSetReady, isMainTab: isMainTab, fenixScopedList: self.fenixVaultMode) // SG: Secret Vault — audit #31 view-level vault filtering / paging
+        #endif
         
         if let controller, case .chatList(groupId: .root) = controller.location {
             self.listNode.scrollHeightTopInset = ChatListNavigationBar.searchScrollHeight + ChatListNavigationBar.storiesScrollHeight
@@ -137,6 +143,27 @@ final class ChatListContainerItemNode: ASDisplayNode {
                     currentNode.updateIsLoading(isLoading)
                 } else {
                     let subject: ChatListEmptyNode.Subject
+                    #if SG_LITE
+                    if let filter = filter {
+                        var showEdit = true
+                        if case let .filter(_, _, _, data) = filter {
+                            if data.excludeRead && data.includePeers.peers.isEmpty && data.includePeers.pinnedPeers.isEmpty {
+                                showEdit = false
+                            }
+                        }
+                        subject = .filter(showEdit: showEdit)
+                    } else {
+                        if case .forum = location {
+                            subject = .forum(hasGeneral: hasOnlyGeneralThread)
+                        } else {
+                            if case .chatList(groupId: .archive) = location {
+                                subject = .archive
+                            } else {
+                                subject = .chats(hasArchive: hasOnlyArchive)
+                            }
+                        }
+                    }
+                    #else
                     if strongSelf.fenixVaultEmptyState { // SG: Secret Vault — audit #62 own empty state, wins over the generic ones (but not over an inline forum's — audit #113)
                         subject = .fenixVault
                     } else if let filter = filter {
@@ -158,6 +185,7 @@ final class ChatListContainerItemNode: ASDisplayNode {
                             }
                         }
                     }
+                    #endif
                     
                     let emptyNode = ChatListEmptyNode(context: context, subject: subject, isLoading: isLoading, theme: strongSelf.presentationData.theme, strings: strongSelf.presentationData.strings, action: {
                         self?.emptyAction(filter)

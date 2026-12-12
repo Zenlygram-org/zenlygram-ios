@@ -1,6 +1,11 @@
 import Foundation
 import Postbox
 
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) keeps neither deleted nor edited messages: it has none of this
+// file (the attribute, the retention constants, the index tags). Code both builds compile asks
+// `Message.sgServerCopyGone` (Message/SGServerCopy.swift), which a lite build answers false.
+#if !SG_LITE
+
 // SG: retention constants shared by the kept-deleted messages and edit-history features
 // (policy and sweeper: State/SGMessageRetention.swift).
 
@@ -61,22 +66,13 @@ public class DeletedMessageAttribute: MessageAttribute, Equatable {
     }
 }
 
-/// True for a message kept locally after the server deleted it (any stamp, legacy included).
+/// True for a message kept locally after the server deleted it (any stamp, legacy included): its server copy is gone
+/// (`Message.sgServerCopyGone`, Message/SGServerCopy.swift).
 public func sgIsKeptDeletedMessage(_ message: Message?) -> Bool {
-    return message?.sgIsKeptDeleted ?? false
+    return message?.sgServerCopyGone ?? false
 }
 
 public extension Message {
-    /// True for a message kept locally after the server deleted it (any stamp, legacy included).
-    var sgIsKeptDeleted: Bool {
-        for attribute in self.attributes {
-            if attribute is DeletedMessageAttribute {
-                return true
-            }
-        }
-        return false
-    }
-
     /// Local time the message was stamped as deleted; nil when not kept or when the stamp has no time.
     var sgKeptDeletionTimestamp: Int32? {
         for attribute in self.attributes {
@@ -88,14 +84,4 @@ public extension Message {
     }
 }
 
-public extension EngineMessage {
-    /// True for a message kept locally after the server deleted it (any stamp, legacy included).
-    var sgIsKeptDeleted: Bool {
-        for attribute in self.attributes {
-            if attribute is DeletedMessageAttribute {
-                return true
-            }
-        }
-        return false
-    }
-}
+#endif

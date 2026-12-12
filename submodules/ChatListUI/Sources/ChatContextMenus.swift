@@ -17,11 +17,15 @@ import TelegramStringFormatting
 import ChatTimerScreen
 import NotificationPeerExceptionController
 // MARK: Swiftgram
+#if !SG_LITE
 import SGChatLock
 import SGChatLockFlows
 import SGSecretVault
+#endif
 import SGSimpleSettings
+#if !SG_LITE
 import SGEntitlementUI
+#endif
 
 func archiveContextMenuItems(context: AccountContext, group: EngineChatList.Group, chatListController: ChatListControllerImpl?) -> Signal<[ContextMenuItem], NoError> {
     let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
@@ -91,11 +95,14 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
     let presentationData = context.sharedContext.currentPresentationData.with({ $0 })
     let strings = presentationData.strings
 
+    #if !SG_LITE
     // Zenlygram — Chat Lock (wf14-chatlock §6 C6): `canOfferLockActions` is a main-thread API (for a vault-hidden
     // peer it reads ChatLockSession's vault grants), and this function is only ever called on main (the chat
     // list's gesture handlers and a context action), while the `map` that builds the items below runs on the
-    // engine's queue — so the answer is taken here, before the signal chain hops queues.
+    // engine's queue — so the answer is taken here, before the signal chain hops queues. A lite build has no Chat
+    // Lock (docs/lite.md).
     let sgCanOfferLockActions = SGChatLockFlows.canOfferLockActions(peerId: peerId, context: context)
+    #endif
 
     return combineLatest(
         context.engine.data.get(TelegramEngine.EngineData.Item.Messages.ChatListGroup(id: peerId)),
@@ -227,20 +234,28 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                         } else {
                             isCommunity = false
                         }
+                        #if SG_LITE
+                        // A lite build has no Secret Vault (docs/lite.md): every chat gets the folder, archive, pin and mute rows.
+                        let sgRestrictedChat = false
+                        #else
                         // SG: Secret Vault — per account (audit #19 / #47 / #48). Read before the folder rows: a vault chat
                         // gets no Add to / Remove from Folder (folder screens never show it, so the change is invisible).
                         let fenixAccountPeerId = context.account.peerId
                         let fenixIsVaulted = SecretVaultManager.shared.isVaulted(peerId, accountPeerId: fenixAccountPeerId)
+                        let sgRestrictedChat = fenixIsVaulted
+                        #endif
                         
                         var hasRemoveFromFolder = false
-                        if !fenixIsVaulted, case let .chatList(currentFilter) = source {
+                        if !sgRestrictedChat, case let .chatList(currentFilter) = source {
                             if let currentFilter = currentFilter, case let .filter(id, title, emoticon, data) = currentFilter {
                                 items.append(.action(ContextMenuActionItem(text: strings.ChatList_Context_RemoveFromFolder, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/RemoveFromFolder"), color: theme.contextMenu.primaryColor) }, action: { c, _ in
+                                    #if !SG_LITE
                                     // SG: Secret Vault — hidden while this menu was up: a folder change would be invisible.
                                     guard !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: fenixAccountPeerId) else {
                                         c?.dismiss(completion: {})
                                         return
                                     }
+                                    #endif
                                     let _ = (context.engine.peers.updateChatListFiltersInteractively { filters in
                                         var filters = filters
                                         for i in 0 ..< filters.count {
@@ -265,7 +280,7 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                             }
                         }
                         
-                        if !hasRemoveFromFolder && peerGroup != nil && !fenixIsVaulted {
+                        if !hasRemoveFromFolder && peerGroup != nil && !sgRestrictedChat {
                             var hasFolders = false
                             
                             for case let .filter(_, _, _, data) in filters {
@@ -283,11 +298,13 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                             
                             if hasFolders {
                                 items.append(.action(ContextMenuActionItem(text: strings.ChatList_Context_AddToFolder, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Folder"), color: theme.contextMenu.primaryColor) }, action: { c, _ in
+                                    #if !SG_LITE
                                     // SG: Secret Vault — hidden while this menu was up: no folder list for it.
                                     guard !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: fenixAccountPeerId) else {
                                         c?.dismiss(completion: {})
                                         return
                                     }
+                                    #endif
                                     var updatedItems: [ContextMenuItem] = []
                                     
                                     updatedItems.append(.action(ContextMenuActionItem(text: strings.ChatList_Context_Back, icon: { theme in
@@ -333,10 +350,12 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                                 return generateTintedImage(image: UIImage(bundleImageName: imageName), color: theme.contextMenu.primaryColor)
                                             }, action: { c, f in
                                                 c?.dismiss(completion: {
+                                                    #if !SG_LITE
                                                     // SG: Secret Vault — hidden while this menu was up: nothing changes.
                                                     guard !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: fenixAccountPeerId) else {
                                                         return
                                                     }
+                                                    #endif
                                                     let isPremium = limitsData.0?.isPremium ?? false
                                                     let (_, limits, premiumLimits) = limitsData
                                                     
@@ -412,6 +431,7 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                             }
                         }
                         
+                        #if !SG_LITE
                         // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Remove Lock" from the chat list (wf14-chatlock spec §2.5 E2, §6 C6).
                         // The same `SGChatLockFlows` as the profile item and the Chat Lock screen: the CREATE gate, the
                         // master-first guided set-up (so the item no longer needs a master to appear), the verify screen with
@@ -453,7 +473,9 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                 }
                             })))
                         }
+                        #endif
 
+                        #if !SG_LITE
                         // MARK: Swiftgram — add/remove chat to Secret Vault (only once the vault feature is enabled AND a PIN exists)
                         // Muting, unarchiving and the donation / delivered-notification cleanup are the app glue's effects
                         // of the change (SecretVaultTelegramUIIntegration).
@@ -521,10 +543,11 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                 }
                             })))
                         }
+                        #endif
 
                         let archiveEnabled = !isSavedMessages && peerId != EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(777000)) /* && peerId == context.account.peerId // MARK: Swiftgram */
                         if let group = peerGroup {
-                            if archiveEnabled && !fenixIsVaulted { // SG: Secret Vault — #8 a vaulted chat is never archived
+                            if archiveEnabled && !sgRestrictedChat { // SG: Secret Vault — #8 a vaulted chat is never archived
                                 let isArchived = group == .archive
                                 items.append(.action(ContextMenuActionItem(text: isArchived ? strings.ChatList_Context_Unarchive : strings.ChatList_Context_Archive, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: isArchived ? "Chat/Context Menu/Unarchive" : "Chat/Context Menu/Archive"), color: theme.contextMenu.primaryColor) }, action: { _, f in
                                     if isArchived {
@@ -546,13 +569,17 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                                 })))
                             }
                             
+                            #if SG_LITE
+                            let sgBlocksPin = false
+                            #else
                             // SG: Secret Vault — a vault chat is not pinned in the main list: the hidden pin would still count
                             // against Telegram's pin limit and reveal the vault (the app glue unpins it on add; Unpin stays).
-                            var sgVaultBlocksPin = false
+                            var sgBlocksPin = false
                             if case .group(.root) = location, fenixIsVaulted, !isPinned {
-                                sgVaultBlocksPin = true
+                                sgBlocksPin = true
                             }
-                            if (isPinned || chatListFilter == nil || peerId.namespace != Namespaces.Peer.SecretChat) && !sgVaultBlocksPin {
+                            #endif
+                            if (isPinned || chatListFilter == nil || peerId.namespace != Namespaces.Peer.SecretChat) && !sgBlocksPin {
                                 items.append(.action(ContextMenuActionItem(text: isPinned ? strings.ChatList_Context_Unpin : strings.ChatList_Context_Pin, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: isPinned ? "Chat/Context Menu/Unpin" : "Chat/Context Menu/Pin"), color: theme.contextMenu.primaryColor) }, action: { c, f in
                                     let _ = (context.engine.peers.toggleItemPinned(location: location, itemId: .peer(peerId))
                                              |> deliverOnMainQueue).startStandalone(next: { result in
@@ -608,14 +635,16 @@ func chatContextMenuItems(context: AccountContext, peerId: EnginePeer.Id, promoI
                             // SG: Secret Vault — no Mute / Unmute on a vault chat: the vault keeps it muted, and unmuting it
                             // would bring its notifications (and unread badge) back while it is hidden. Removing it from the
                             // vault restores its own setting.
-                            if !isSavedMessages && !fenixIsVaulted {
+                            if !isSavedMessages && !sgRestrictedChat {
                                 let isMuted = chatContextMenuPeerIsMuted(peer: peer, notificationSettings: notificationSettings, globalNotificationSettings: globalNotificationSettings)
                                 items.append(.action(ContextMenuActionItem(text: isMuted ? strings.ChatList_Context_Unmute : strings.ChatList_Context_Mute, icon: { theme in generateTintedImage(image: UIImage(bundleImageName: isMuted ? "Chat/Context Menu/Unmute" : "Chat/Context Menu/Muted"), color: theme.contextMenu.primaryColor) }, action: { _, f in
+                                    #if !SG_LITE
                                     // The chat may have been hidden while this menu was up: then its mute is the vault's.
                                     guard !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: fenixAccountPeerId) else {
                                         f(.default)
                                         return
                                     }
+                                    #endif
                                     let _ = (context.engine.peers.togglePeerMuted(peerId: peerId, threadId: nil)
                                              |> deliverOnMainQueue).startStandalone(completed: {
                                         f(.default)

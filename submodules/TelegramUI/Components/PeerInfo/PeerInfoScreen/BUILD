@@ -2,16 +2,20 @@ load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 # Zenlygram — the fork's debug menu (SGDebugUI), and so the Settings tab's "Zenlygram Debug" item, is in a debug build
 # only (debug_ui.bzl).
 load("//Swiftgram/SGDebugUI:debug_ui.bzl", "SG_DEBUG_UI_DEPS")
+# Zenlygram — the lite build (docs/lite.md) links neither the Secret Vault nor Chat Lock.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//Swiftgram/SGSettingsUI:SGSettingsUI",
+    "//Swiftgram/SGStrings:SGStrings",
+    "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+] + sg_unless_lite([
+    "//Swiftgram/SGSecretVault:SGSecretVault",
+    # Zenlygram — Chat Lock: the gated pushes and panes of a locked chat's profile.
     "//Swiftgram/SGChatLock:SGChatLock",
     # Zenlygram — Chat Lock Center: the profile "…" item ("Lock Chat" / "Chat Lock…", wf14-chatlock spec §5).
     "//Swiftgram/SGChatLockFlows:SGChatLockFlows",
-    "//Swiftgram/SGSecretVault:SGSecretVault",
-    "//Swiftgram/SGStrings:SGStrings",
-    "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
-]
+])
 
 
 swift_library(
@@ -25,7 +29,7 @@ swift_library(
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/AccountContext",
         "//submodules/AccountUtils",

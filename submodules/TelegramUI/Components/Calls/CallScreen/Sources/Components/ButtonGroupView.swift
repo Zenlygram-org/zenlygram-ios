@@ -5,6 +5,8 @@ import ComponentFlow
 import AppBundle
 import TelegramPresentationData
 
+// Zenlygram — local call recording's two glyphs and its button: a lite build has no call recording (docs/lite.md).
+#if !SG_LITE
 // MARK: Zenlygram — the record button's glyph.
 //
 // Drawn rather than shipped as an asset: the content button uses the image purely as an alpha mask
@@ -36,6 +38,7 @@ let sgRecordingNoticeIconImage: UIImage? = {
         context.fillEllipse(in: CGRect(origin: CGPoint(x: (size.width - dotDiameter) * 0.5, y: (size.height - dotDiameter) * 0.5), size: CGSize(width: dotDiameter, height: dotDiameter)))
     })
 }()
+#endif
 
 final class ButtonGroupView: OverlayMaskContainerView {
     final class Button {
@@ -45,7 +48,9 @@ final class ButtonGroupView: OverlayMaskContainerView {
                 case flipCamera
                 case video
                 case microphone
+                #if !SG_LITE
                 case record
+                #endif
                 case end
             }
             
@@ -53,9 +58,11 @@ final class ButtonGroupView: OverlayMaskContainerView {
             case flipCamera
             case video(isActive: Bool)
             case microphone(isMuted: Bool)
+            #if !SG_LITE
             // MARK: Zenlygram — local call recording. The title is passed in because this module has
             // no access to SGStrings.
             case record(isRecording: Bool, title: String)
+            #endif
             case end
             
             var key: Key {
@@ -68,8 +75,10 @@ final class ButtonGroupView: OverlayMaskContainerView {
                     return .video
                 case .microphone:
                     return .microphone
+                #if !SG_LITE
                 case .record:
                     return .record
+                #endif
                 case .end:
                     return .end
                 }
@@ -332,11 +341,13 @@ final class ButtonGroupView: OverlayMaskContainerView {
                 title = strings.Call_Mute
                 image = UIImage(bundleImageName: "Call/Mute")
                 isActive = isActiveValue
+            #if !SG_LITE
             // MARK: Zenlygram — local call recording.
             case let .record(isRecordingValue, recordTitle):
                 title = recordTitle
                 image = sgRecordButtonImage
                 isActive = isRecordingValue
+            #endif
             case .end:
                 title = strings.Call_End
                 image = UIImage(bundleImageName: "Call/End")

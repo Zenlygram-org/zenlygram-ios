@@ -7,7 +7,9 @@ import TelegramUIPreferences
 import TelegramCallsUI
 import Display
 import UndoUI
+#if !SG_LITE
 import SGSecretVault // SG: Secret Vault
+#endif
 
 public final class GlobalControlPanelsContext {
     public final class MediaPlayback: Equatable {
@@ -340,7 +342,7 @@ public final class GlobalControlPanelsContext {
                         TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId),
                         TelegramEngine.EngineData.Item.Peer.Birthday(id: context.account.peerId)
                     ),
-                    sgVaultFilteredContactBirthdays(context: context), // SG: Secret Vault — #83 (was: context.account.stateManager.contactBirthdays)
+                    sgFilteredContactBirthdays(context: context), // SG: Secret Vault — #83 (was: context.account.stateManager.contactBirthdays)
                     starsSubscriptionsContextPromise.get(),
                     accountFreezeConfiguration
                 )
@@ -396,6 +398,19 @@ public final class GlobalControlPanelsContext {
                         return .single(.accountFreeze)
                     } else if suggestions.contains(.starsSubscriptionLowBalance) {
                         if let starsSubscriptionsContext {
+                            #if SG_LITE
+                            return starsSubscriptionsContext.state
+                            |> map { state -> ChatListNotice? in
+                                if state.balance > StarsAmount.zero && !state.subscriptions.isEmpty {
+                                    return .starsSubscriptionLowBalance(
+                                        amount: state.balance,
+                                        peers: state.subscriptions.map { $0.peer }
+                                    )
+                                } else {
+                                    return nil
+                                }
+                            }
+                            #else
                             // SG: Secret Vault — #118: recomputed on vault changes; a vault-hidden subscription switches
                             // the notice to the nameless "_Multiple_" copy (peers: []).
                             return combineLatest(starsSubscriptionsContext.state, SecretVaultManager.shared.changes())
@@ -411,6 +426,7 @@ public final class GlobalControlPanelsContext {
                                     return nil
                                 }
                             }
+                            #endif
                         } else {
                             starsSubscriptionsContextPromise.set(.single(context.engine.payments.peerStarsSubscriptionsContext(starsContext: nil, missingBalance: true)))
                             return .single(nil)
@@ -723,7 +739,11 @@ public final class GlobalControlPanelsContext {
 
 // SG: Secret Vault — #83: contact birthdays without vault-hidden contacts, recomputed whenever the vault changes,
 // so neither the birthday card (`todayBirthdayPeerIds`) nor the `birthdays` handed to the gift screen name one.
-private func sgVaultFilteredContactBirthdays(context: AccountContext) -> Signal<[EnginePeer.Id: TelegramBirthday], NoError> {
+// A lite build has no Secret Vault (docs/lite.md): Telegram's contact birthdays, unfiltered.
+private func sgFilteredContactBirthdays(context: AccountContext) -> Signal<[EnginePeer.Id: TelegramBirthday], NoError> {
+    #if SG_LITE
+    return context.account.stateManager.contactBirthdays
+    #else
     let accountPeerId = context.account.peerId
     return combineLatest(context.account.stateManager.contactBirthdays, SecretVaultManager.shared.changes())
     |> map { birthdays, _ -> [EnginePeer.Id: TelegramBirthday] in
@@ -733,4 +753,5 @@ private func sgVaultFilteredContactBirthdays(context: AccountContext) -> Signal<
         }
         return birthdays.filter { !vault.shouldHide($0.key, accountPeerId: accountPeerId) }
     }
+    #endif
 }

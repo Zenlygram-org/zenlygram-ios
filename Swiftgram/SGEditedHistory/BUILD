@@ -1,5 +1,8 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
+# Zenlygram — the edit history page (EditedMessageHistoryController) behind the message menu's "Edit History" item.
+# A lite build (docs/lite.md) records no edit history and does not build it: TelegramUI lists it in
+# `sg_unless_lite([...])`.
 swift_library(
     name = "SGEditedHistory",
     module_name = "SGEditedHistory",

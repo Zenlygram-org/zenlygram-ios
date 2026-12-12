@@ -41,6 +41,7 @@ def build_arguments(configuration, **overrides):
         cacheDir=None,
         cacheHost=None,
         enableLenta=False,
+        zenlygramLite=False,
         embedWatchApp=False,
         target=None,
         continueOnError=False,

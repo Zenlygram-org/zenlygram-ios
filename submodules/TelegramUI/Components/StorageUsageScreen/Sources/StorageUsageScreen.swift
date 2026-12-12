@@ -25,7 +25,9 @@ import AnimatedTextComponent
 import BottomButtonPanelComponent
 import GlassBackgroundComponent
 import EdgeEffect
+#if !SG_LITE
 import SGChatLock // SG: Chat Lock
+#endif
 
 #if DEBUG
 import os.signpost
@@ -2391,12 +2393,17 @@ final class StorageUsageScreenComponent: Component {
                     var musicItems: [StorageFileListPanelComponent.Item] = []
                 }
 
+                #if !SG_LITE
                 let sgAccountPeerId = component.context.account.peerId // SG: Chat Lock
+                #endif
                 self.messagesDisposable = (component.context.engine.resources.renderStorageUsageStatsMessages(stats: contextStats, categories: [.files, .photos, .videos, .music], existingMessages: self.aggregatedData?.messages ?? [:])
                 |> deliverOn(Queue())
                 |> map { messages -> RenderResult in
-                    // SG: Chat Lock — locked chats' media never reach the Media/Files/Music lists (sizes and peer rows stay)
+                    #if !SG_LITE
+                    // SG: Chat Lock — locked chats' media never reach the Media/Files/Music lists (sizes and peer rows stay).
+                    // A lite build has no Chat Lock (docs/lite.md).
                     let messages = messages.filter { !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.key.peerId, accountPeerId: sgAccountPeerId) }
+                    #endif
                     let result = RenderResult()
 
                     result.messages = messages

@@ -208,9 +208,15 @@ def sg_config_sells(value):
 PURCHASE_SG_CONFIG_KEYS = ('iaps', 'apple_backend_enabled')
 # The only path `public_policy_url` may name (`_is_public_policy_url`): the monetization policy's.
 PUBLIC_POLICY_URL_PATH = '/v1/monetization'
+# Zenlygram — the one sg_config key a lite build reads (docs/lite.md, "Zenlygram's server"): a lite SGConfig declares and
+# decodes `privacy_policy_url` alone (the Privacy Policy row of Settings ▸ Zenlygram). Every other key belongs to code a
+# lite build leaves out — the server's address, the link bot, the entitlement and public-policy keys, the consent mode
+# and operator, the Tasks wire, the purchase pair, Lenta's ids — so a lite build embeds this key alone, and
+# `ipa_check.py --lite` fails on a binary that carries another (LITE_SERVER_CONFIG_KEYS).
+LITE_SG_CONFIG_KEYS = ('privacy_policy_url',)
 
 
-def sg_config_for_build(sg_config, enable_lenta, without_purchase_code=False):
+def sg_config_for_build(sg_config, enable_lenta, without_purchase_code=False, lite=False):
     """The sg_config the app is built with.
 
     `lenta_iaps` only when Lenta is compiled in, so a flag-off binary carries no Lenta product id
@@ -221,10 +227,16 @@ def sg_config_for_build(sg_config, enable_lenta, without_purchase_code=False):
     ORIGIN alone (`https://host[:port]`): such a build requests only the app-update policy of that origin and must
     not carry the monetization policy's address (SGEntitlementPublicPolicyConfiguration reads the origin of whatever
     it is given). A configuration that sells keeps its pair and its URL whatever is passed, and one that needs no
-    change is returned byte for byte."""
+    change is returned byte for byte.
+
+    `lite` is what Make.py passes for a lite build (--zenlygramLite, docs/lite.md; Make.py has refused Lenta, the
+    purchase code and a configuration that sells by then): its binary gets LITE_SG_CONFIG_KEYS alone, because a lite
+    SGConfig decodes nothing else and no code that read another key is compiled into it."""
     if sg_config == '':
         return sg_config
     value = json.loads(sg_config)
+    if lite and isinstance(value, dict):
+        return json.dumps({key: value[key] for key in LITE_SG_CONFIG_KEYS if key in value}, separators=(',', ':'), ensure_ascii=False)
     changed = False
     if not enable_lenta and 'lenta_iaps' in value:
         del value['lenta_iaps']
@@ -655,13 +667,13 @@ class BuildConfiguration:
         no purchase key."""
         return not self.sells_in_app_purchases
 
-    def write_to_variables_file(self, bazel_path, use_xcode_managed_codesigning, aps_environment, path, minimum_os_version='13.0', enable_lenta=False, without_purchase_code=False):
+    def write_to_variables_file(self, bazel_path, use_xcode_managed_codesigning, aps_environment, path, minimum_os_version='13.0', enable_lenta=False, without_purchase_code=False, lite=False):
         if not re.fullmatch(r'[0-9]+\.[0-9]+(?:\.[0-9]+)?', minimum_os_version):
             raise Exception('The minimum iOS version must be a dotted version number.')
         string = ''
         string += 'telegram_bazel_path = "{}"\n'.format(bazel_path)
         string += 'telegram_use_xcode_managed_codesigning = {}\n'.format('True' if use_xcode_managed_codesigning else 'False')
-        string += 'sg_config = """{}"""\n'.format(sg_config_for_build(self.sg_config, enable_lenta, without_purchase_code=without_purchase_code))
+        string += 'sg_config = """{}"""\n'.format(sg_config_for_build(self.sg_config, enable_lenta, without_purchase_code=without_purchase_code, lite=lite))
         string += 'telegram_bundle_id = "{}"\n'.format(self.bundle_id)
         string += 'telegram_minimum_os_version = "{}"\n'.format(minimum_os_version)
         string += 'telegram_api_id = "{}"\n'.format(self.api_id)

@@ -3,6 +3,11 @@ import Postbox
 import SwiftSignalKit
 import SGSimpleSettings
 
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) keeps neither deleted nor edited messages: none of this file is
+// compiled there, and its replay, validation, merge and sweeper call sites are `#if !SG_LITE`, so a deleted message
+// disappears and an edit replaces the text exactly as in Telegram.
+#if !SG_LITE
+
 // SG: retention engine for the fork's local-only message data (Batch 6).
 //
 // Kept-deleted messages ("Show Deleted Messages", SGSimpleSettings.showDeletedMessages)
@@ -283,7 +288,7 @@ func sgRetainDeletedMessages(transaction: Transaction, mediaBox: MediaBox, accou
             result.append(id)
             continue
         }
-        if message.sgIsKeptDeleted {
+        if message.sgServerCopyGone {
             continue
         }
         #if SG_PAYMENTS
@@ -329,7 +334,7 @@ func sgRetainDeletedMessagesWithGlobalIds(transaction: Transaction, mediaBox: Me
             guard let message = transaction.getMessage(id) else {
                 continue
             }
-            if message.sgIsKeptDeleted {
+            if message.sgServerCopyGone {
                 retain = true
                 continue
             }
@@ -361,7 +366,7 @@ func sgRetainMessageRemovedByValidation(transaction: Transaction, mediaBox: Medi
     guard let message = transaction.getMessage(id) else {
         return false
     }
-    if message.sgIsKeptDeleted {
+    if message.sgServerCopyGone {
         return true
     }
     if !SGSimpleSettings.shared.showDeletedMessages {
@@ -881,3 +886,5 @@ public func sgDeleteAllEditHistory(account: Account) -> Signal<Int, NoError> {
     }
     return step(total: 0)
 }
+
+#endif

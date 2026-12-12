@@ -249,7 +249,9 @@ public func stringForMessageTimestampStatus(
         }
     }
 
-    // SG: keep-deleted-messages — mark retained messages so they are distinguishable.
+    #if !SG_LITE
+    // SG: keep-deleted-messages — mark retained messages so they are distinguishable. A lite build keeps none
+    // (docs/lite.md).
     if let deletedAttribute = message.attributes.first(where: { $0 is DeletedMessageAttribute }) as? DeletedMessageAttribute {
         if deletedAttribute.deletionTimestamp > 0 {
             dateText = "🗑 " + stringForMessageTimestamp(timestamp: deletedAttribute.deletionTimestamp, dateTimeFormat: dateTimeFormat) + " · " + dateText
@@ -257,13 +259,16 @@ public func stringForMessageTimestampStatus(
             dateText = "🗑 " + dateText
         }
     }
+    #endif
 
     return dateText
 }
 
+#if !SG_LITE
 /// Zenlygram — does this message carry edit history the user can open? The predicate behind the context menu's
 /// "Edit History" item: the user toggle is on and the retained history has at least one visible (non-expired,
-/// non-purged) revision. Reading retained history is never gated by the entitlement.
+/// non-purged) revision. Reading retained history is never gated by the entitlement. A lite build records no edit
+/// history (docs/lite.md) and has no such item.
 public func sgMessageHasVisibleEditHistory(_ message: EngineMessage) -> Bool {
     guard SGSimpleSettings.shared.editHistoryEnabled else {
         return false
@@ -273,3 +278,4 @@ public func sgMessageHasVisibleEditHistory(_ message: EngineMessage) -> Bool {
     }
     return !history.sgVisibleHistory(now: sgRetentionNow(), purgeBefore: SGSimpleSettings.shared.editHistoryPurgeBefore).isEmpty
 }
+#endif

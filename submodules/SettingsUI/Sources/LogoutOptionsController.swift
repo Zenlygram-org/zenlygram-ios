@@ -1,5 +1,8 @@
 import SGStrings
+// Zenlygram — the cloud-tasks notice of the logout confirmation; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 import Foundation
 import UIKit
 import Display
@@ -268,13 +271,17 @@ public func logoutOptionsController(context: AccountContext, navigationControlle
         ]), nil)
     }, logout: {
         let presentationData = context.sharedContext.currentPresentationData.with { $0 }
-        var confirmationText = presentationData.strings.Settings_LogoutConfirmationText
         // MARK: Zenlygram — Tasks R4: what logging out costs this account's cloud tasks (unsent changes,
         // a device-to-Cloud copy that resumes at the next sign-in); no line when nothing is waiting, the
-        // generic notice when the counts cannot be read.
+        // generic notice when the counts cannot be read. A lite build has no Tasks: Telegram's text alone.
+        #if SG_LITE
+        let confirmationText = presentationData.strings.Settings_LogoutConfirmationText
+        #else
+        var confirmationText = presentationData.strings.Settings_LogoutConfirmationText
         if let tasksNotice = sgTasksLogoutNotice(accountPeerId: context.account.peerId.toInt64(), languageCode: presentationData.strings.baseLanguageCode, genericNotice: i18n("Tasks.Cloud.LogoutNotice", presentationData.strings.baseLanguageCode)) {
             confirmationText += "\n\n" + tasksNotice
         }
+        #endif
         let alertController = textAlertController(context: context, title: presentationData.strings.Settings_LogoutConfirmationTitle, text: confirmationText, actions: [
             TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {
             }),

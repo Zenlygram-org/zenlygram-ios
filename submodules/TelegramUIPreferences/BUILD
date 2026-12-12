@@ -1,6 +1,8 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+# Zenlygram — the lite build (docs/lite.md) has no Tasks: no RootTab.tasks and no CallListSettings.showTasksTab.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 swift_library(
     name = "TelegramUIPreferences",
@@ -8,13 +10,14 @@ swift_library(
     srcs = glob([
         "Sources/**/*.swift",
     ]),
-    # Zenlygram — SG_LENTA compiles RootTab.lenta / CallListSettings.showLentaTab (flag-on builds only).
+    # Zenlygram — SG_LENTA compiles RootTab.lenta / CallListSettings.showLentaTab (flag-on builds only); SG_LITE
+    # leaves out RootTab.tasks and CallListSettings.showTasksTab (a lite build has no Tasks).
     copts = [
         "-warnings-as-errors",
     ] + select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = [
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/Postbox:Postbox",
@@ -31,11 +34,12 @@ swift_library(
     srcs = glob([
         "Tests/**/*.swift",
     ]),
-    # Same define as the library, so the SG_LENTA test cases run in flag-on test builds.
+    # Same defines as the library, so the SG_LENTA test cases run in flag-on test builds and the Tasks cases only
+    # outside a lite one.
     copts = select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = [
         ":TelegramUIPreferences",
         "//submodules/TelegramCore:TelegramCore",

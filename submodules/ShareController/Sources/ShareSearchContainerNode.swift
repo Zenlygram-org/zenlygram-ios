@@ -2,7 +2,9 @@ import Foundation
 import UIKit
 import AsyncDisplayKit
 import TelegramCore
+#if !SG_LITE
 import SGSecretVault
+#endif
 import Postbox
 import SwiftSignalKit
 import Display
@@ -370,10 +372,12 @@ final class ShareSearchContainerNode: ASDisplayNode, ShareContentContainerNode {
                     var index: Int32 = 0
                     
                     var existingPeerIds = Set<EnginePeer.Id>()
+                    #if !SG_LITE
                     // SG: Secret Vault — pre-seed this account's vault members so no later stage (local or server
                     // results) can add them (audit #17). While the vault state is unreadable this set is empty and
                     // the per-row `shouldHide` checks below fail closed instead.
                     existingPeerIds.formUnion(SecretVaultManager.shared.vaultedPeerIds(accountPeerId: context.accountPeerId))
+                    #endif
                     
                     let lowercasedQuery = query.lowercased()
                     if strings.DialogList_SavedMessages.lowercased().hasPrefix(lowercasedQuery) || "saved messages".hasPrefix(lowercasedQuery) {
@@ -386,7 +390,7 @@ final class ShareSearchContainerNode: ASDisplayNode, ShareContentContainerNode {
                     
                     for renderedPeer in foundLocalPeers {
                         if let peer = renderedPeer.peers[renderedPeer.peerId], peer.id != accountPeer.id {
-                            if !existingPeerIds.contains(renderedPeer.peerId) && canSendMessagesToPeer(EnginePeer(peer)) && !SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: context.accountPeerId) {
+                            if !existingPeerIds.contains(renderedPeer.peerId) && canSendMessagesToPeer(EnginePeer(peer)) && !sgShareSheetHidesPeer(peer.id, accountPeerId: context.accountPeerId) {
                                 existingPeerIds.insert(renderedPeer.peerId)
                                 entries.append(ShareSearchPeerEntry(index: index, peer: EngineRenderedPeer(renderedPeer), presence: nil, requiresPremiumForMessaging: peerRequiresPremiumForMessaging[peer.id] ?? false, requiresStars: nil, theme: theme, strings: strings, isGlobal: false))
                                 index += 1
@@ -405,7 +409,7 @@ final class ShareSearchContainerNode: ASDisplayNode, ShareContentContainerNode {
                         for foundPeer in foundRemotePeers.0 {
                             let peer = foundPeer.peer
                             // SG: Secret Vault — server "my results" must not re-add vault chats (audit #17).
-                            if !existingPeerIds.contains(peer.id) && canSendMessagesToPeer(peer) && !SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: context.accountPeerId) {
+                            if !existingPeerIds.contains(peer.id) && canSendMessagesToPeer(peer) && !sgShareSheetHidesPeer(peer.id, accountPeerId: context.accountPeerId) {
                                 existingPeerIds.insert(peer.id)
                                 entries.append(ShareSearchPeerEntry(index: index, peer: EngineRenderedPeer(peer: foundPeer.peer), presence: nil, requiresPremiumForMessaging: peerRequiresPremiumForMessaging[peer.id] ?? false, requiresStars: nil, theme: theme, strings: strings, isGlobal: false))
                                 index += 1
@@ -415,7 +419,7 @@ final class ShareSearchContainerNode: ASDisplayNode, ShareContentContainerNode {
                         for foundPeer in foundRemotePeers.1 {
                             let peer = foundPeer.peer
                             // SG: Secret Vault — nor global results (audit #17).
-                            if !existingPeerIds.contains(peer.id) && canSendMessagesToPeer(peer) && !SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: context.accountPeerId) {
+                            if !existingPeerIds.contains(peer.id) && canSendMessagesToPeer(peer) && !sgShareSheetHidesPeer(peer.id, accountPeerId: context.accountPeerId) {
                                 existingPeerIds.insert(peer.id)
                                 entries.append(ShareSearchPeerEntry(index: index, peer: EngineRenderedPeer(peer: peer), presence: nil, requiresPremiumForMessaging: peerRequiresPremiumForMessaging[peer.id] ?? false, requiresStars: nil, theme: theme, strings: strings, isGlobal: true))
                                 index += 1

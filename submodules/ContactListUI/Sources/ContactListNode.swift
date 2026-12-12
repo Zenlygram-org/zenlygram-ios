@@ -22,7 +22,9 @@ import AppBundle
 import ContextUI
 import PhoneNumberFormat
 import LocalizedPeerData
+#if !SG_LITE
 import SGSecretVault
+#endif
 import ContextUI
 
 private let dropDownIcon = { () -> UIImage in
@@ -450,6 +452,7 @@ private func contactListNodeEntries(
 ) -> [ContactListNodeEntry] {
     var entries: [ContactListNodeEntry] = []
 
+    #if !SG_LITE
     // Secret Vault: hide vaulted peers from passive contact surfaces (Contacts tab, compose /
     // new-message picker, new-group & add-member pickers, frequent/suggested rows). Device
     // contacts are never vaulted and pass through. Single choke point for all of them.
@@ -460,6 +463,7 @@ private func contactListNodeEntries(
         return true
     }
     let topPeers = topPeers.filter { !SecretVaultManager.shared.shouldHide($0.id, accountPeerId: accountPeerId) }
+    #endif
 
     var commonHeader: ListViewItemHeader?
     var orderedPeers: [ContactListPeer]
@@ -1698,7 +1702,12 @@ public final class ContactListNode: ASDisplayNode {
                     
                     // SG: Secret Vault — SecretVaultManager.changes(): re-run the keyed vault filter of contactListNodeEntries
                     // when the vault changes (value unused).
-                    return combineLatest(accountPeer, foundPeers.get(), peerRequiresPremiumForMessaging, foundDeviceContacts, selectionStateSignal, pendingRemovalPeerIdsSignal, presentationDataPromise.get(), SecretVaultManager.shared.changes())
+                    #if SG_LITE
+                    let sgFilterChanges: Signal<Void, NoError> = .single(Void())
+                    #else
+                    let sgFilterChanges: Signal<Void, NoError> = SecretVaultManager.shared.changes()
+                    #endif
+                    return combineLatest(accountPeer, foundPeers.get(), peerRequiresPremiumForMessaging, foundDeviceContacts, selectionStateSignal, pendingRemovalPeerIdsSignal, presentationDataPromise.get(), sgFilterChanges)
                     |> mapToQueue {
                         accountPeer,
                         foundPeers,
@@ -2022,6 +2031,11 @@ public final class ContactListNode: ASDisplayNode {
                     topPeers = .single([])
                 }
                 
+                #if SG_LITE
+                let sgFilterChanges: Signal<Void, NoError> = .single(Void())
+                #else
+                let sgFilterChanges: Signal<Void, NoError> = SecretVaultManager.shared.changes() // SG: Secret Vault — re-filter when the vault changes (value unused)
+                #endif
                 return (
                     combineLatest(
                         self.contactPeersViewPromise.get(),
@@ -2033,7 +2047,7 @@ public final class ContactListNode: ASDisplayNode {
                         contactsWarningSuppressed.get(),
                         self.storySubscriptions.get(),
                         topPeers,
-                        SecretVaultManager.shared.changes() // SG: Secret Vault — re-filter when the vault changes (value unused)
+                        sgFilterChanges
                     )
                     |> mapToQueue {
                         view,

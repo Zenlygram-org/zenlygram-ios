@@ -30,7 +30,11 @@ public func updateMessageReactionsInteractively(account: Account, messageIds: [M
         var messagesWithoutGroups: [Message] = []
         var messagesByGroupId: [Int64: [Message]] = [:]
         
-        let messages = messageIds.compactMap { transaction.getMessage($0) }.filter { !$0.sgIsKeptDeleted } // SG
+        #if SG_LITE
+        let messages = messageIds.compactMap { transaction.getMessage($0) }
+        #else
+        let messages = messageIds.compactMap { transaction.getMessage($0) }.filter { !$0.sgServerCopyGone } // SG: no reaction on a kept-deleted copy
+        #endif
         for message in messages {
             if let groupingKey = message.groupingKey {
                 if messagesByGroupId[groupingKey] == nil {
@@ -174,7 +178,9 @@ public func updateMessageReactionsInteractively(account: Account, messageIds: [M
 
 func _internal_sendStarsReactionsInteractively(account: Account, messageId: MessageId, count: Int, privacy: TelegramPaidReactionPrivacy?) -> Signal<TelegramPaidReactionPrivacy, NoError> {
     return account.postbox.transaction { transaction -> TelegramPaidReactionPrivacy in
+        #if !SG_LITE
         if sgIsKeptDeletedMessage(transaction.getMessage(messageId)) { return .default } // SG: never spend Stars on a kept-deleted message
+        #endif
         transaction.setPendingMessageAction(type: .sendStarsReaction, id: messageId, action: SendStarsReactionsAction(randomId: Int64.random(in: Int64.min ... Int64.max)))
         var resolvedPrivacyValue: TelegramPaidReactionPrivacy = .default
         transaction.updateMessage(messageId, update: { currentMessage in

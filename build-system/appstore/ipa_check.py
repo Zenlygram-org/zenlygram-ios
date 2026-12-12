@@ -2,9 +2,13 @@
 """Zenlygram — pre-upload checks for the App Store IPA (appstore/CHECKLIST.md "release_arm64 production build").
 
     python3 build-system/appstore/ipa_check.py bazel-bin/Telegram/Swiftgram.ipa \
-        [--config build-system/zenlygram-appstore.local.json] [--build-number N] [--minimum-os 15.0] [--skip-boundary]
+        [--config build-system/zenlygram-appstore.local.json] [--build-number N] [--minimum-os 15.0] [--skip-boundary] \
+        [--lite]
 
 Also accepts an unpacked .app (simulator or device) for a partial check. Exit 0 = every check passed.
+
+The report opens with the build it checks: `info build    lite …` with --lite (an IPA built with Make.py build
+--zenlygramLite, docs/lite.md), `info build    full …` without.
 
 Checks (each printed as ok / FAIL):
   bundle   Payload/<name>.app is Zenlygram.app, CFBundleExecutable / CFBundleName / CFBundleIconName are not "Swiftgram",
@@ -18,8 +22,9 @@ Checks (each printed as ok / FAIL):
   export   ITSAppUsesNonExemptEncryption is false (owner decision 2026-11-09)
   privacy  exactly 11 PrivacyInfo.xcprivacy files (app + 6 extensions + 4 frameworks); none carries an XML comment (a
            comment ships as plain text in the bundle); the app's and TelegramUIFramework's declare exactly the App
-           Privacy label of the store record (APP_PRIVACY_LABEL: each type linked, none tracking, the purposes equal),
-           every other manifest no collected data, and none declares tracking or a tracking domain
+           Privacy label of the store record (APP_PRIVACY_LABEL: each type linked, none tracking, the purposes equal;
+           with --lite APP_PRIVACY_LABEL_LITE, a lite build sending nothing to Zenlygram's server), every other
+           manifest no collected data, and none declares tracking or a tracking domain
   watch    no embedded Watch app unless --expect-watch
   signing  (IPA / device .app only) each of the 7 bundles has an embedded.mobileprovision; the main app's signed
            entitlements carry aps-environment=production, application-groups group.<bundle>, no get-task-allow
@@ -59,10 +64,12 @@ Checks (each printed as ok / FAIL):
                     manifest lists that one version (current_version = min_valid_version) with the vendored
                     entry, each text is byte for byte the vendored one and names no subscription wording
                     (CONSENT_PURCHASE_WORDING) — versions 1 and 2 describe Zenlygram Pro and the purchase flows
-                    (//Swiftgram/SGCustomerSync:SGCustomerSyncResourcesCurrentText, owner decision 2026-12-06)
+                    (//Swiftgram/SGCustomerSync:SGCustomerSyncResourcesCurrentText, owner decision 2026-12-06);
+                    with --lite no SGCustomerSyncResources.bundle at all (a lite build has no data consent)
            mode     (every configuration) the app has one consent mode, optional: the configuration's consent_mode is
                     "optional" or absent, and the sg_config embedded in the binaries carries that one and no other
-                    (none when the configuration has none: the app then reads optional)
+                    (none when the configuration has none: the app then reads optional); with --lite none at all (a lite
+                    build has no data consent)
            one mode (every configuration) the removed "consent required" mode ships nothing: no string table holds a
                     Consent.Declined.* key or another key of that mode (REMOVED_CONSENT_KEYS), and no Mach-O names
                     one of them, the decline page's type or its zg.consent.declined identifiers
@@ -117,9 +124,21 @@ Checks (each printed as ok / FAIL):
            file of its bundle; no Mach-O names the removed SF Camera lookup (SF_CAMERA_NAMES: the shifted and the plain
            family name, the backwards file name), as bytes or as a Swift short-string immediate. latinmodern-math.otf
            passes
+  lite     (only with --lite: an IPA built with Make.py build --zenlygramLite, docs/lite.md) nothing of the areas a lite
+           build leaves out ships. One line per area of LITE_EXCLUDED_AREAS (Secret Vault, Chat Lock, Deleted & Edited
+           Messages, Call Recording, Tasks, Zenlygram's server): none of its names in a Mach-O (as bytes or as a Swift
+           short-string immediate), a bundle path or an asset name, no key under its roots in a string table, none of its
+           texts (en, ru, uz; any case, any apostrophe) in a table's values, an Info.plist or a Mach-O. Then: the
+           SGLocalizable tables hold no key of Swiftgram/SGStrings/lite-excluded-keys.txt or payments-only-keys.txt; no
+           Assets.car holds SwiftgramPro or pro; the embedded sg_config names no key of Zenlygram's server (a lite build
+           embeds privacy_policy_url alone); no microphone purpose string is the full build's text (that one names the
+           call recordings); the configuration sells nothing. With --lite the privacy line also holds the two label
+           manifests to APP_PRIVACY_LABEL_LITE (no data for Zenlygram), the consent texts line wants no
+           SGCustomerSyncResources.bundle and the consent mode line no embedded consent_mode
 """
 
 import argparse
+import functools
 import json
 import os
 import plistlib
@@ -666,9 +685,13 @@ def find_purchase_engine_names(data, code_strings):
 
 
 def read_strings_entries(path):
-    """A .strings / .stringsdict file (binary, XML or old-style text plist) as its dictionary, or None when unreadable."""
+    """A .strings / .stringsdict file (binary, XML or old-style text plist) as its dictionary, or None when unreadable.
+    An empty file is an empty table: a debug build bundles the languages Telegram ships no table for (ar, be, …) as
+    zero-byte Localizable.strings, which the system reads as a table without entries."""
     with open(path, 'rb') as f:
         raw = f.read()
+    if not raw.strip():
+        return {}
     try:
         table = plistlib.loads(raw)
     except Exception:
@@ -845,6 +868,15 @@ APP_PRIVACY_LABEL = {
     'NSPrivacyCollectedDataTypeOtherDiagnosticData': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
     'NSPrivacyCollectedDataTypeOtherDataTypes': frozenset({APP_FUNCTIONALITY, ANALYTICS}),
 }
+# A lite build (docs/lite.md, --lite) sends nothing to Zenlygram's server: its two label manifests
+# (Telegram/LitePrivacy/App and Telegram/LitePrivacy/TelegramUI, byte-identical, selected by //Telegram:zenlygramLite)
+# declare only what the code it keeps collects, Google reCAPTCHA's device id and interaction signals for Telegram's own
+# sign-up check (App Functionality; PerformanceData stays off as on the full label, owner decision 2026-12-06). The App
+# Store record of a lite release carries this label.
+APP_PRIVACY_LABEL_LITE = {
+    'NSPrivacyCollectedDataTypeDeviceID': frozenset({APP_FUNCTIONALITY}),
+    'NSPrivacyCollectedDataTypeProductInteraction': frozenset({APP_FUNCTIONALITY}),
+}
 PRIVACY_MANIFEST = 'PrivacyInfo.xcprivacy'
 # Relative to the .app: the two manifests that carry the label.
 LABEL_MANIFESTS = (PRIVACY_MANIFEST, 'Frameworks/TelegramUIFramework.framework/' + PRIVACY_MANIFEST)
@@ -894,10 +926,12 @@ def collected_data_problems(manifest, label):
     return problems
 
 
-def check_privacy_manifests(report, app):
+def check_privacy_manifests(report, app, lite=False):
     """A manifest ships as written: an XML comment is plain text in the bundle (6760 carried descriptions of the removed
     purchase code that way), so none may have one. The app's and TelegramUIFramework's declare exactly
-    APP_PRIVACY_LABEL; every other one collects nothing; none tracks."""
+    APP_PRIVACY_LABEL (APP_PRIVACY_LABEL_LITE for a lite build); every other one collects nothing; none tracks."""
+    label = APP_PRIVACY_LABEL_LITE if lite else APP_PRIVACY_LABEL
+    label_name = 'APP_PRIVACY_LABEL_LITE' if lite else 'APP_PRIVACY_LABEL'
     rel = lambda path: os.path.relpath(path, app)
     paths = [path for path in bundle_files(app, (PRIVACY_MANIFEST,)) if os.path.basename(path) == PRIVACY_MANIFEST]
     commented, notes = [], []
@@ -919,7 +953,7 @@ def check_privacy_manifests(report, app):
             problems.append('NSPrivacyTracking is not false')
         if manifest.get('NSPrivacyTrackingDomains'):
             problems.append('tracking domains {}'.format(manifest.get('NSPrivacyTrackingDomains')))
-        problems += collected_data_problems(manifest, APP_PRIVACY_LABEL if rel(path) in LABEL_MANIFESTS else {})
+        problems += collected_data_problems(manifest, label if rel(path) in LABEL_MANIFESTS else {})
         if problems:
             notes.append('{}: {}'.format(rel(path), ', '.join(problems)))
     for missing in (m for m in LABEL_MANIFESTS if not os.path.isfile(os.path.join(app, m))):
@@ -930,9 +964,10 @@ def check_privacy_manifests(report, app):
     else:
         report.check('privacy', not commented, 'no XML comment in {} PrivacyInfo.xcprivacy files'.format(len(paths)) if not commented
                      else 'XML comments ship as plain text in ' + ', '.join(commented) + ' — remove them (the explanations belong in appstore/CHECKLIST.md)')
-    report.check('privacy', not notes, 'collected data = the App Privacy label ({} types, linked, not tracking) in the app and TelegramUIFramework '
-                 'manifests, none in the other {}; no tracking'.format(len(APP_PRIVACY_LABEL), max(0, len(paths) - len(LABEL_MANIFESTS)))
-                 if not notes else 'the privacy manifests differ from the App Privacy label (APP_PRIVACY_LABEL, appstore/CHECKLIST.md): ' + '; '.join(notes))
+    report.check('privacy', not notes, 'collected data = the {}App Privacy label ({} types, linked, not tracking) in the app and TelegramUIFramework '
+                 'manifests, none in the other {}; no tracking'.format('lite build\'s ' if lite else '', len(label), max(0, len(paths) - len(LABEL_MANIFESTS)))
+                 if not notes else 'the privacy manifests differ from the App Privacy label ({}, {}): '.format(
+                     label_name, 'docs/lite.md' if lite else 'appstore/CHECKLIST.md') + '; '.join(notes))
 
 
 # The consent texts a build that sells nothing bundles (App Store Guideline 5.6; owner decision 2026-12-06): the current
@@ -1028,11 +1063,17 @@ def consent_tree_problems(root, source=CONSENT_SOURCE):
     return problems
 
 
-def check_consent_texts(report, app):
+def check_consent_texts(report, app, lite=False):
     """Guideline 5.6: the consent texts of a build that sells nothing are the current text alone (v1 / v2 describe the
-    subscription, Zenlygram Pro and the purchase flows)."""
+    subscription, Zenlygram Pro and the purchase flows). A lite build (docs/lite.md) has no data consent at all: it
+    bundles no consent text."""
     rel = lambda path: os.path.relpath(path, app)
     bundles = sorted(os.path.join(d, n) for d, dirs, _files in os.walk(app) for n in dirs if n == CONSENT_BUNDLE_NAME)
+    if lite:
+        report.check('consent', not bundles, 'no consent texts: no {} (a lite build has no data consent, docs/lite.md)'.format(CONSENT_BUNDLE_NAME)
+                     if not bundles else 'a lite build bundles consent texts: ' + ', '.join(rel(b) for b in bundles)
+                     + ' — it must not link SGCustomerSync (docs/lite.md)')
+        return
     notes, versions = [], set()
     for bundle in bundles:
         problems = consent_tree_problems(os.path.join(bundle, 'consent'))
@@ -1048,9 +1089,10 @@ def check_consent_texts(report, app):
                  + ' — a build that sells nothing bundles :SGCustomerSyncResourcesCurrentText (Swiftgram/SGCustomerSync/BUILD)')
 
 
-def check_consent_mode(report, app, sg_config):
+def check_consent_mode(report, app, sg_config, lite=False):
     """The app has one consent mode, optional (2026-12-10): the configuration names it or none, and the binary embeds
-    the configuration's consent_mode and no other."""
+    the configuration's consent_mode and no other. A lite build (docs/lite.md) has no data consent: Make.py embeds no
+    consent_mode into it, whatever the configuration says."""
     configured = sg_config.get('consent_mode')
     if configured is not None and configured != CONSENT_MODE:
         report.check('consent', False, 'the configuration says consent_mode {!r}: the app has one consent mode, {} (or none)'.format(
@@ -1062,8 +1104,13 @@ def check_consent_mode(report, app, sg_config):
             data = f.read()
         for match in CONSENT_MODE_PATTERN.finditer(data):
             found.setdefault(match.group(1).decode('utf-8', 'replace'), set()).add(os.path.basename(path))
-    expected = {configured} if isinstance(configured, str) else set()
     where = '; '.join('{} in {}'.format(mode, ', '.join(sorted(names))) for mode, names in sorted(found.items()))
+    if lite:
+        report.check('consent', not found, 'embedded sg_config consent_mode = none (a lite build has no data consent, docs/lite.md)'
+                     if not found else 'embedded consent_mode {}: a lite build embeds none (Make.py embeds privacy_policy_url '
+                     'alone, docs/lite.md)'.format(where))
+        return
+    expected = {configured} if isinstance(configured, str) else set()
     report.check('consent', set(found) == expected,
                  'embedded sg_config consent_mode = {} (configuration: {})'.format(where or 'none', configured if configured is not None else 'none — the app reads optional')
                  if set(found) == expected else 'embedded consent_mode {} but the configuration says {}'.format(
@@ -1928,6 +1975,399 @@ def check_no_apple_fonts(report, app):
                  if not notes else 'an Apple font or its lookup is in the bundle (ITMS-91198): ' + '; '.join(notes))
 
 
+# ---- A lite build (docs/lite.md, --lite) --------------------------------------------------------------------------
+
+# What a lite build (Make.py build --zenlygramLite, //Telegram:zenlygramLite: the first App Store release, owner decision
+# 2026-12-11) leaves out, by area (docs/lite.md, each area's "Gate names"), as an IPA would still show it:
+#   names  what the area's code leaves in a binary (modules, types, members, settings, storage and Keychain names, log
+#          tags, request paths), searched in every Mach-O as bytes and as a Swift short-string immediate, in every path
+#          of the bundle and in every asset name of every Assets.car. A name matches in each case its words take in code
+#          (`chatLock`, `ChatLock`, `chatlock`, `CHATLOCK`, `chat_lock`), not in any case: a mixed case such as
+#          `cHaTlOcK` occurs in the mangled symbol names of unrelated code (lower-cased, 45 of 2000 random five-letter
+#          words were in a full build's binaries, 9 in the case forms of a word);
+#   roots  the roots of its string keys: a key under a root (the root itself, or the root, a dot and more) in any string
+#          table of the bundle;
+#   texts  what its screens said (en, ru, uz), matched as text_pattern does (any case, any apostrophe, any quotation mark
+#          or none) in the values of every string table, in every Info.plist and in every Mach-O.
+# A full build carries each of them; no code a lite build compiles and nothing it bundles does (LiteSourceTests in
+# tests/test_ipa_check_lite.py read the sources as a lite build's compiler sees them, with the lite reader of
+# build-system/Make/tests). Kept, and not searched: the neutral names both builds share (`sgServerCopyGone`,
+# `fenixSetupProtectionIfNeeded`, `sgShowCallScreenAboveBarriers`, `dropsRootActions`, `tabSettings`), Telegram's own
+# group call recording (`Call.RecordingDisabledMessage`, TDLib's `toggle_group_call_recording`) and the Privacy Policy
+# row (`Settings.Data.PrivacyPolicy`, `privacy_policy_url`).
+# (area, ((label, pattern), ...), key roots, texts)
+LITE_EXCLUDED_AREAS = (
+    ('Secret Vault', (
+        # SGSecretVault and every vault name the kept modules had (`secretVaultEnabled`, `secretVaultMutedPeerIds`,
+        # `sgOpenSecretVault`, `FenixSecretVaultChanged`, `SGVaultCodeShape`, `zg.protect.vaultConfigured`, the
+        # Settings.SecretVault.* keys in code): nothing a lite build compiles says "vault"
+        # upstream TelegramUI carries the BIP39 English word list (TON wallet mnemonics), one word per line:
+        # 'various\nvast\nvault\nvehicle\nvelvet' is that list, not the vault (seen in the first lite IPA, 6810)
+        ('vault', re.compile(rb'(?<!vast[\n\x00.])[Vv]ault(?![\n\x00.]vehicle)|VAULT')),
+        ('hideCallsFromRecents', re.compile(rb'[Hh]ideCallsFromRecents')),
+    ), ('Settings.SecretVault', 'Settings.HideCallsFromRecents'), (
+        'Secret Vault', 'Hide Calls from Phone Recents',
+        'Секретное хранилище', 'секретное хранилище', 'Скрывать звонки из «Недавних»',
+        'Maxfiy seyf', "Qo'ng'iroqlarni Telefon tarixidan yashirish",
+    )),
+    ('Chat Lock', (
+        # SGChatLock and SGChatLockFlows with their glue and screens (ChatLockSession, ChatLockControllerGate,
+        # ChatLockedPreviewController, FenixuzChatLockStrings, SGChatLockCenterStrings ...), the `uz.fenixuz.app.ChatLock`
+        # Keychain service, `zg.protect.chatLockConfigured`, `fenixChatLockLockedPeersDidChange`, and the usage
+        # statistics' Chat Lock names (SGCustomerSyncCore: the `chat_lock` screens, feature, error domain and events)
+        ('chat lock', re.compile(rb'[Cc]hat_?[Ll]ock|CHAT_?LOCK')),
+        # ChatPincodeManager and ChatPincodeViewController
+        ('pincode', re.compile(rb'[Pp]in[Cc]ode|PINCODE')),
+        # the protection store's verdict, snapshot and recovery, and their copy
+        ('SGProtection', re.compile(rb'SGProtection|SGPeerProtection')),
+        # the store's module, which a lite build does not link: its name (in every symbol of the module), the store,
+        # its Keychain helper and its settings migration with the migration bits
+        ('SGProtectedStore', re.compile(rb'SGProtected(?:Store|Keychain|Migration)|SGSharedDefaultsMigration')),
+        # the store's Keychain service and defaults keys, the settings migration's `zg.protect.migrations` among them
+        ('protection store', re.compile(rb'uz\.zenlygram\.protected|zg\.protect\.')),
+    ), ('Settings.ChatLock',), (
+        'Chat Lock', 'Блокировка чатов', 'блокировка чатов', 'Chat qulfi',
+    )),
+    ('Deleted & Edited Messages', (
+        # SGEditedHistory, EditedHistoryStrings, the edit history's settings (`editHistoryEnabled`,
+        # `editHistoryPurgeBefore`) and helpers (`sgEditHistoryMessageCount`, `sgDeleteAllEditHistory`,
+        # `sgMessageHasVisibleEditHistory`), the Settings.EditHistory* and ContextMenu.EditedHistory keys, the usage
+        # statistics' `edit_history` screens, feature and event with `SGAnalyticsEditHistoryKind` (SGCustomerSyncCore)
+        # and the entitlement's purchase-only `edithistory` capability
+        ('edit history', re.compile(rb'[Ee]dit(?:ed)?_?[Hh]istory|EDIT(?:ED)?_?HISTORY')),
+        # the two attributes (TelegramCore) and the history page
+        ('EditedMessageHistory', re.compile(rb'EditedMessageHistory')),
+        ('DeletedMessageAttribute', re.compile(rb'DeletedMessageAttribute')),
+        # the kept copies' helpers, setting and keys (the gallery's local `sgKeptDeleted` is no name a binary keeps)
+        ('kept deleted', re.compile(rb'sgIsKeptDeleted|[Kk]eptDeleted(?:MessageCount|Messages|PurgeBefore|UI|\.)')),
+        # the retention engine with its log tag, the sweeper's index reads (Postbox), the settings migration's M6 case
+        # (`m6RetentionSettings`) and the entitlement's purchase-only capture names (`createRetainedHistoryRecord`,
+        # `SGEntitlementRetainedHistoryCapture`, `retainedHistoryCaptureBlockedFlag`)
+        ('retention', re.compile(rb'SGRetention|sgRetention|SGDeletionReplay|sgTimestampBasedAttribute|sgScanMessageAttributes|'
+                                 rb'[Rr]etentionSettings|[Rr]etainedHistory')),
+        # the settings keys and the capture-defaults migration
+        ('deleted-message settings', re.compile(rb'[Ss]howDeletedMessages|deletedMessagesRegistry|deletedMessagesLastSweep|'
+                                                rb'migrated_captureDefaults')),
+        # the usage statistics' feature name (SGCustomerSyncCore); not `deletedMessages`, a Postbox view of Telegram's
+        ('deleted_messages', re.compile(rb'deleted_messages|DELETED_MESSAGES')),
+    ), ('Settings.EditHistory', 'Settings.ShowDeletedMessages', 'Settings.DeletedMessages', 'Settings.Retention',
+        'Settings.Hub.History', 'ContextMenu.EditedHistory', 'ContextMenu.KeptDeleted', 'Chat.KeptDeleted'), (
+        'Deleted & Edited Messages', 'Show Deleted Messages', 'Save Edit History', 'Remove All Deleted in This Chat',
+        'Удалённые и изменённые', 'Показывать удалённые сообщения', 'Сохранять историю изменений',
+        "O'chirilgan va tahrirlangan", "O'chirilgan xabarlarni ko'rsatish", 'Tahrir tarixini saqlash',
+    )),
+    ('Call Recording', (
+        # SGCallRecording, SGCallRecordingDelivery(Core), SGCallRecordingObjC, the recordings list
+        # (`sgCallRecordingsController`), `updateCallRecordingIndicator`, the settings keys (`callRecordingConsentAccepted`,
+        # `callRecordingNotifyOtherParty`, `callRecordingSendToSavedMessages`), the CallRecording.* keys in code;
+        # Telegram's own group call recording (`…GroupCallRecording`, TDLib's) is not one
+        ('call recording', re.compile(rb'(?<!roup)[Cc]all[Rr]ecording')),
+        ('SGOggFileDataItem', re.compile(rb'SGOggFileDataItem')),
+        ('SGRecordingBadgeView', re.compile(rb'SGRecordingBadge')),
+        ('OutgoingLocalFileUploadGate', re.compile(rb'OutgoingLocalFileUploadGate')),
+        # the shared audio device's tap (TelegramVoip, TgVoipWebrtc)
+        ('audio tap', re.compile(rb'addAudioTap|setRecordingSink|SGCallAudioTap')),
+        # the recordings' directory and the delivery's store
+        ('zenlygram-call-recording', re.compile(rb'zenlygram-call-recording')),
+    ), ('CallRecording', 'Settings.CallRecording', 'Settings.Hub.CallRecording'), (
+        'Recording this call', 'Record this call?', 'Call recordings',
+        # the full build's microphone purpose string: the Info.plist's and the en InfoPlist.strings'
+        'call recordings you choose to start', 'record calls when you choose to start recording',
+        'Идёт запись звонка', 'Записать этот звонок?', 'Записи звонков', 'Запись звонков',
+        'Qoʻngʻiroq yozilmoqda', 'Bu qoʻngʻiroq yozilsinmi?', 'Qoʻngʻiroq yozuvlari', "Qo'ng'iroq yozuvi",
+    )),
+    ('Tasks', (
+        # SGTasks (TasksTabController aside, every Tasks type is SGTasks…: SGTasksSyncCoordinator, SGTasksCloudRepository,
+        # SGTasksL10n …), the `sgtasks.` defaults and `sgTasksLogoutNotice`
+        ('SGTasks', re.compile(rb'[Ss][Gg][Tt]asks')),
+        ('TasksTabController', re.compile(rb'[Tt]asksTabController')),
+        # the task database and its queue
+        ('task database', re.compile(rb'Todo(?:Storage|Database)|fenixuz_todo|uz\.fenixuz\.todo')),
+        # the tab's setting and the customer-data module's Tasks hooks
+        ('Tasks tab', re.compile(rb'[Ss]howTasksTab|installTasksConsentEntry|tasksPromptIfUndecided')),
+        # the Cloud Tasks stores and queues
+        ('Cloud Tasks storage', re.compile(rb'zenlygram-tasks-|uz\.zenlygram\.tasks\.')),
+    ), ('Tasks', 'Settings.Tasks', 'Settings.Tabs.ShowTasks', 'Settings.Hub.Features'), (
+        'Show Tasks Tab', 'Unsent changes to your tasks', 'Вкладка «Задачи»', 'Неотправленные изменения задач',
+        "Vazifalar oynasini ko'rsatish", 'yuborilmagan oʻzgarishlar',
+    )),
+    ("Zenlygram's server", (
+        # SGCustomerSync, SGCustomerSyncCore and the consent texts' bundle (SGCustomerSyncResources)
+        ('customer sync', re.compile(rb'[Cc]ustomer[Ss]ync')),
+        # SGEntitlement and SGEntitlementUI (`sgEntitlementGate`)
+        ('SGEntitlement', re.compile(rb'[Ss][Gg]Entitlement')),
+        # SGLinkAccount (`sgLinkTelegramAccountController`, `sgLinkAccountTelegram`)
+        ('SGLinkAccount', re.compile(rb'[Ss][Gg]Link(?:Telegram)?Account')),
+        ('bind attest', re.compile(rb'[Bb]ind[Aa]ttest')),
+        # SGAppUpdateUI and its presenter (`sgAppUpdateSharedContext`)
+        ('SGAppUpdate', re.compile(rb'[Ss][Gg]AppUpdate')),
+        # the usage statistics, the consent's types and its wall (`sgShowCallScreenAboveConsentWall`, the old name)
+        ('SGAnalytics', re.compile(rb'[Ss][Gg]Analytics')),
+        ('SGConsent', re.compile(rb'[Ss][Gg]Consent|[Cc]onsentWall')),
+        # the requests (each relative to sg_config api_url's /v1/), the app-update policy's path, the realtime socket's
+        ('request paths', re.compile(rb'(?:bind/(?:start|poll|attest|revoke)|entitlement/refresh|profile/(?:sync|me|events|consents)|'
+                                     rb'account/delete)(?![A-Za-z0-9_-])|/v1/app-policy|realtime/app/')),
+        # what it stores: the entitlement's Keychain service and defaults, the customer data's store and queue (the
+        # consent store's `zg.cs.` and `zg.autolink.` keys; its `zg.consent.` records are a screen name below), the
+        # app-update policy (`zg.app.policy.v1` and its reminder marker `zg.app.policy.reminded`), the consent texts'
+        # formats
+        ('server storage', re.compile(rb'uz\.zenlygram\.(?:entitlement|customer)|zg\.(?:ent|cs|autolink)\.|zg\.app\.policy\.|'
+                                      rb'zenlygram-(?:customer|consent-|app-policy|entitlement|monetization)')),
+        # the usage statistics' screen names and the accessibility identifiers of the server's screens
+        ('screen names', re.compile(rb'zg\.(?:hub|preferences|consent\.|mydata|delete|update\.|link_account)')),
+        # the link bot's default username (a full build's SGConfig.botUsername)
+        ('SwiftgramBot', re.compile(rb'SwiftgramBot')),
+    ), ('Consent', 'DataConsent', 'MyData', 'AccountDelete', 'LinkAccount', 'Settings.LinkAccount', 'AppUpdate', 'Entitlement',
+        'Settings.AccountData', 'Settings.Data.Header', 'Settings.Data.Consent', 'Settings.Data.State'), (
+        'Link Telegram Account', 'Delete Zenlygram account', 'Data & consent', 'version of Zenlygram is no longer supported',
+        'Привязать аккаунт Telegram', 'Удаление учётной записи Zenlygram', 'Данные и согласие',
+        'Эта версия Zenlygram больше не поддерживается',
+        'Telegram akkauntini bogʻlash', 'Zenlygram hisobini oʻchirish', 'Maʼlumotlar va rozilik',
+        "Zenlygram'ning bu versiyasi endi qo'llab-quvvatlanmaydi",
+    )),
+)
+# Bundle paths of an area besides its names: the consent texts' tree (manifest.json and v<N>/), under any bundle name.
+LITE_EXCLUDED_PATHS = (
+    ("Zenlygram's server", 'the consent texts', re.compile(r'(?:^|/)consent/(?:manifest\.json$|v\d+/)')),
+)
+# The string filter of a lite build (Swiftgram/SGStrings/BUILD, docs/lite.md "Strings and images"): its SGLocalizable
+# tables lose every key of both lists. Read from the repository the IPA is checked from, so the gate follows a regenerated
+# list. Telegram's own tables are not held to the lists: `Common.Cancel` and `Common.Close` are keys of the fork's table
+# (lite-excluded: only the server's screens read them there) and of Telegram's en table alike.
+LITE_FILTER_LISTS = ('Swiftgram/SGStrings/lite-excluded-keys.txt', 'Swiftgram/SGStrings/payments-only-keys.txt')
+SG_LOCALIZABLE_TABLES = ('SGLocalizable.strings', 'SGLocalizable.stringsdict')
+# Images only code a lite build leaves out shows: the Zenlygram Pro row's icon (Swiftgram/SGSettingsUI/ProImages.xcassets)
+# and the paywall's (SGPayWallAssets).
+LITE_EXCLUDED_IMAGES = ('SwiftgramPro', PAYWALL_IMAGE_NAME)
+# The sg_config keys a lite build does not read: Make.py embeds `privacy_policy_url` alone into a lite build
+# (BuildConfiguration.LITE_SG_CONFIG_KEYS), so no Mach-O carries another key of the JSON BuildConfig embeds — the
+# server's address, the link bot, the entitlement and public-policy keys, the consent mode and operator, the Tasks wire,
+# the purchase pair, Lenta's ids. A key counts as the JSON writes it, quoted and followed by a colon (Telegram's
+# `verify_age_bot_username`, an app-configuration key, is not `bot_username`).
+LITE_SERVER_CONFIG_KEYS = ('api_url', 'bot_username', 'public_key', 'entitlement_keys', 'public_policy_url', 'public_policy_keys',
+                           'consent_mode', 'consent_operator', 'tasks_wire', 'iaps', 'apple_backend_enabled')
+LITE_SERVER_CONFIG_KEY = re.compile(rb'"(' + rb'|'.join(re.escape(key.encode('ascii')) for key in LITE_SERVER_CONFIG_KEYS)
+                                    + rb'|lenta_[a-z_]+)"\s*:')
+# The microphone purpose string (docs/lite.md, "Call Recording"): a full build's names the call recordings, so a lite build
+# carries lite variants. No InfoPlist.strings of the bundle may hold the full build's text of its language, and no
+# Localizable.strings the full en mirror, both read from the repository (Telegram/Telegram-iOS/<lang>.lproj); the full
+# Info.plist text is one of the Call Recording area's texts.
+MICROPHONE_KEY = 'NSMicrophoneUsageDescription'
+MICROPHONE_MIRROR_KEY = 'InfoPlist.' + MICROPHONE_KEY
+FULL_STRINGS_SOURCE = os.path.join(ROOT, 'Telegram', 'Telegram-iOS')
+
+
+def lite_key_under(key, roots):
+    """Whether a string key is one of `roots` or lies under one (the root, a dot and more)."""
+    return any(key == root or key.startswith(root + '.') for root in roots)
+
+
+def plist_strings(value):
+    """Every string of a property list value: the strings, and the keys and values of its dictionaries."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str):
+                yield key
+            yield from plist_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from plist_strings(item)
+
+
+def lproj_language(path):
+    """The language of a table under <language>.lproj, or None."""
+    folder = os.path.basename(os.path.dirname(path))
+    return folder[:-len('.lproj')] if folder.endswith('.lproj') else None
+
+
+@functools.lru_cache(maxsize=None)
+def full_microphone_texts(source=FULL_STRINGS_SOURCE):
+    """({language: the full build's NSMicrophoneUsageDescription}, the full en mirror or None) from the repository (read
+    once per source: the tables are text plists, which plutil converts)."""
+    texts, mirror = {}, None
+    for folder in sorted(os.listdir(source)) if os.path.isdir(source) else []:
+        if not folder.endswith('.lproj'):
+            continue
+        table = os.path.join(source, folder, 'InfoPlist.strings')
+        entries = read_strings_entries(table) if os.path.isfile(table) else None
+        if entries and isinstance(entries.get(MICROPHONE_KEY), str):
+            texts[folder[:-len('.lproj')]] = entries[MICROPHONE_KEY]
+        if folder == 'en.lproj' and os.path.isfile(os.path.join(source, folder, 'Localizable.strings')):
+            entries = read_strings_entries(os.path.join(source, folder, 'Localizable.strings')) or {}
+            mirror = entries.get(MICROPHONE_MIRROR_KEY) if isinstance(entries.get(MICROPHONE_MIRROR_KEY), str) else None
+    return texts, mirror
+
+
+def read_list(path):
+    """The words of a list file, or None when it cannot be read."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            return f.read().split()
+    except OSError:
+        return None
+
+
+def lite_scan_binaries(app):
+    """(Mach-O binaries, {area: notes}, config notes): each binary read once and its Swift short strings decoded once
+    (joined by NULs, which no name or text matches), then searched for every area's names and texts and for the
+    server's sg_config keys."""
+    notes = {area: [] for area, _names, _roots, _texts in LITE_EXCLUDED_AREAS}
+    searched = [(area, names + tuple(('"{}"'.format(text), text_pattern(text, binary=True)) for text in texts))
+                for area, names, _roots, texts in LITE_EXCLUDED_AREAS]
+    binaries, config_notes = bundle_binaries(app), []
+    for path in binaries:
+        with open(path, 'rb') as f:
+            data = f.read()
+        code_strings = set()
+        for chunk in macho_arm64_code(data):
+            code_strings |= swift_short_string_immediates(chunk)
+        immediates = [b'\0'.join(sorted(code_strings))]
+        name = os.path.basename(path)
+        for area, patterns in searched:
+            hits = find_names(patterns, data, immediates)
+            if hits:
+                notes[area].append('{} names {}'.format(name, ', '.join('{} ({})'.format(label, how) for label, how in sorted(hits.items()))))
+        keys = sorted({match.group(1).decode('ascii') for match in LITE_SERVER_CONFIG_KEY.finditer(data)})
+        if keys:
+            config_notes.append('{} ({})'.format(name, ', '.join(keys)))
+    return binaries, notes, config_notes
+
+
+def check_lite(report, app, sg_config, root=ROOT, full_strings=FULL_STRINGS_SOURCE):
+    """A lite build (docs/lite.md) contains none of the areas it leaves out: per area none of its names in a Mach-O, a
+    bundle path or an asset name, no key under its roots in a string table and none of its texts in a table, an
+    Info.plist or a Mach-O. Its SGLocalizable tables hold no key of the two filter lists, its catalogs no image only
+    excluded code shows, its embedded sg_config no key of Zenlygram's server, its microphone purpose strings are the
+    lite ones, and its configuration sells nothing."""
+    rel = lambda path: os.path.relpath(path, app)
+    sells_nothing = builds_without_payments(sg_config)
+    report.check('lite', sells_nothing, 'the configuration sells nothing (a lite build never sells)' if sells_nothing
+                 else 'the configuration sells (sg_config apple_backend_enabled with iaps): a lite build never sells, and Make.py '
+                      'refuses --zenlygramLite with such a configuration (docs/lite.md)')
+    binaries, notes, config_notes = lite_scan_binaries(app)
+    problems = [] if binaries else ['no Mach-O binary found']
+
+    # Bundle paths and asset names: the areas' names (and the consent texts' tree), and the excluded images.
+    paths = sorted(rel(os.path.join(d, n)) for d, dirs, files in os.walk(app) for n in dirs + files)
+    cars, catalogs, image_notes = bundle_files(app, ('Assets.car',)), [], []
+    for car in cars:
+        names = asset_catalog_names(car)
+        if names is None:
+            problems.append('assetutil could not read ' + rel(car))
+            continue
+        catalogs.append((rel(car), names))
+        images = [image for image in LITE_EXCLUDED_IMAGES if image in names]
+        if images:
+            image_notes.append('{} in {}'.format(', '.join("'{}'".format(image) for image in images), rel(car)))
+    if not cars:
+        problems.append('no Assets.car found')
+    for area, names, _roots, _texts in LITE_EXCLUDED_AREAS:
+        patterns = [re.compile(pattern.pattern.decode('ascii')) for _label, pattern in names]
+        patterns += [pattern for extra_area, _label, pattern in LITE_EXCLUDED_PATHS if extra_area == area]
+        named = [path for path in paths if any(pattern.search(path) for pattern in patterns)]
+        if named:
+            notes[area].append('bundle paths ' + ', '.join(named[:4]) + (' …' if len(named) > 4 else ''))
+        for car, asset_names in catalogs:
+            assets = sorted(asset for asset in asset_names if any(pattern.search(asset) for pattern in patterns))
+            if assets:
+                notes[area].append('images {} in {}'.format(', '.join(assets[:4]), car))
+
+    # String tables: every key under an area's roots and every text in a value; SGLocalizable against the filter
+    # lists; the microphone purpose strings against the full build's.
+    lists = [(name, read_list(os.path.join(root, name))) for name in LITE_FILTER_LISTS]
+    listed = {word for _name, words in lists for word in words or []}
+    full_texts, full_mirror = full_microphone_texts(full_strings)
+    full_microphone = set(full_texts.values()) | ({full_mirror} if full_mirror else set())
+    tables, localizable, filtered, microphone, microphone_notes = bundle_files(app, ('.strings', '.stringsdict')), 0, [], 0, []
+    table_patterns = [(area, roots, [(text, text_pattern(text)) for text in texts]) for area, _names, roots, texts in LITE_EXCLUDED_AREAS]
+    for path in tables:
+        table = read_strings_entries(path)
+        if table is None:
+            problems.append('unreadable: ' + rel(path))
+            continue
+        values = [(key, value) for key in sorted(table, key=str) for value in strings_texts(table[key])]
+        joined = '\0'.join(value for _key, value in values)
+        for area, roots, texts in table_patterns:
+            found = sorted(key for key in table if isinstance(key, str) and lite_key_under(key, roots))
+            for text, pattern in texts:
+                if pattern.search(joined):
+                    found += sorted({'{} says "{}"'.format(key, text) for key, value in values if pattern.search(value)})
+            if found:
+                notes[area].append('{}: {}'.format(rel(path), ', '.join(found[:6]) + (' …' if len(found) > 6 else '')))
+        if os.path.basename(path) in SG_LOCALIZABLE_TABLES:
+            localizable += 1
+            kept = sorted(key for key in table if key in listed)
+            if kept:
+                filtered.append('{}: {} key(s), e.g. {}'.format(rel(path), len(kept), ', '.join(kept[:3])))
+        for key in (MICROPHONE_KEY, MICROPHONE_MIRROR_KEY):
+            if isinstance(table.get(key), str):
+                microphone += 1
+                if table[key] in full_microphone:
+                    microphone_notes.append('{}: {} is the full build\'s text'.format(rel(path), key))
+    if not tables:
+        problems.append('no string table found')
+
+    # Info.plists: the areas' texts in any of their strings.
+    plists = sorted(path for path in bundle_files(app, ('Info.plist',)) if os.path.basename(path) == 'Info.plist')
+    for path in plists:
+        try:
+            plist = read_plist(path)
+        except Exception:
+            problems.append('unreadable: ' + rel(path))
+            continue
+        strings = list(plist_strings(plist))
+        for area, _roots, texts in table_patterns:
+            said = [text for text, pattern in texts if any(pattern.search(value) for value in strings)]
+            if said:
+                notes[area].append('{} says {}'.format(rel(path), ', '.join('"{}"'.format(text) for text in said)))
+        if isinstance(plist, dict) and isinstance(plist.get(MICROPHONE_KEY), str):
+            microphone += 1
+
+    for area, names, roots, texts in LITE_EXCLUDED_AREAS:
+        area_notes = notes[area] + problems
+        report.check('lite', not area_notes, 'no {}: none of its {} names in {} Mach-O binaries, {} bundle paths or {} asset catalogs, no key '
+                     'under its {} roots in {} string tables, none of its {} texts in them, in {} Info.plists or in the binaries'.format(
+                         area, len(names), len(binaries), len(paths), len(catalogs), len(roots), len(tables), len(texts), len(plists))
+                     if not area_notes else '{} ships in a lite build: '.format(area) + '; '.join(area_notes))
+
+    notes = list(filtered)
+    notes += ['cannot read ' + name for name, words in lists if words is None]
+    if not localizable:
+        notes.append('no SGLocalizable table found')
+    counts = ' or '.join('{} ({})'.format(os.path.basename(name), len(words or [])) for name, words in lists)
+    report.check('lite', not notes, 'the lite string filter: the {} SGLocalizable tables hold no key of {}'.format(localizable, counts)
+                 if not notes else 'the lite string filter was not applied: ' + '; '.join(notes) + ' (Swiftgram/SGStrings/BUILD, docs/lite.md)')
+
+    notes = image_notes + [problem for problem in problems if 'Assets.car' in problem or problem.startswith('assetutil')]
+    report.check('lite', not notes, 'no image only excluded code shows ({}) in {} Assets.car'.format(', '.join(LITE_EXCLUDED_IMAGES), len(cars))
+                 if not notes else 'an image only excluded code shows is bundled: ' + '; '.join(notes))
+
+    notes = config_notes + ([] if binaries else ['no Mach-O binary found'])
+    report.check('lite', not notes, "the embedded sg_config names no key of Zenlygram's server (none of {} keys or lenta_*: a lite build "
+                 'embeds privacy_policy_url alone)'.format(len(LITE_SERVER_CONFIG_KEYS))
+                 if not notes else "the embedded sg_config names keys of Zenlygram's server: " + '; '.join(notes)
+                 + ' — Make.py embeds privacy_policy_url alone into a lite build (BuildConfiguration.LITE_SG_CONFIG_KEYS)')
+
+    notes = list(microphone_notes)
+    if not full_texts:
+        notes.append('no full-build microphone text to compare with in ' + os.path.relpath(full_strings, root))
+    if not microphone:
+        notes.append('no microphone purpose string found')
+    report.check('lite', not notes, "the {} microphone purpose strings are the lite ones (none is a full build's text; {} languages "
+                 'compared)'.format(microphone, len(full_texts))
+                 if not notes else "the full build's microphone purpose string ships: " + '; '.join(notes)
+                 + ' (it names the call recordings; docs/lite.md, "Call Recording")')
+
+
+def build_header(lite):
+    """The report's first line: which build the IPA is checked as (docs/lite.md)."""
+    if lite:
+        return 'info {:8} {}'.format('build', 'lite (--lite): checked as a lite build (Make.py build --zenlygramLite, //Telegram:zenlygramLite)')
+    return 'info {:8} {}'.format('build', 'full (no --lite): checked as a full build')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('artifact', help='.ipa or .app')
@@ -1936,6 +2376,10 @@ def main():
     ap.add_argument('--minimum-os', default='15.0')
     ap.add_argument('--expect-watch', action='store_true')
     ap.add_argument('--skip-boundary', action='store_true')
+    ap.add_argument('--lite', action='store_true',
+                    help='the IPA is a lite build (Make.py build --zenlygramLite, docs/lite.md); the report header records it, '
+                         'the privacy label line reads APP_PRIVACY_LABEL_LITE, the consent lines want no consent bundle and no '
+                         'embedded consent mode, and the lite lines fail on anything of the areas a lite build leaves out')
     args = ap.parse_args()
 
     cfg_path = os.path.join(ROOT, args.config) if not os.path.isabs(args.config) else args.config
@@ -1947,6 +2391,7 @@ def main():
         expected_version = json.load(f)['app']
 
     report = Report()
+    print(build_header(args.lite))
     tmp = None
     artifact = os.path.abspath(args.artifact)
     try:
@@ -1973,7 +2418,7 @@ def main():
                 count += files.count('PrivacyInfo.xcprivacy')
             report.check('privacy', count == 11, '{} PrivacyInfo.xcprivacy files (expected 11)'.format(count))
             is_device = os.path.exists(os.path.join(app, 'embedded.mobileprovision'))
-        check_privacy_manifests(report, app)
+        check_privacy_manifests(report, app, lite=args.lite)
 
         info = read_plist(os.path.join(app, 'Info.plist'))
         report.check('bundle', os.path.basename(app) == 'Zenlygram.app', 'app bundle is {}'.format(os.path.basename(app)))
@@ -2035,10 +2480,10 @@ def main():
         check_iaps(report, app, sg_config, bundle_id)
         if builds_without_payments(sg_config):
             check_no_payments(report, app)
-            check_consent_texts(report, app)
+            check_consent_texts(report, app, lite=args.lite)
         else:
             print('info payments payments on (sg_config.apple_backend_enabled + iaps): the no-purchase-code checks are skipped')
-        check_consent_mode(report, app, sg_config)
+        check_consent_mode(report, app, sg_config, lite=args.lite)
         check_consent_one_mode(report, app)
         check_no_holiday_effects(report, app)
         check_no_story_stealth(report, app)
@@ -2050,6 +2495,8 @@ def main():
         check_no_secret_vault_code(report, app)
         check_no_removed_feature_texts(report, app)
         check_no_apple_fonts(report, app)
+        if args.lite:
+            check_lite(report, app, sg_config)
 
         if not args.skip_boundary:
             script = os.path.join(ROOT, 'scripts', 'lenta-boundary-check.sh')

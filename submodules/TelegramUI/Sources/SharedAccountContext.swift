@@ -4,13 +4,19 @@ import SGIAP
 import SGPayWall
 import SGProUI
 #endif
+// Zenlygram — the account link, the entitlement, the consent wall and the "Update required" block talk to Zenlygram's
+// server; a lite build talks to none (docs/lite.md).
+#if !SG_LITE
 import SGBindAttest
 import SGLinkAccount
+#endif
 import SGSettingsUI
 import SGSimpleSettings
+#if !SG_LITE
 import SGEntitlement
 import SGCustomerSync
 import SGAppUpdateUI
+#endif
 import UIKitRuntimeUtils
 //
 import Foundation
@@ -300,8 +306,10 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     private var experimentalUISettingsDisposable: Disposable?
 
-    // MARK: Zenlygram — entitlement plumbing (see the wiring in init).
+    // MARK: Zenlygram — entitlement plumbing (see the wiring in init). A lite build has no entitlement (docs/lite.md).
+    #if !SG_LITE
     private var sgEntitlementAccountDisposable: Disposable?
+    #endif
     #if SG_PAYMENTS
     private var sgEntitlementChangeObserver: NSObjectProtocol?
     public var SGIAP: SGIAPManager?
@@ -577,6 +585,8 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         //     "blocked" so an unreadable suite means "capture" (`sgUpdateEntitlementMirroredFlags`).
         //     A build that sells nothing has no decision and no such flag: the user's own settings
         //     alone decide what the replay keeps.
+        // A lite build has no entitlement and no linked session at all (docs/lite.md): neither wire.
+        #if !SG_LITE
         if applicationBindings.isMainApp {
             self.sgEntitlementAccountDisposable = (self.activeAccountContexts
             |> map { primary, accounts, _ -> SGEntitlementAccounts in
@@ -596,10 +606,13 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             })
             #endif
         }
+        #endif
         #if SG_PAYMENTS
         self.initSGIAP(isMainApp: applicationBindings.isMainApp)
         #endif
+        #if !SG_LITE
         sgChatLockConfigure(self) // SG: Chat Lock
+        #endif
         //
         
         let _ = self.contactDataManager?.personNameDisplayOrder().start(next: { order in
@@ -1085,7 +1098,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 if let callController = self.callController {
                     mainWindow.hostView.containerView.endEditing(true)
                     if callController.view.superview == nil {
-                        if self.sgShowCallScreenAboveConsentWall(callController) {
+                        if self.sgShowCallScreenAboveBarriers(callController) {
                             // Zenlygram — above the account's consent wall while it is up (design 40 §5.1).
                         } else if useFlatModalCallsPresentation(context: callController.call.context) {
                             (mainWindow.viewController as? NavigationController)?.pushViewController(callController)
@@ -1098,13 +1111,16 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 } else if let groupCallController = self.groupCallController {
                     mainWindow.hostView.containerView.endEditing(true)
                     if groupCallController.view.superview == nil {
-                        if !self.sgShowCallScreenAboveConsentWall(groupCallController) {
+                        if !self.sgShowCallScreenAboveBarriers(groupCallController) {
                             (mainWindow.viewController as? NavigationController)?.pushViewController(groupCallController)
                         }
                     }
                 } else if let streamController = self.streamController {
                     mainWindow.hostView.containerView.endEditing(true)
                     if streamController.view.superview == nil {
+                        #if SG_LITE
+                        (mainWindow.viewController as? NavigationController)?.pushViewController(streamController)
+                        #else
                         if (mainWindow.viewController as? NavigationController)?.sgInCallStatusBarAboveGlobalOverlays == true {
                             // Zenlygram — a live stream is not moved above the consent wall (design 40 §5.1): pushed now
                             // it would play under the wall, and its onViewDidAppear would take the bar away. The bar
@@ -1112,6 +1128,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         } else {
                             (mainWindow.viewController as? NavigationController)?.pushViewController(streamController)
                         }
+                        #endif
                     }
                 }
             }
@@ -1184,7 +1201,9 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     deinit {
         assertionFailure("SharedAccountContextImpl is not supposed to be deallocated")
         // MARK: Zenlygram — entitlement plumbing (see init).
+        #if !SG_LITE
         self.sgEntitlementAccountDisposable?.dispose()
+        #endif
         #if SG_PAYMENTS
         if let sgEntitlementChangeObserver = self.sgEntitlementChangeObserver {
             NotificationCenter.default.removeObserver(sgEntitlementChangeObserver)
@@ -1348,7 +1367,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     return
                 }
                 if callController.window == nil {
-                    if self.sgShowCallScreenAboveConsentWall(callController) {
+                    if self.sgShowCallScreenAboveBarriers(callController) {
                         // Zenlygram — above the account's consent wall while it is up (design 40 §5.1).
                     } else if useFlatModalCallsPresentation(context: callController.call.context) {
                         (self.mainWindow?.viewController as? NavigationController)?.pushViewController(callController)
@@ -1371,7 +1390,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 thisCallIsOnScreenPromise.set(true)
                 self.hasGroupCallOnScreenPromise.set(thisCallIsOnScreenPromise.get())
                 
-                if self.sgShowCallScreenAboveConsentWall(callController) {
+                if self.sgShowCallScreenAboveBarriers(callController) {
                     // Zenlygram — above the account's consent wall while it is up, e.g. a call from Recents (design 40 §5.1).
                 } else if useFlatModalCallsPresentation(context: callController.call.context) {
                     (self.mainWindow?.viewController as? NavigationController)?.pushViewController(callController)
@@ -1436,7 +1455,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                     self.callPeerDisposable = nil
                     
                     thisCallIsOnScreenPromise.set(true)
-                    if self.sgShowCallScreenAboveConsentWall(callController) {
+                    if self.sgShowCallScreenAboveBarriers(callController) {
                         // Zenlygram — an answered call shows above the account's consent wall while it is up (design 40 §5.1).
                     } else if useFlatModalCallsPresentation(context: callController.call.context) {
                         (self.mainWindow?.viewController as? NavigationController)?.pushViewController(callController)
@@ -1513,16 +1532,19 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                         viewControllers.removeAll(where: { $0 === transitioningToConferenceCallController })
                         navigationController.setViewControllers(viewControllers, animated: false)
                     } else {
-                        if !self.sgShowCallScreenAboveConsentWall(groupCallController) {
+                        if !self.sgShowCallScreenAboveBarriers(groupCallController) {
                             navigationController.pushViewController(groupCallController)
                         }
+                        #if !SG_LITE
                         // Zenlygram — a 1:1 call screen shown above a consent wall is a global overlay, not in the
-                        // stack to be replaced: it goes once the group call screen is up (design 40 §5.1).
+                        // stack to be replaced: it goes once the group call screen is up (design 40 §5.1). A lite
+                        // build has no wall and no "Update required" block, so no call screen is such an overlay.
                         if navigationController.globalOverlayControllers.contains(where: { $0 === transitioningToConferenceCallController }) {
                             transitioningToConferenceCallController.presentingViewController?.dismiss(animated: false, completion: nil)
                         }
+                        #endif
                     }
-                } else if !self.sgShowCallScreenAboveConsentWall(groupCallController) {
+                } else if !self.sgShowCallScreenAboveBarriers(groupCallController) {
                     navigationController.pushViewController(groupCallController)
                 }
             })
@@ -1966,7 +1988,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             if callController.isNodeLoaded && callController.view.superview == nil {
                 mainWindow.hostView.containerView.endEditing(true)
                 
-                if self.sgShowCallScreenAboveConsentWall(callController) {
+                if self.sgShowCallScreenAboveBarriers(callController) {
                     // Zenlygram — above the account's consent wall while it is up (design 40 §5.1).
                 } else if useFlatModalCallsPresentation(context: callController.call.context) {
                     (mainWindow.viewController as? NavigationController)?.pushViewController(callController)
@@ -1976,17 +1998,17 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             } else if callController.isNodeLoaded {
                 // Zenlygram — on screen when a consent wall went up over it (its presenter calls this): moved above the
                 // wall; nothing changes when no wall is up (design 40 §5.1).
-                let _ = self.sgShowCallScreenAboveConsentWall(callController)
+                let _ = self.sgShowCallScreenAboveBarriers(callController)
             }
         } else if let groupCallController = self.groupCallController {
             if groupCallController.isNodeLoaded && groupCallController.view.superview == nil {
                 mainWindow.hostView.containerView.endEditing(true)
-                if !self.sgShowCallScreenAboveConsentWall(groupCallController) {
+                if !self.sgShowCallScreenAboveBarriers(groupCallController) {
                     (mainWindow.viewController as? NavigationController)?.pushViewController(groupCallController)
                 }
             } else if groupCallController.isNodeLoaded {
                 // Zenlygram — as for the 1:1 call screen above.
-                let _ = self.sgShowCallScreenAboveConsentWall(groupCallController)
+                let _ = self.sgShowCallScreenAboveBarriers(groupCallController)
             }
         } else if let streamController = self.streamController {
             if streamController.isNodeLoaded && streamController.view.superview == nil {
@@ -4771,8 +4793,12 @@ extension SharedAccountContextImpl {
     /// app-update block is a second such barrier: the screen goes above the topmost of the two. False when neither is
     /// up: the caller shows the screen the way Telegram does. Group calls and conferences go through here too; a live
     /// stream does not (it reports leaving the screen only from `viewDidDisappear`, which a removed overlay never
-    /// gets, so its in-call bar would not come back).
-    fileprivate func sgShowCallScreenAboveConsentWall(_ controller: ViewController) -> Bool {
+    /// gets, so its in-call bar would not come back). A neutral name: both builds call it, and a lite build has
+    /// neither barrier (docs/lite.md), so there it is always false.
+    fileprivate func sgShowCallScreenAboveBarriers(_ controller: ViewController) -> Bool {
+        #if SG_LITE
+        return false
+        #else
         guard let root = self.mainWindow?.viewController as? NavigationController else {
             return false
         }
@@ -4798,6 +4824,7 @@ extension SharedAccountContextImpl {
             root.presentOverlay(controller: controller, inGlobal: true)
             return true
         }
+        #endif
     }
 }
 

@@ -6,7 +6,11 @@ import SGSettingsUI
 #if SG_LENTA
 import SGFeedUI
 #endif
+// Zenlygram — the paywall entry of the usage statistics (a build that sells); a lite build sends no statistics
+// (docs/lite.md).
+#if !SG_LITE
 import SGCustomerSyncCore
+#endif
 import UndoUI
 //
 import ContactListUI

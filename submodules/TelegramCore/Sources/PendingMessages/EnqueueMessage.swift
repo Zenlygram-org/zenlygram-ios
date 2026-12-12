@@ -1069,7 +1069,11 @@ func enqueueMessages(transaction: Transaction, account: Account, peerId: PeerId,
                     
                     storeMessages.append(StoreMessage(peerId: peerId, namespace: messageNamespace, customStableId: nil, globallyUniqueId: randomId, groupingKey: localGroupingKey, threadId: threadId, timestamp: effectiveTimestamp, flags: flags, tags: tags, globalTags: globalTags, localTags: localTags, forwardInfo: nil, authorId: authorId, text: text, attributes: attributes, media: mediaList))
                 case let .forward(source, threadId, grouping, requestedAttributes, _):
-                    let sourceMessage = transaction.getMessage(source).flatMap { $0.sgIsKeptDeleted ? nil : $0 } // SG: kept-deleted source is not on the server (#84)
+                    #if SG_LITE
+                    let sourceMessage = transaction.getMessage(source)
+                    #else
+                    let sourceMessage = transaction.getMessage(source).flatMap { $0.sgServerCopyGone ? nil : $0 } // SG: kept-deleted source is not on the server (#84)
+                    #endif
                     if let sourceMessage = sourceMessage, let author = sourceMessage.author ?? sourceMessage.peers[sourceMessage.id.peerId] {
                         var messageText = sourceMessage.text
                         

@@ -323,7 +323,7 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                             cancel()
                         }
                     case .Remote, .Paused:
-                        if self.message?.sgIsKeptDeleted == true { self.activateLocalContent(); break } // SG: openMessage reports kept-deleted media unavailable (#85)
+                        if self.message?.sgServerCopyGone == true { self.activateLocalContent(); break } // SG: openMessage reports kept-deleted media unavailable (#85)
                         if let fetch = self.fetchControls.with({ return $0?.fetch }) {
                             fetch(true)
                         }
@@ -1732,10 +1732,10 @@ public final class ChatMessageInteractiveFileNode: ASDisplayNode {
                         state = .none
                     }
                 case .Remote, .Paused:
-                    if isAudio && !isVoice && !message.sgIsKeptDeleted {
+                    if isAudio && !isVoice && !message.sgServerCopyGone {
                         state = .play
                     } else {
-                        state = message.sgIsKeptDeleted ? .none : .download // SG: server copy deleted before download — nothing to fetch (#85)
+                        state = message.sgServerCopyGone ? .none : .download // SG: server copy deleted before download — nothing to fetch (#85)
                     }
                 }
             case let .playbackStatus(playbackStatus):

@@ -1,8 +1,16 @@
 import SGStrings
 import SGSimpleSettings
+// Zenlygram — the edit history page and its menu predicate: a lite build records no edit history (docs/lite.md).
+#if !SG_LITE
 import SGEditedHistory
+#endif
+// Zenlygram — a lite build has no entitlement (docs/lite.md).
+#if !SG_LITE
 import SGEntitlement
+#endif
+#if !SG_LITE
 import ChatMessageDateAndStatusNode // SG: sgMessageHasVisibleEditHistory
+#endif
 import PeerInfoUI
 import Foundation
 import UIKit
@@ -57,7 +65,7 @@ private struct MessageContextMenuData {
 }
 
 func canEditMessage(context: AccountContext, limitsConfiguration: EngineConfiguration.Limits, message: EngineRawMessage) -> Bool {
-    if message.sgIsKeptDeleted { return false } // SG: server copy is gone — no Edit / Edit Task / Delete Task / edit-last (#116)
+    if message.sgServerCopyGone { return false } // SG: server copy is gone — no Edit / Edit Task / Delete Task / edit-last (#116)
     return canEditMessage(accountPeerId: context.account.peerId, limitsConfiguration: limitsConfiguration, message: message)
 }
 
@@ -832,7 +840,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
     }
-    if messages.contains(where: { $0.sgIsKeptDeleted }) { canReply = false; canPin = false } // SG: kept-deleted copies are gone from the server (#116)
+    if messages.contains(where: { $0.sgServerCopyGone }) { canReply = false; canPin = false } // SG: kept-deleted copies are gone from the server (#116)
     
     var loadStickerSaveStatusSignal: Signal<Bool?, NoError> = .single(nil)
     if let loadStickerSaveStatus = loadStickerSaveStatus {
@@ -1578,8 +1586,10 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             sgActions.append(showJsonAction)
         }
 
+        #if !SG_LITE
         // SG: opt-in local edit history (#50). Shown in the main menu whenever the feature is on and the
         // message has visible (non-expired, non-purged) revisions; an empty schema-1 attribute is a tombstone.
+        // A lite build records no edit history (docs/lite.md): no such item.
         if sgMessageHasVisibleEditHistory(EngineMessage(message)) {
             // Retained history is read with no entitlement gate, in every mode (monetization policy `saved_history`).
             let showEditedHistoryAction: ContextMenuItem = .action(ContextMenuActionItem(text: i18n("ContextMenu.EditedHistory", chatPresentationInterfaceState.strings.baseLanguageCode), icon: { theme in
@@ -1591,6 +1601,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }))
             actions.append(showEditedHistoryAction)
         }
+        #endif
 
         var threadId: Int64?
         var threadMessageCount: Int = 0
@@ -1616,7 +1627,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
-        if let _ = threadId, !isPinnedMessages, !message.sgIsKeptDeleted { // SG: no server thread for a kept-deleted copy (#116)
+        if let _ = threadId, !isPinnedMessages, !message.sgServerCopyGone { // SG: no server thread for a kept-deleted copy (#116)
             let text: String
             if threadMessageCount != 0 {
                 text = chatPresentationInterfaceState.strings.Conversation_ContextViewReplies(Int32(threadMessageCount))
@@ -1647,7 +1658,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                 if !isPollEffectivelyClosed(message: EngineMessage(message), poll: poll) {
                     activePoll = poll
                 }
-            } else if let todo = media as? TelegramMediaTodo, !message.sgIsKeptDeleted { // SG: no Add Task on a kept-deleted to-do list (#116)
+            } else if let todo = media as? TelegramMediaTodo, !message.sgServerCopyGone { // SG: no Add Task on a kept-deleted to-do list (#116)
                 activeTodo = todo
             }
         }
@@ -1826,7 +1837,7 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             }
         }
         
-        if let message = messages.first, message.id.namespace == Namespaces.Message.Cloud, let channel = message.peers[message.id.peerId] as? TelegramChannel, !channel.isMonoForum, !(message.media.first is TelegramMediaAction), !isReplyThreadHead, !isMigrated, !message.sgIsKeptDeleted /* SG: dead link (#116) */ {
+        if let message = messages.first, message.id.namespace == Namespaces.Message.Cloud, let channel = message.peers[message.id.peerId] as? TelegramChannel, !channel.isMonoForum, !(message.media.first is TelegramMediaAction), !isReplyThreadHead, !isMigrated, !message.sgServerCopyGone /* SG: dead link (#116) */ {
             actions.append(.action(ContextMenuActionItem(text: chatPresentationInterfaceState.strings.Conversation_ContextMenuCopyLink, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Link"), color: theme.actionSheet.primaryTextColor)
             }, action: { _, f in
@@ -2203,7 +2214,9 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
                     }
                 })))
             }
-            if message.sgIsKeptDeleted { actions.append(sgRemoveKeptDeletedInChatContextItem(context: context, peerId: message.id.peerId, strings: chatPresentationInterfaceState.strings, controllerInteraction: controllerInteraction)) } // SG (#44)
+            #if !SG_LITE
+            if message.sgServerCopyGone { actions.append(sgRemoveKeptDeletedInChatContextItem(context: context, peerId: message.id.peerId, strings: chatPresentationInterfaceState.strings, controllerInteraction: controllerInteraction)) } // SG (#44); a lite build keeps no deleted message (docs/lite.md)
+            #endif
         }
 
         if hasEphemeralMessages {
@@ -2839,7 +2852,7 @@ func chatAvailableMessageActionsImpl(engine: TelegramEngine, accountPeerId: Engi
                 // Runs before upstream's namespace chain: a kept-deleted message keeps its
                 // original (cloud) namespace, so it would otherwise fall through to the
                 // server-delete options below.
-                if message.sgIsKeptDeleted {
+                if message.sgServerCopyGone {
                     optionsMap[id]!.insert(.deleteLocally)
                     continue
                 }

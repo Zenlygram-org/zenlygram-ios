@@ -68,7 +68,7 @@ final class InChatPrefetchManager {
         
         var validIds = Set<MediaId>()
         for (message, media) in self.messages {
-            if message.sgIsKeptDeleted { continue } // SG: never prefetch a kept-deleted copy (#85)
+            if message.sgServerCopyGone { continue } // SG: never prefetch a kept-deleted copy (#85)
             guard let id = media.id else {
                 continue
             }

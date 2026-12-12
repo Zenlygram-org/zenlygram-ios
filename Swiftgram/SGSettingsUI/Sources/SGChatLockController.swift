@@ -9,7 +9,11 @@
 // chat content, calls `ChatLockSession.grant` / `requireUnlock`, or shows anything a credential protects: the
 // list names the locked chats of the CURRENT account only (what the chat list already shows), never a
 // vault-hidden chat and never another account's (spec §4).
+//
+// A lite build (`SG_LITE`, docs/lite.md) has no Chat Lock: none of this file is compiled, and SGSettingsUI links neither
+// SGChatLock nor SGChatLockFlows there.
 
+#if !SG_LITE
 import SGChatLock
 import SGChatLockFlows
 import SGCustomerSyncCore
@@ -139,13 +143,20 @@ private struct SGChatLockFacts: Equatable {
         }
         let lockedIds = manager.lockedPeerIds().sorted()
         var locks: [EnginePeer.Id: LockInfo] = [:]
+        #if SG_LITE
+        // A lite build has no Secret Vault (docs/lite.md): no locked chat is hidden in one.
+        let vaultHidden = Set<EnginePeer.Id>()
+        #else
         var vaultHidden = Set<EnginePeer.Id>()
+        #endif
         for id in lockedIds {
             let metadata = manager.getMetadata(for: id)
             locks[id] = LockInfo(isPassword: metadata.passwordType == .text, biometricEnabled: metadata.biometricEnabled)
+            #if !SG_LITE
             if session.isVaultHidden(peerId: id, accountPeerId: accountPeerId) {
                 vaultHidden.insert(id)
             }
+            #endif
         }
         let status = manager.protectionRecoveryStatus()
         return SGChatLockFacts(
@@ -905,7 +916,7 @@ private func sgChatLockPeerEntries(facts: SGChatLockPeerFacts, peer: EnginePeer?
 /// One locked chat (spec §2.2): Change Pincode, Unlock with Face ID / Touch ID (when the device has it), Remove
 /// Lock — each through `SGChatLockFlows`, each proven with the chat's own code or, via "Forgot pincode?", the
 /// master. Pushed from a hub row or from the profile's "Chat Lock…" (for a vault-hidden chat through
-/// `sgChatLockPushProtected`, so it is gated and evicted with the vault). Pops with a toast when the lock
+/// PeerInfoScreen's `sgPushProtected`, so it is gated and evicted with the vault). Pops with a toast when the lock
 /// disappears while it is shown.
 public func sgChatLockPeerController(context: AccountContext, peerId: EnginePeer.Id) -> ViewController {
     let analyticsAccountPeerId = context.account.peerId.toInt64()
@@ -1032,3 +1043,5 @@ public func sgChatLockPeerController(context: AccountContext, peerId: EnginePeer
     }
     return controller
 }
+
+#endif

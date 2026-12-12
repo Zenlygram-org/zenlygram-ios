@@ -25,14 +25,21 @@ import ChatEntityKeyboardInputNode
 import ComponentFlow
 import ChatPresentationInterfaceState
 import ComponentDisplayAdapters
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 // SG: Secret Vault — audit #82. The folder editor, its "Add Chats" / "Exclude Chats" pickers and the Share
 // Folder flow never show or share a chat that this account's vault hides. The ids stay in the folder: the
 // editor state and the picker results keep them, so editing and saving a folder never silently drops a vault
-// chat. Fail closed: while the vault state is unreadable, every peer except the account itself is hidden.
-private func sgVaultHidesFolderPeer(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+// chat. Fail closed: while the vault state is unreadable, every peer except the account itself is hidden. A lite
+// build has no Secret Vault (docs/lite.md): no folder peer is hidden, so the editor and its pickers are Telegram's.
+private func sgFolderHidesPeer(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+    #if SG_LITE
+    return false
+    #else
     return SecretVaultManager.shared.shouldHide(peerId, accountPeerId: context.account.peerId)
+    #endif
 }
 
 private enum FilterSection: Int32, Hashable {
@@ -619,8 +626,8 @@ private func chatListFilterPresetControllerEntries(context: AccountContext, pres
     
     // SG: Secret Vault — #82: vault chats are not listed (display only; the folder limit above still counts
     // them, since they stay in the folder).
-    let visibleIncludePeers = includePeers.filter { !sgVaultHidesFolderPeer(context: context, peerId: $0.peerId) }
-    let visibleExcludePeers = excludePeers.filter { !sgVaultHidesFolderPeer(context: context, peerId: $0.peerId) }
+    let visibleIncludePeers = includePeers.filter { !sgFolderHidesPeer(context: context, peerId: $0.peerId) }
+    let visibleExcludePeers = excludePeers.filter { !sgFolderHidesPeer(context: context, peerId: $0.peerId) }
     
     var includeCategoryIndex = 0
     for category in ChatListFilterIncludeCategory.allCases {
@@ -805,7 +812,7 @@ private func internalChatListFilterAddChatsController(context: AccountContext, f
     
     // SG: Secret Vault — #82: vault chats are not pre-selected (they would show as named tokens); they are
     // merged back into the result below, and still count toward the folder's chat limit.
-    let sgHiddenIncludePeers = filterData.includePeers.peers.filter { sgVaultHidesFolderPeer(context: context, peerId: $0) }
+    let sgHiddenIncludePeers = filterData.includePeers.peers.filter { sgFolderHidesPeer(context: context, peerId: $0) }
     let sgHiddenIncludeCount = Int32(sgHiddenIncludePeers.count)
     
     let controller = context.sharedContext.makeContactMultiselectionController(ContactMultiselectionControllerParams(context: context, mode: .chatSelection(ContactMultiselectionControllerMode.ChatSelection(
@@ -968,7 +975,7 @@ private func internalChatListFilterExcludeChatsController(context: AccountContex
     
     // SG: Secret Vault — #82: vault chats are not pre-selected; they are merged back into the result below and
     // still count toward the limit.
-    let sgHiddenExcludePeers = filterData.excludePeers.filter { sgVaultHidesFolderPeer(context: context, peerId: $0) }
+    let sgHiddenExcludePeers = filterData.excludePeers.filter { sgFolderHidesPeer(context: context, peerId: $0) }
     
     let controller = context.sharedContext.makeContactMultiselectionController(ContactMultiselectionControllerParams(context: context, mode: .chatSelection(ContactMultiselectionControllerMode.ChatSelection(
         title: presentationData.strings.ChatListFolder_ExcludeChatsTitle,
@@ -1793,7 +1800,7 @@ public func chatListFilterPresetController(context: AccountContext, currentPrese
                 let state = stateValue.with({ $0 })
                 // SG: Secret Vault — #82: a folder of only vault chats has nothing to share (the link never
                 // includes them), so it gets the same alert as an empty folder.
-                if !state.additionallyIncludePeers.contains(where: { !sgVaultHidesFolderPeer(context: context, peerId: $0) }) {
+                if !state.additionallyIncludePeers.contains(where: { !sgFolderHidesPeer(context: context, peerId: $0) }) {
                     let text = presentationData.strings.ChatListFilter_ErrorShareInvalidFolder
                     presentControllerImpl?(textAlertController(context: context, title: nil, text: text, actions: [TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})]), nil)
                     
@@ -2273,7 +2280,7 @@ public func chatListFilterPresetController(context: AccountContext, currentPrese
 func openCreateChatListFolderLink(context: AccountContext, folderId: Int32, checkIfExists: Bool, title: ChatFolderTitle, peerIds allPeerIds: [EnginePeer.Id], pushController: @escaping (ViewController) -> Void, presentController: @escaping (ViewController) -> Void, pushPremiumController: @escaping (ViewController) -> Void, completed: @escaping () -> Void, linkUpdated: @escaping (ExportedChatFolderLink?) -> Void) {
     // SG: Secret Vault — #82: the single entry of Share Folder (folder tab menu and folder editor). Vault chats
     // are never listed, pre-selected, matched against an existing link or exported into a new one.
-    let peerIds = allPeerIds.filter { !sgVaultHidesFolderPeer(context: context, peerId: $0) }
+    let peerIds = allPeerIds.filter { !sgFolderHidesPeer(context: context, peerId: $0) }
     if peerIds.isEmpty {
         completed()
         return

@@ -4,10 +4,16 @@ import SGSimpleSettings
 import SGFeedUI
 #endif
 import SGUnreadReminder
+#if !SG_LITE
 import SGChatLock
+#endif
+// Zenlygram — the consent wall and the "Update required" block over each root; a lite build talks to no Zenlygram server,
+// so it has neither (docs/lite.md).
+#if !SG_LITE
 import SGCustomerSync
 import SGEntitlement
 import SGAppUpdateUI
+#endif
 import Foundation
 import UIKit
 import Intents
@@ -67,6 +73,8 @@ final class UnauthorizedApplicationContext {
             authorizationCompleted?()
         })
         (self.rootController as NavigationController).statusBarHost = sharedContext.mainWindow?.statusBarHost
+        // A lite build has no app-update policy (docs/lite.md), so no block to keep on the login root.
+        #if !SG_LITE
         // MARK: Zenlygram — an "Update required" block removed from the login root by anything but its presenter comes
         // back (update_policy_spec §4f). AppDelegate attaches the block itself right before this root is presented.
         self.rootController.globalOverlayControllersUpdated = { [weak self] in
@@ -75,6 +83,7 @@ final class UnauthorizedApplicationContext {
             }
             SGAppUpdate.shared.rootOverlaysChanged(root: strongSelf.rootController, consentWall: nil)
         }
+        #endif
         
         authorizationCompleted = { [weak self] in
             self?.authorizationCompleted = true
@@ -169,16 +178,16 @@ final class AuthorizedApplicationContext {
     
     private var applicationInForegroundDisposable: Disposable?
     
-    private var showContactsTab: Bool
-    private var showCallsTab: Bool
-    private var showTasksTab: Bool
+    // Zenlygram — the stored tab choices the tab bar was last built from (Contacts, Calls and, outside a lite build,
+    // Tasks; Lenta follows its own signal).
+    private var tabSettings: CallListSettings
     private var showCallsTabDisposable: Disposable?
     #if SG_LENTA
     private var lentaTabDisposable: Disposable?
     #endif
     private var enablePostboxTransactionsDiposable: Disposable?
     
-    init(sharedApplicationContext: SharedApplicationContext, mainWindow: Window1, context: AccountContextImpl, accountManager: AccountManager<TelegramAccountManagerTypes>, showContactsTab: Bool, showCallsTab: Bool, showTasksTab: Bool, reinitializedNotificationSettings: @escaping () -> Void) {
+    init(sharedApplicationContext: SharedApplicationContext, mainWindow: Window1, context: AccountContextImpl, accountManager: AccountManager<TelegramAccountManagerTypes>, tabSettings: CallListSettings, reinitializedNotificationSettings: @escaping () -> Void) {
         self.sharedApplicationContext = sharedApplicationContext
         
         setupLegacyComponents(context: context)
@@ -200,11 +209,7 @@ final class AuthorizedApplicationContext {
             }
         })
 
-        self.showContactsTab = showContactsTab
-        
-        self.showCallsTab = showCallsTab
-        
-        self.showTasksTab = showTasksTab
+        self.tabSettings = tabSettings
         
         self.notificationController = NotificationContainerController(context: context)
         
@@ -231,11 +236,14 @@ final class AuthorizedApplicationContext {
             
             strongSelf.notificationController.updateIsTemporaryHidden(hasContext)
             
+            // A lite build has neither the consent wall nor the "Update required" block (docs/lite.md).
+            #if !SG_LITE
             // Zenlygram — a consent prompt removed by anything but its presenter is cleared, not asked again (design 40 §5.1).
             SGCustomerSync.shared.rootOverlaysChanged(accountPeerId: strongSelf.context.account.peerId.toInt64())
             // Zenlygram — the "Update required" block comes back when removed and stays above the wall
             // (update_policy_spec §4f); a call screen is above both (`SGCallScreenPlacement`).
             SGAppUpdate.shared.rootOverlaysChanged(root: strongSelf.rootController, consentWall: SGCustomerSync.shared.consentWallController(over: strongSelf.rootController))
+            #endif
         }
         
         if KeyShortcutsController.isAvailable {
@@ -297,8 +305,13 @@ final class AuthorizedApplicationContext {
         }
         
         if self.rootController.rootTabController == nil {
-            self.rootController.addRootControllers(hidePhoneInSettings: SGSimpleSettings.shared.hidePhoneInSettings, showContactsTab: self.showContactsTab, showCallsTab: self.showCallsTab, showTasksTab: self.showTasksTab)
+            self.rootController.addRootControllers(hidePhoneInSettings: SGSimpleSettings.shared.hidePhoneInSettings, tabSettings: self.tabSettings)
         }
+        #if SG_LITE
+        // A lite build has neither the consent wall nor the "Update required" block (docs/lite.md): the root is ready
+        // when its tabs are, as in Telegram.
+        let wallsReady: Signal<Bool, NoError> = .single(true)
+        #else
         // MARK: Zenlygram — the data-consent wall for THIS account (design 40 §5). Local state only:
         // UserDefaults, the session item and the bundled manifest, never the network (I1, owner exception O1).
         let consentReady = SGCustomerSync.shared.attachRoot(context: context, rootController: self.rootController)
@@ -309,6 +322,7 @@ final class AuthorizedApplicationContext {
         let updateReady = SGAppUpdate.shared.attachRoot(self.rootController, kind: .authorized)
         let wallsReady = combineLatest(consentReady, updateReady)
         |> map { $0 && $1 }
+        #endif
         if let tabsController = self.rootController.viewControllers.first as? TabBarController, !tabsController.controllers.isEmpty, tabsController.selectedIndex >= 0 {
             let controller = tabsController.controllers[tabsController.selectedIndex]
             let combinedReady = combineLatest(tabsController.ready.get(), controller.ready.get(), wallsReady)
@@ -376,6 +390,9 @@ final class AuthorizedApplicationContext {
             }
         }
         |> deliverOn(Queue.mainQueue())).start(next: { [weak self] sgMessageList in
+            #if SG_LITE
+            let messageList = sgMessageList
+            #else
             // SG: Secret Vault — a chat hidden in this account's closed vault gets no in-app banner and no sound
             // (#18: a mention / reply in a vault group); other chats of the same batch still notify.
             let messageList = sgMessageList.filter { item in
@@ -387,6 +404,7 @@ final class AuthorizedApplicationContext {
             if messageList.isEmpty {
                 return
             }
+            #endif
 
             if let strongSelf = self, let (messages, _, notify, threadData) = messageList.last, let firstMessage = messages.first {
                 if UIApplication.shared.applicationState == .active {
@@ -493,7 +511,9 @@ final class AuthorizedApplicationContext {
                                     // below would bypass the lock and reveal the chat's content.
                                     // SG: Secret Vault — same for a vault chat (the gate asks for the vault PIN once the
                                     // vault has closed); keyed by this account, so another account's lock or vault never
-                                    // applies here (#48).
+                                    // applies here (#48). A lite build has neither Chat Lock nor a Secret Vault
+                                    // (docs/lite.md): every banner opens as in Telegram.
+                                    #if !SG_LITE
                                     if let strongSelf = self, ChatLockSession.shared.isProtected(peerId: firstMessage.id.peerId, accountPeerId: strongSelf.context.account.peerId) || ChatLockSession.shared.isVaultHidden(peerId: firstMessage.id.peerId, accountPeerId: strongSelf.context.account.peerId) {
                                         strongSelf.notificationController.removeItemsWithGroupingKey(firstMessage.id.peerId)
                                         if let chatPeer = firstMessage.peers[firstMessage.id.peerId] {
@@ -501,6 +521,7 @@ final class AuthorizedApplicationContext {
                                         }
                                         return false
                                     }
+                                    #endif
                                     if let strongSelf = self {
                                         var foundOverlay = false
                                         strongSelf.mainWindow.forEachViewController({ controller in
@@ -586,7 +607,9 @@ final class AuthorizedApplicationContext {
                                         // (redacted) banner must not present the chat content in the overlay
                                         // controller; route it through the pincode-gated navigateToChatController,
                                         // mirroring the tapAction guard above.
-                                        // SG: Secret Vault — vault chats too, keyed by this account (#48).
+                                        // SG: Secret Vault — vault chats too, keyed by this account (#48). A lite build
+                                        // has neither (docs/lite.md).
+                                        #if !SG_LITE
                                         if ChatLockSession.shared.isProtected(peerId: firstMessage.id.peerId, accountPeerId: strongSelf.context.account.peerId) || ChatLockSession.shared.isVaultHidden(peerId: firstMessage.id.peerId, accountPeerId: strongSelf.context.account.peerId) {
                                             strongSelf.notificationController.removeItemsWithGroupingKey(firstMessage.id.peerId)
                                             if let chatPeer = firstMessage.peers[firstMessage.id.peerId] {
@@ -594,6 +617,7 @@ final class AuthorizedApplicationContext {
                                             }
                                             return
                                         }
+                                        #endif
                                         let chatController = ChatControllerImpl(context: strongSelf.context, chatLocation: chatLocation.asChatLocation, mode: .overlay(strongSelf.rootController))
                                         chatController.presentationArguments = ChatControllerOverlayPresentationData(expandData: expandData())
                                         (strongSelf.rootController.viewControllers.last as? ViewController)?.present(chatController, in: .window(.root), with: ChatControllerOverlayPresentationData(expandData: expandData()))
@@ -896,34 +920,16 @@ final class AuthorizedApplicationContext {
         })
         
         let showCallsTabSignal = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.callListSettings])
-        |> map { sharedData -> (Bool, Bool, Bool) in
-            var showCallsTabValue = CallListSettings.defaultSettings.showTab
-            var showContactsTabValue = CallListSettings.defaultSettings.showContactsTab
-            var showTasksTabValue = CallListSettings.defaultSettings.showTasksTab
-            if let settings = sharedData.entries[ApplicationSpecificSharedDataKeys.callListSettings]?.get(CallListSettings.self) {
-                showCallsTabValue = settings.showTab
-                showContactsTabValue = settings.showContactsTab
-                showTasksTabValue = settings.showTasksTab
-            }
-            return (showContactsTabValue, showCallsTabValue, showTasksTabValue)
+        |> map { sharedData -> CallListSettings in
+            return sharedData.entries[ApplicationSpecificSharedDataKeys.callListSettings]?.get(CallListSettings.self) ?? CallListSettings.defaultSettings
         }
-        self.showCallsTabDisposable = (showCallsTabSignal |> deliverOnMainQueue).start(next: { [weak self] showContactsTabValue, showCallsTabValue, showTasksTabValue in
+        self.showCallsTabDisposable = (showCallsTabSignal |> deliverOnMainQueue).start(next: { [weak self] tabSettings in
             if let strongSelf = self {
-                var needControllersUpdate = false
-                if strongSelf.showCallsTab != showCallsTabValue {
-                    needControllersUpdate = true
-                    strongSelf.showCallsTab = showCallsTabValue
-                }
-                if strongSelf.showContactsTab != showContactsTabValue {
-                    needControllersUpdate = true
-                    strongSelf.showContactsTab = showContactsTabValue
-                }
-                if strongSelf.showTasksTab != showTasksTabValue {
-                    needControllersUpdate = true
-                    strongSelf.showTasksTab = showTasksTabValue
-                }
+                // Zenlygram — the tab bar is rebuilt only when the tabs these settings show change.
+                let needControllersUpdate = strongSelf.tabSettings.visibleRootTabs != tabSettings.visibleRootTabs
+                strongSelf.tabSettings = tabSettings
                 if needControllersUpdate {
-                    strongSelf.rootController.updateRootControllers(showContactsTab: showContactsTabValue, showCallsTab: showCallsTabValue, showTasksTab: showTasksTabValue)
+                    strongSelf.rootController.updateRootControllers(tabSettings: tabSettings)
                 }
             }
         })
@@ -1003,6 +1009,7 @@ final class AuthorizedApplicationContext {
         }))
     }
     
+    #if !SG_LITE
     /// Zenlygram — this account's consent wall is up: deep links, notification taps and root shortcuts are dropped
     /// (not queued) until the user decides (design 40 §5.1).
     private var isConsentWallPresented: Bool {
@@ -1014,10 +1021,16 @@ final class AuthorizedApplicationContext {
     private var isUpdateBlockPresented: Bool {
         return SGAppUpdate.shared.isBlockPresented
     }
+    #endif
 
-    /// Deep links, notification taps and root shortcuts are dropped while either is up.
+    /// Deep links, notification taps and root shortcuts are dropped while either is up. A lite build has neither
+    /// (docs/lite.md): it drops nothing, as Telegram does.
     private var dropsRootActions: Bool {
+        #if SG_LITE
+        return false
+        #else
         return self.isConsentWallPresented || self.isUpdateBlockPresented
+        #endif
     }
 
     #if SG_LENTA
@@ -1034,6 +1047,7 @@ final class AuthorizedApplicationContext {
             return
         }
         if let storyId {
+            #if !SG_LITE
             // SG: Secret Vault — the story viewer does not go through navigateToChatController: a story of a chat
             // hidden in this account's closed vault (opened from its notification) asks for the vault PIN first (#20).
             // The viewer then holds the vault and is evicted with it (StoryContainerScreen registers itself).
@@ -1042,6 +1056,7 @@ final class AuthorizedApplicationContext {
             }) {
                 return
             }
+            #endif
             var controllers = self.rootController.viewControllers
             controllers = controllers.filter { c in
                 if c is StoryContainerScreen {
@@ -1091,11 +1106,21 @@ final class AuthorizedApplicationContext {
                         chatLocation = .peer(peer)
                     }
                     
+                    #if SG_LITE
+                    // A lite build has no Secret Vault (docs/lite.md): the mini app opens as in Telegram.
+                    let sgMayOpenApp: () -> Bool = {
+                        return true
+                    }
+                    #else
                     // SG: Secret Vault — #7: the mini app (Spotlight "contact-" item of a bot) bypasses
                     // navigateToChatController, and nothing would tie it to the vault session: a bot hidden in this
                     // account's vault opens its chat instead, through the gated path (vault PIN; the chat holds the
                     // vault and is evicted with it).
-                    if openAppIfAny, case let .user(user) = peer, let botInfo = user.botInfo, botInfo.flags.contains(.hasWebApp), !ChatLockSession.shared.isVaultHidden(peerId: peer.id, accountPeerId: self.context.account.peerId), let parentController = self.rootController.viewControllers.last as? ViewController {
+                    let sgMayOpenApp: () -> Bool = {
+                        return !ChatLockSession.shared.isVaultHidden(peerId: peer.id, accountPeerId: self.context.account.peerId)
+                    }
+                    #endif
+                    if openAppIfAny, case let .user(user) = peer, let botInfo = user.botInfo, botInfo.flags.contains(.hasWebApp), sgMayOpenApp(), let parentController = self.rootController.viewControllers.last as? ViewController {
                         self.context.sharedContext.openWebApp(
                             context: self.context,
                             parentController: parentController,

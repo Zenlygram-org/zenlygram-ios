@@ -1,6 +1,9 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+# Zenlygram — the lite build (docs/lite.md) has neither a Secret Vault nor Chat Lock: no protection verdict, and the
+# protection store is not a dependency.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 # MARK: Zenlygram — call recording, delivery to the user's own Saved Messages.
 #
@@ -13,6 +16,10 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 # The decisions (privacy policy, acknowledgement evidence, leg merging, resource ownership) and the
 # delivery's own durable ledger live in a Foundation-only core so they can be unit-tested without an
 # account, a Postbox or a recording.
+#
+# A lite build (docs/lite.md) has no call recording and builds neither library: every dependent lists them in
+# `sg_unless_lite([...])`, and the tests (which drive TelegramCore's upload gate, compiled out of a lite build) run in a
+# full build only. The Chat Lock guards below stay for the day call recording comes back before Chat Lock.
 swift_library(
     name = "SGCallRecordingDeliveryCore",
     module_name = "SGCallRecordingDeliveryCore",
@@ -35,17 +42,18 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = [
         ":SGCallRecordingDeliveryCore",
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/TelegramCore:TelegramCore",
         "//submodules/AccountContext:AccountContext",
         "//Swiftgram/SGCallRecording:SGCallRecording",
-        "//Swiftgram/SGProtectedStore:SGProtectedStore",
         "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
         "//Swiftgram/SGStrings:SGStrings",
-    ],
+    ] + sg_unless_lite([
+        "//Swiftgram/SGProtectedStore:SGProtectedStore",
+    ]),
     visibility = [
         "//visibility:public",
     ],

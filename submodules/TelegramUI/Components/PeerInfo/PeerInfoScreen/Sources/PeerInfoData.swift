@@ -1,4 +1,6 @@
+#if !SG_LITE
 import SGChatLock
+#endif
 import Foundation
 import UIKit
 import Postbox
@@ -601,6 +603,10 @@ public func hasAvailablePeerInfoMediaPanes(context: AccountContext, peerId: Peer
 }
 
 private func peerInfoAvailableMediaPanes(context: AccountContext, peerId: PeerId, chatLocation: ChatLocation, isMyProfile: Bool, chatLocationContextHolder: Atomic<ChatLocationContextHolder?>, sharedMediaFromForumTopic: (EnginePeer.Id, Int64)?) -> Signal<[PeerInfoPaneKey]?, NoError> {
+    #if SG_LITE
+    // A lite build has no Chat Lock (docs/lite.md): the panes as Telegram shows them.
+    return sgPeerInfoAvailableMediaPanesImpl(context: context, peerId: peerId, chatLocation: chatLocation, isMyProfile: isMyProfile, chatLocationContextHolder: chatLocationContextHolder, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
+    #else
     // SG: Chat Lock — a locked chat's shared media is shown only while the chat is unlocked (e.g. profile opened from inside it)
     let sgPeerId = sharedMediaFromForumTopic?.0 ?? chatLocation.peerId ?? peerId
     return ChatLockSession.shared.contentVisibility(peerId: sgPeerId, accountPeerId: context.account.peerId)
@@ -610,12 +616,17 @@ private func peerInfoAvailableMediaPanes(context: AccountContext, peerId: PeerId
         }
         return sgPeerInfoAvailableMediaPanesImpl(context: context, peerId: peerId, chatLocation: chatLocation, isMyProfile: isMyProfile, chatLocationContextHolder: chatLocationContextHolder, sharedMediaFromForumTopic: sharedMediaFromForumTopic)
     }
+    #endif
 }
 
 // SG: Chat Lock — a profile's Saved Messages pane lists the messages the user saved from that chat (copies
 // of its content). Like the chat's shared media it is withheld while the locked chat has no unlock grant
-// and reappears live on unlock; unprotected peers always pass the original value through.
-private func sgChatLockGatedHasSavedMessages(_ hasSavedMessages: Signal<Bool, NoError>, context: AccountContext, peerId: PeerId) -> Signal<Bool, NoError> {
+// and reappears live on unlock; unprotected peers always pass the original value through. A lite build has no Chat
+// Lock (docs/lite.md): the value is passed through.
+private func sgGatedHasSavedMessages(_ hasSavedMessages: Signal<Bool, NoError>, context: AccountContext, peerId: PeerId) -> Signal<Bool, NoError> {
+    #if SG_LITE
+    return hasSavedMessages
+    #else
     return combineLatest(
         hasSavedMessages,
         ChatLockSession.shared.contentVisibility(peerId: peerId, accountPeerId: context.account.peerId)
@@ -624,6 +635,7 @@ private func sgChatLockGatedHasSavedMessages(_ hasSavedMessages: Signal<Bool, No
         return hasSavedMessages && visible
     }
     |> distinctUntilChanged
+    #endif
 }
 
 private func sgPeerInfoAvailableMediaPanesImpl(context: AccountContext, peerId: PeerId, chatLocation: ChatLocation, isMyProfile: Bool, chatLocationContextHolder: Atomic<ChatLocationContextHolder?>, sharedMediaFromForumTopic: (EnginePeer.Id, Int64)?) -> Signal<[PeerInfoPaneKey]?, NoError> {
@@ -1562,7 +1574,7 @@ func peerInfoScreenData(
                 accountIsPremium,
                 savedMessagesPeer,
                 hasSavedMessagesChats,
-                sgChatLockGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
+                sgGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
                 hasSavedMessageTags,
                 hasBotPreviewItems,
                 peerInfoPersonalOrLinkedChannel(context: context, peerId: peerId, isSettings: false),
@@ -1882,7 +1894,7 @@ func peerInfoScreenData(
                 hasStories,
                 accountIsPremium,
                 context.engine.peers.recommendedChannels(peerId: peerId),
-                sgChatLockGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
+                sgGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
                 hasSavedMessagesChats,
                 hasSavedMessageTags,
                 isPremiumRequiredForStoryPosting,
@@ -2145,6 +2157,10 @@ func peerInfoScreenData(
             } else {
                 membersData = .single(nil)
             }
+            #if SG_LITE
+            // A lite build has no Chat Lock (docs/lite.md): the member list as Telegram shows it.
+            let sgMembersData: Signal<PeerInfoMembersData?, NoError> = membersData
+            #else
             // SG: Chat Lock — a locked group's member list (the Members pane and the short inline list) is
             // withheld like its shared media while the chat has no unlock grant; it reappears live on unlock
             let sgMembersData: Signal<PeerInfoMembersData?, NoError> = combineLatest(
@@ -2155,6 +2171,7 @@ func peerInfoScreenData(
                 return visible ? value : nil
             }
             |> distinctUntilChanged
+            #endif
             
             let invitationsContextPromise = Promise<PeerExportedInvitationsContext?>(nil)
             let invitationsStatePromise = Promise<PeerExportedInvitationsState?>(nil)
@@ -2261,7 +2278,7 @@ func peerInfoScreenData(
                 threadData,
                 context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.appConfiguration)),
                 accountIsPremium,
-                sgChatLockGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
+                sgGatedHasSavedMessages(hasSavedMessages, context: context, peerId: peerId), // SG: Chat Lock
                 hasSavedMessagesChats,
                 hasSavedMessageTags,
                 isPremiumRequiredForStoryPosting,

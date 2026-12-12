@@ -1,7 +1,9 @@
 // MARK: Swiftgram
 import SGSimpleSettings
+#if !SG_LITE
 import SGSecretVault
 import SGChatLock
+#endif
 
 import Foundation
 import UIKit
@@ -103,10 +105,16 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     public let context: AccountContext
     private let controlsHistoryPreload: Bool
     private let hideNetworkActivityStatus: Bool
-    // Secret Vault
-    let fenixIsVaultList: Bool
+    #if !SG_LITE
+    // Secret Vault — true for the vault list, which is `SGSecretVaultListController` (ChatListControllerImpl+SecretVault.swift):
+    // read in this class's own init (its title), so it is an overridable property rather than an init parameter. A lite
+    // build has no Secret Vault (docs/lite.md).
+    var fenixIsVaultList: Bool {
+        return false
+    }
     private var fenixVaultChangedObserver: NSObjectProtocol?
     private var fenixVaultScreenshotObserver: NSObjectProtocol?
+    #endif
     
     private let animationCache: AnimationCache
     private let animationRenderer: MultiAnimationRenderer
@@ -254,11 +262,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         }
     }
     
-    public init(context: AccountContext, location: ChatListControllerLocation, controlsHistoryPreload: Bool, hideNetworkActivityStatus: Bool = false, previewing: Bool = false, enableDebugActions: Bool, fenixIsVaultList: Bool = false) {
+    public init(context: AccountContext, location: ChatListControllerLocation, controlsHistoryPreload: Bool, hideNetworkActivityStatus: Bool = false, previewing: Bool = false, enableDebugActions: Bool) {
         self.context = context
         self.controlsHistoryPreload = controlsHistoryPreload
         self.hideNetworkActivityStatus = hideNetworkActivityStatus
-        self.fenixIsVaultList = fenixIsVaultList
         
         self.location = location
         self.previewing = previewing
@@ -303,8 +310,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         switch self.location {
         case let .chatList(groupId):
             if groupId == .root {
+                #if SG_LITE
+                title = self.presentationData.strings.DialogList_Title
+                #else
                 // SG: Secret Vault — audit #62: the vault is its own screen, not a second "Chats".
                 title = self.fenixIsVaultList ? SecretVaultStrings.screenTitle : self.presentationData.strings.DialogList_Title
+                #endif
             } else {
                 title = self.presentationData.strings.ChatList_ArchivedChatsTitle
             }
@@ -826,12 +837,14 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     
     deinit {
         self.openMessageFromSearchDisposable.dispose()
+        #if !SG_LITE
         if let fenixVaultChangedObserver = self.fenixVaultChangedObserver {
             NotificationCenter.default.removeObserver(fenixVaultChangedObserver)
         }
         if let fenixVaultScreenshotObserver = self.fenixVaultScreenshotObserver {
             NotificationCenter.default.removeObserver(fenixVaultScreenshotObserver)
         }
+        #endif
         self.badgeDisposable?.dispose()
         self.badgeIconDisposable?.dispose()
         self.passcodeLockTooltipDisposable.dispose()
@@ -973,10 +986,14 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     
     private func updateThemeAndStrings() {
         if case .chatList(.root) = self.location {
+            #if SG_LITE
+            let fenixListTitle = self.presentationData.strings.DialogList_Title
+            #else
             // SG: Secret Vault — audit #62: the vault list is a `.chatList(.root)` controller too, so without
             // this it labelled the pushed chat's back button (and its tab item) "Chats", which reads as "back to
             // the main chat list" when it actually returns to the vault. Same override as the two title sites.
             let fenixListTitle = self.fenixIsVaultList ? SecretVaultStrings.screenTitle : self.presentationData.strings.DialogList_Title
+            #endif
             self.tabBarItem.title = fenixListTitle
             let backBarButtonItem = UIBarButtonItem(title: fenixListTitle, style: .plain, target: nil, action: nil)
             backBarButtonItem.accessibilityLabel = self.presentationData.strings.Common_Back
@@ -1357,7 +1374,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     
     override public func loadDisplayNode() {
         self.displayNode = ChatListControllerNode(context: self.context, location: self.location, previewing: self.previewing, controlsHistoryPreload: self.controlsHistoryPreload, presentationData: self.presentationData, animationCache: self.animationCache, animationRenderer: self.animationRenderer, controller: self)
+        #if !SG_LITE
         sgChatLockListDidLoad(self) // SG: Chat Lock
+        #endif
         
         self.chatListDisplayNode.navigationBar = self.navigationBar
         
@@ -1464,15 +1483,19 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                         return
                     }
                     
+                    #if !SG_LITE
                     let sgOriginalPeer = peer, sgOriginalThreadId = threadId // SG: Chat Lock
+                    #endif
                     var peer = peer
                     var threadId = threadId
                     if let forumSourcePeer {
                         threadId = peer.id.toInt64()
                         peer = forumSourcePeer
                     }
+                    #if !SG_LITE
                     // SG: Chat Lock — PIN before anything opens; re-runs the selection on success, clears the highlight otherwise
                     if sgChatLockListPreflight(self, peerId: peer.id, retry: { [weak self] in self?.chatListDisplayNode.mainContainerNode.peerSelected?(sgOriginalPeer, sgOriginalThreadId, animated, activateInput, promoInfo) }) { return }
+                    #endif
                     
                     if case .community = peer {
                         self.openCommunityView(communityId: peer.id)
@@ -1496,7 +1519,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                             openAsInlineForum = false
                         }
                     }
+                    #if !SG_LITE
                     if ChatLockSession.shared.isProtected(peerId: peer.id, accountPeerId: self.context.account.peerId) { openAsInlineForum = false } // SG: Chat Lock — a locked forum is always pushed (gated), never inline
+                    #endif
                     
                     if openAsInlineForum, case let .channel(channel) = peer, channel.isForum, threadId == nil {
                         self.chatListDisplayNode.clearHighlightAnimated(true)
@@ -1545,6 +1570,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                         let chatLocation: NavigateToChatControllerParams.Location
                         chatLocation = .peer(peer)
                         
+                        #if SG_LITE
+                        let sgParentGroupId: EnginePeerGroupId? = groupId._asGroup()
+                        #else
+                        let sgParentGroupId: EnginePeerGroupId? = sgSecretVaultParentGroupId(self, groupId._asGroup()) // SG: Secret Vault
+                        #endif
                         self.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(
                             navigationController: navigationController,
                             context: self.context,
@@ -1554,7 +1584,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                             scrollToEndIfExists: scrollToEndIfExists,
                             animated: !scrollToEndIfExists,
                             options: navigationAnimationOptions,
-                            parentGroupId: sgSecretVaultParentGroupId(self, groupId._asGroup()), // SG: Secret Vault
+                            parentGroupId: sgParentGroupId,
                             chatListFilter: self.chatListDisplayNode.mainContainerNode.currentItemNode.chatListFilter?.id, completion: { [weak self] controller in
                                 guard let self else {
                                     return
@@ -2009,12 +2039,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                             source = .controller(ContextControllerContentSourceImpl(controller: communityController, sourceNode: node, navigationController: strongSelf.navigationController as? NavigationController))
                         } else if let location = location {
                             source = .location(ChatListContextLocationContentSource(controller: strongSelf, location: location))
-                        } else if ChatPincodeManager.shared.isLocked(peer.peerId) {
+                        } else if let sgPlaceholderController = sgPreviewPlaceholderController(context: strongSelf.context, peerId: peer.peerId) {
                             // MARK: Swiftgram — ChatLock: a locked chat must not leak ANY content (messages OR shared media)
-                            // in the long-press preview. Show a minimal lock placeholder instead of the chat/profile.
-                            let sgPresentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }
-                            let lockedController = ChatLockedPreviewController(backgroundColor: sgPresentationData.theme.list.plainBackgroundColor, tintColor: sgPresentationData.theme.list.itemAccentColor)
-                            source = .controller(ContextControllerContentSourceImpl(controller: lockedController, sourceNode: node, navigationController: strongSelf.navigationController as? NavigationController))
+                            // in the long-press preview: a minimal lock placeholder instead of the chat/profile.
+                            source = .controller(ContextControllerContentSourceImpl(controller: sgPlaceholderController, sourceNode: node, navigationController: strongSelf.navigationController as? NavigationController))
                         } else {
                             let chatController = strongSelf.context.sharedContext.makeChatController(context: strongSelf.context, chatLocation: .peer(id: peer.peerId), subject: nil, botStart: nil, mode: .standard(.previewing), params: nil)
                             chatController.customNavigationController = strongSelf.navigationController as? NavigationController
@@ -2414,6 +2442,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             self.context.prefetchManager?.prepareNextGreetingSticker()
         }
 
+        #if !SG_LITE
         // Secret Vault: the vault screen shows only hidden chats. Set the container flag so nodes
         // built later (folder switches / rememberLastFolder restore) inherit it, and apply the
         // state to every already-present item node — not just the initial .all node.
@@ -2425,14 +2454,16 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 return state
             }
         }
+        #endif
     }
 
     public static var sharedPreviousPowerSavingEnabled: Bool?
     
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        self.fenixSetupSecretVaultIfNeeded()
+        self.fenixSetupProtectionIfNeeded()
 
+        #if !SG_LITE
         // Secret Vault: iOS cannot prevent screenshots, but we can at least tell the user one was
         // taken while the vault list is on screen. Registered only while the vault list is visible
         // (removed in viewWillDisappear), so screenshots taken elsewhere never trigger it.
@@ -2445,6 +2476,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 self.present(UndoOverlayController(presentationData: presentationData, content: .universal(animation: "anim_infotip", scale: 0.066, colors: [:], title: SecretVaultStrings.screenshotNoticeTitle, text: SecretVaultStrings.screenshotNoticeText, customUndoText: nil, timeout: 4.0), elevatedLayout: false, animateInAsReplacement: false, action: { _ in return false }), in: .current)
             }
         }
+        #endif
 
         // Secret Vault: closing on resign and after inactivity is the Chat Lock session's vault layer now
         // (ChatLockSession+Vault.swift: a real inactivity timer, and it also evicts the vault chats).
@@ -2937,11 +2969,13 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         
         self.featuredFiltersDisposable.set(nil)
 
+        #if !SG_LITE
         // Secret Vault: stop listening for screenshots once the vault list leaves the screen.
         if let fenixVaultScreenshotObserver = self.fenixVaultScreenshotObserver {
             NotificationCenter.default.removeObserver(fenixVaultScreenshotObserver)
             self.fenixVaultScreenshotObserver = nil
         }
+        #endif
     }
     
     override public func viewDidDisappear(_ animated: Bool) {
@@ -3256,7 +3290,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
 
         // SG: Secret Vault — the vault list's fail-closed check and the recovery notice run on layout updates
         // too (both idempotent).
-        self.fenixSetupSecretVaultIfNeeded()
+        self.fenixSetupProtectionIfNeeded()
 
         if layout.inVoiceOver != wasInVoiceOver {
             self.chatListDisplayNode.scrollToTop()
@@ -4190,6 +4224,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 }
             }
             let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
+            #if !SG_LITE
             // SG: Secret Vault — audit #62: the vault has no folders; it is always its own single
             // list. Emptying resolvedItems keeps ChatListControllerNode from building the tab strip
             // and neutralises the rememberLastFolder restore above (only .all remains).
@@ -4197,6 +4232,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 resolvedItems = []
                 selectedEntryId = .all
             }
+            #endif
             strongSelf.tabContainerData = (resolvedItems, displayTabsAtBottom, filtersLimit)
             var availableFilters: [ChatListContainerNodeFilter] = []
             var hasAllChats = false
@@ -4216,10 +4252,12 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
             if !hasAllChats {
                 availableFilters.insert(.all, at: 0)
             }
+            #if !SG_LITE
             // SG: Secret Vault — audit #62: no folder filters inside the vault.
             if strongSelf.fenixIsVaultList {
                 availableFilters = [.all]
             }
+            #endif
             strongSelf.chatListDisplayNode.mainContainerNode.updateAvailableFilters(availableFilters, limit: filtersLimit)
             
             if isPremium == nil && items.isEmpty {
@@ -4496,7 +4534,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                                 }
                             }
                             for item in orderedStorySubscriptions.items {
+                                #if !SG_LITE
                                 if !self.fenixIsVaultList && SecretVaultManager.shared.shouldHide(item.peer.id, accountPeerId: self.context.account.peerId) { continue } // SG: Secret Vault — #20 no auto-advance into vault stories
+                                #endif
                                 initialOrder.append(item.peer.id)
                             }
                         }
@@ -5053,11 +5093,20 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
         return inputShortcuts + folderShortcuts + chatShortcuts
     }
     
-    // MARK: - Secret Vault
+    // MARK: - Secret Vault / Chat Lock
 
-    func fenixSetupSecretVaultIfNeeded() {
+    /// viewDidAppear and every layout update (both idempotent): the protection-recovery notice and, with the
+    /// Secret Vault, the vault list's fail-closed check and its re-filter. A lite build has neither Chat Lock nor a
+    /// Secret Vault (docs/lite.md), so there it does nothing.
+    func fenixSetupProtectionIfNeeded() {
+        #if !SG_LITE
         sgSecretVaultListDidAppear(self) // SG: Secret Vault — fail closed: no vault list without an open vault
-        sgProtectionRecoveryPresentIfNeeded(self) // SG: Secret Vault — once, after a restore left no credential behind
+        #endif
+        #if !SG_LITE
+        // SG: Secret Vault / Chat Lock — once, after a restore left no credential behind (a lite build has neither).
+        sgProtectionRecoveryPresentIfNeeded(self)
+        #endif
+        #if !SG_LITE
         // Rebuild the entries pipeline whenever the vaulted set changes (applies to
         // both the main list [hide/show] and the vault screen [unhide]).
         if self.fenixVaultChangedObserver == nil {
@@ -5067,13 +5116,14 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
                 }
                 self.chatListDisplayNode.mainContainerNode.currentItemNode.updateState { state in
                     var state = state
-                    state.fenixVaultRevision += 1
+                    state.fenixFilterRevision += 1
                     return state
                 }
             }
         }
         // The chat list carries no vault gesture (5.6 round 4): the vault opens only from the "Open Secret Vault"
         // row of Settings ▸ Zenlygram ▸ Secret Vault (`sgOpenSecretVault(from:)`).
+        #endif
     }
 
     override public func toolbarActionSelected(action: ToolbarActionOption) {
@@ -6235,9 +6285,11 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController 
     }
     
     func archiveChats(peerIds: [PeerId]) {
+        #if !SG_LITE
         // SG: Secret Vault — a vault chat is never archived (the swipe, the edit toolbar and the context menu land here).
         let accountPeerId = self.context.account.peerId
         let peerIds = peerIds.filter { !SecretVaultManager.shared.isVaulted($0, accountPeerId: accountPeerId) }
+        #endif
         guard !peerIds.isEmpty else {
             return
         }
@@ -7244,9 +7296,11 @@ private final class ChatListLocationContext {
                             displayArchive = false
                         }
                     }
+                    #if !SG_LITE
                     if parentController.fenixIsVaultList { // SG: Secret Vault — vault chats are never archived
                         displayArchive = false
                     }
+                    #endif
                     if archiveEnabled {
                         for peerId in peerIds {
                             if peerId == PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(777000)) {
@@ -7336,9 +7390,13 @@ private final class ChatListLocationContext {
         switch location {
         case let .chatList(groupId):
             if groupId == .root {
+                #if SG_LITE
+                defaultTitle = presentationData.strings.DialogList_Title
+                #else
                 // SG: Secret Vault — audit #62: every title branch below reuses defaultTitle, so
                 // overriding it here covers the online / editing / reordering states at once.
                 defaultTitle = (self.parentController?.fenixIsVaultList ?? false) ? SecretVaultStrings.screenTitle : presentationData.strings.DialogList_Title
+                #endif
             } else {
                 defaultTitle = presentationData.strings.ChatList_ArchivedChatsTitle
             }
@@ -7484,6 +7542,7 @@ private final class ChatListLocationContext {
                     self.settingsButton = nil
                 }
                 
+                #if !SG_LITE
                 // SG: Secret Vault — audit #62: the vault is a view onto chats that already exist,
                 // so it gets no compose button, no story camera and no settings shortcut. The left
                 // button (Edit/Done) stays: multi-select is how the user unhides a chat.
@@ -7492,6 +7551,7 @@ private final class ChatListLocationContext {
                     self.storyButton = nil
                     self.settingsButton = nil
                 }
+                #endif
                 
             } else {
                 let parentController = self.parentController
@@ -7752,6 +7812,21 @@ public func resolveChatListNavigationTarget(navigationController: NavigationCont
     }
     
     return nil
+}
+
+/// SG: Chat Lock — the long-press preview of a locked chat: a minimal lock placeholder instead of the chat or its
+/// profile, so neither its messages nor its shared media show. nil for every other chat; always nil in a lite build,
+/// which has no Chat Lock (docs/lite.md).
+private func sgPreviewPlaceholderController(context: AccountContext, peerId: EnginePeer.Id) -> ViewController? {
+    #if SG_LITE
+    return nil
+    #else
+    guard ChatPincodeManager.shared.isLocked(peerId) else {
+        return nil
+    }
+    let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+    return ChatLockedPreviewController(backgroundColor: presentationData.theme.list.plainBackgroundColor, tintColor: presentationData.theme.list.itemAccentColor)
+    #endif
 }
 
 // MARK: Swiftgram

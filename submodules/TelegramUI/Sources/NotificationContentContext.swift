@@ -14,8 +14,10 @@ import AnimatedStickerNode
 import TelegramAnimatedStickerNode
 import OpenSSLEncryptionProvider
 import AppLock
+#if !SG_LITE
 // Zenlygram — Secret Vault / Chat Lock state shared with the app (audit batch 3).
 import SGProtectedStore
+#endif
 
 private enum NotificationContentAuthorizationError {
     case unauthorized
@@ -160,11 +162,14 @@ public final class NotificationViewControllerImpl {
             return
         }
         
+        #if !SG_LITE
         // Zenlygram — Secret Vault / Chat Lock (audit batch 3): never render a protected chat's message or media in the
-        // expanded notification (any account; unreadable state counts as protected).
+        // expanded notification (any account; unreadable state counts as protected). A lite build has neither
+        // (docs/lite.md).
         if SGProtectedStore.shared.deviceProtection(peerId: peerIdValue) != .none {
             return
         }
+        #endif
         
         guard let messageIdNamespace = notification.request.content.userInfo["messageId.namespace"] as? Int32 else {
             return

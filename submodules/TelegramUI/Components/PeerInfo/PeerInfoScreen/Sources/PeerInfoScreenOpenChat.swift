@@ -158,6 +158,6 @@ extension PeerInfoScreenNode {
         let controller = self.context.sharedContext.makeChatRecentActionsController(context: self.context, peer: peer, adminPeerId: nil, starsState: self.data?.starsRevenueStatsState)
         // SG: Chat Lock — the admin log shows deleted / edited message text: every entry (the Recent Actions
         // rows and the header ⋯ menu item) asks for a locked chat's PIN first (PeerInfoScreen.swift)
-        self.sgChatLockPushProtected(controller, peerId: peer.id, from: self.controller)
+        self.sgPushProtected(controller, peerId: peer.id, from: self.controller)
     }
 }

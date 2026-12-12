@@ -1125,6 +1125,9 @@ extension ChatControllerImpl {
                                     guard let strongSelf else {
                                         return
                                     }
+                                    #if SG_LITE
+                                    let nextPeer = sgNextPeer
+                                    #else
                                     // SG: Secret Vault — the stack never leads into a vault channel, and a vault
                                     // channel offers no next one (#21). Nor is a vault channel preloaded.
                                     let nextPeer = sgNextPeer.flatMap { nextPeer -> EnginePeer? in
@@ -1133,6 +1136,7 @@ extension ChatControllerImpl {
                                         }
                                         return nextPeer
                                     }
+                                    #endif
                                     
                                     let previousState = strongSelf.state
 
@@ -1166,17 +1170,24 @@ extension ChatControllerImpl {
                         } else if isRegularChat, strongSelf.nextChannelToReadDisposable == nil, !SGSimpleSettings.shared.disableScrollToNextChannel {
                             //TODO:loc optimize
                             let accountPeerId = context.account.peerId
+                            #if SG_LITE
+                            let sgNextUnreadChannel: Signal<(peer: EnginePeer, unreadCount: Int, location: TelegramEngine.NextUnreadChannelLocation)?, NoError> = context.engine.peers.getNextUnreadChannel(peerId: channel.id, chatListFilterId: currentChatListFilter, getFilterPredicate: { data in
+                                return chatListFilterPredicate(filter: data, accountPeerId: accountPeerId)
+                            })
+                            #else
+                            // SG: Secret Vault — the engine skips this account's vault channels; a vault channel
+                            // offers none (#21). Deferred, so every 1 s poll below sees the current vault.
+                            let sgNextUnreadChannel: Signal<(peer: EnginePeer, unreadCount: Int, location: TelegramEngine.NextUnreadChannelLocation)?, NoError> = deferred { () -> Signal<(peer: EnginePeer, unreadCount: Int, location: TelegramEngine.NextUnreadChannelLocation)?, NoError> in
+                                guard let sgExclude = sgSecretVaultNextChannelExclusion(context: context, currentPeerId: channel.id) else {
+                                    return .single(nil)
+                                }
+                                return context.engine.peers.getNextUnreadChannel(peerId: channel.id, chatListFilterId: currentChatListFilter, getFilterPredicate: { data in
+                                    return chatListFilterPredicate(filter: data, accountPeerId: accountPeerId)
+                                }, excludePeerIds: sgExclude)
+                            }
+                            #endif
                             strongSelf.nextChannelToReadDisposable = (combineLatest(queue: .mainQueue(),
-                                // SG: Secret Vault — the engine skips this account's vault channels; a vault channel
-                                // offers none (#21). Deferred, so every 1 s poll below sees the current vault.
-                                deferred { () -> Signal<(peer: EnginePeer, unreadCount: Int, location: TelegramEngine.NextUnreadChannelLocation)?, NoError> in
-                                    guard let sgExclude = sgSecretVaultNextChannelExclusion(context: context, currentPeerId: channel.id) else {
-                                        return .single(nil)
-                                    }
-                                    return context.engine.peers.getNextUnreadChannel(peerId: channel.id, chatListFilterId: currentChatListFilter, getFilterPredicate: { data in
-                                        return chatListFilterPredicate(filter: data, accountPeerId: accountPeerId)
-                                    }, excludePeerIds: sgExclude)
-                                },
+                                sgNextUnreadChannel,
                                 ApplicationSpecificNotice.getNextChatSuggestionTip(accountManager: context.sharedContext.accountManager)
                             )
                             |> then(.complete() |> delay(1.0, queue: .mainQueue()))

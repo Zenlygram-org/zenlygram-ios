@@ -150,7 +150,9 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
     }
         
     private var disposable: Disposable?
+    #if !SG_LITE
     private var sgVaultDisposable: Disposable? // SG: Secret Vault
+    #endif
     
     init(context: AccountContext, peerId: EnginePeer.Id, chatControllerInteraction: ChatControllerInteraction, openPeerContextAction: @escaping (Bool, EnginePeer, ASDisplayNode, ContextGesture?) -> Void) {
         self.context = context
@@ -197,6 +199,7 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
             self.updateState(recommendedPeers: recommendedPeers, isPremium: isPremium, presentationData: presentationData)
         })
         
+        #if !SG_LITE
         // SG: Secret Vault — #22: re-filter when the vault opens / closes or its membership changes
         // (sgVaultPaneShowsPeer / sgVaultPaneRefreshSignal live in PeerInfoGroupsInCommonPaneNode.swift).
         self.sgVaultDisposable = (sgVaultPaneRefreshSignal(context: context)
@@ -206,6 +209,7 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
             }
             self.updateState(recommendedPeers: recommendedPeers, isPremium: isPremium, presentationData: currentParams.presentationData)
         })
+        #endif
                 
         self.listNode.visibleBottomContentOffsetChanged = { [weak self] offset in
             if let self {
@@ -216,7 +220,9 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
     
     deinit {
         self.disposable?.dispose()
+        #if !SG_LITE
         self.sgVaultDisposable?.dispose() // SG: Secret Vault
+        #endif
     }
     
     func ensureMessageIsVisible(id: EngineMessage.Id) {
@@ -273,14 +279,18 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
     private func updateState(recommendedChannels: RecommendedChannels?, isPremium: Bool, presentationData: PresentationData) {
         var entries: [RecommendedPeersListEntry] = []
                                 
+        #if !SG_LITE
         var sgHiddenCount: Int32 = 0 // SG: Secret Vault
+        #endif
         if let channels = recommendedChannels?.channels {
             for channel in channels {
+                #if !SG_LITE
                 // SG: Secret Vault — #22: no vault channel outside the open vault.
                 if !sgVaultPaneShowsPeer(context: self.context, peerId: channel.peer.id) {
                     sgHiddenCount += 1
                     continue
                 }
+                #endif
                 entries.append(.peer(theme: presentationData.theme, index: entries.count, peer: channel.peer, subscribers: channel.subscribers))
             }
         }
@@ -296,23 +306,33 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
         self.dequeueTransaction()
         
         if let recommendedChannels {
+            #if SG_LITE
+            self.statusPromise.set(.single(
+                PeerInfoStatusData(text: presentationData.strings.SharedMedia_SimilarChannelCount(recommendedChannels.count), isActivity: true, key: .similarChannels)
+            ))
+            #else
             self.statusPromise.set(.single(
                 PeerInfoStatusData(text: presentationData.strings.SharedMedia_SimilarChannelCount(max(0, recommendedChannels.count - sgHiddenCount)), isActivity: true, key: .similarChannels)
             ))
+            #endif
         }
     }
     
     private func updateState(recommendedBots: RecommendedBots?, isPremium: Bool, presentationData: PresentationData) {
         var entries: [RecommendedPeersListEntry] = []
                                 
+        #if !SG_LITE
         var sgHiddenCount: Int32 = 0 // SG: Secret Vault
+        #endif
         if let bots = recommendedBots?.bots {
             for bot in bots {
+                #if !SG_LITE
                 // SG: Secret Vault — #22: no vault bot outside the open vault.
                 if !sgVaultPaneShowsPeer(context: self.context, peerId: bot.id) {
                     sgHiddenCount += 1
                     continue
                 }
+                #endif
                 var subscriberCount: Int32 = 0
                 if case let .user(user) = bot {
                     subscriberCount = user.subscriberCount ?? 0
@@ -332,9 +352,15 @@ final class PeerInfoRecommendedPeersPaneNode: ASDisplayNode, PeerInfoPaneNode {
         self.dequeueTransaction()
         
         if let recommendedBots {
+            #if SG_LITE
+            self.statusPromise.set(.single(
+                PeerInfoStatusData(text: presentationData.strings.SharedMedia_SimilarBotCount(recommendedBots.count), isActivity: true, key: .similarBots)
+            ))
+            #else
             self.statusPromise.set(.single(
                 PeerInfoStatusData(text: presentationData.strings.SharedMedia_SimilarBotCount(max(0, recommendedBots.count - sgHiddenCount)), isActivity: true, key: .similarBots)
             ))
+            #endif
         }
     }
     

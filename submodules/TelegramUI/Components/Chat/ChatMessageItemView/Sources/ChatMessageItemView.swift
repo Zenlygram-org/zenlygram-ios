@@ -455,7 +455,9 @@ public final class ChatMessageAccessibilityData {
                 let dateString = DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double(message.timestamp)), dateStyle: .medium, timeStyle: .short)
                 
                 result += "\n\(dateString)"
-                if message.sgIsKeptDeleted { result += "\n" + (message.sgKeptDeletionTimestamp.flatMap { i18n("Chat.KeptDeleted.VoiceOver", item.presentationData.strings.baseLanguageCode, DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double($0)), dateStyle: .medium, timeStyle: .short)) } ?? i18n("Chat.KeptDeleted.VoiceOver.NoDate", item.presentationData.strings.baseLanguageCode)) } // SG: announce kept-deleted copies (#66)
+                #if !SG_LITE
+                if message.sgServerCopyGone { result += "\n" + (message.sgKeptDeletionTimestamp.flatMap { i18n("Chat.KeptDeleted.VoiceOver", item.presentationData.strings.baseLanguageCode, DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double($0)), dateStyle: .medium, timeStyle: .short)) } ?? i18n("Chat.KeptDeleted.VoiceOver.NoDate", item.presentationData.strings.baseLanguageCode)) } // SG: announce kept-deleted copies (#66); a lite build keeps none (docs/lite.md)
+                #endif
                 if !isIncoming && !isReply {
                     result += "\n"
                     if item.sending {

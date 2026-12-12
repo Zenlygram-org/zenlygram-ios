@@ -1,4 +1,6 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) has no Chat Lock: the media lists are not filtered.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 swift_library(
     name = "StorageUsageScreen",
@@ -8,7 +10,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = [
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
@@ -48,8 +50,9 @@ swift_library(
         "//submodules/TelegramUI/Components/HorizontalTabsComponent",
         "//submodules/TelegramUI/Components/LiquidLens",
         "//submodules/TelegramUI/Components/EdgeEffect",
+    ] + sg_unless_lite([
         "//Swiftgram/SGChatLock:SGChatLock",
-    ],
+    ]),
     visibility = [
         "//visibility:public",
     ],

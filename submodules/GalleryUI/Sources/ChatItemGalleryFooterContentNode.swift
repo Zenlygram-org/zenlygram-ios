@@ -1921,7 +1921,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                         }
                         
                         // SG: kept-deleted copy is not on the server — system share only (#84)
-                        let sgKeptDeleted = messages.contains(where: { $0.sgIsKeptDeleted })
+                        let sgKeptDeleted = messages.contains(where: { $0.sgServerCopyGone })
                         if sgKeptDeleted && !hasExternalShare {
                             // Kept paid/extended media has no system-share path either: present nothing.
                             strongSelf.interacting?(false)
@@ -2019,7 +2019,7 @@ final class ChatItemGalleryFooterContentNode: GalleryFooterContentNode, ASScroll
                         let shareAction: ([EngineRawMessage]) -> Void = { messages in
                             if let strongSelf = self {
                                 // SG: kept-deleted copy is not on the server — system share only (#84)
-                                let sgKeptDeleted = messages.contains(where: { $0.sgIsKeptDeleted })
+                                let sgKeptDeleted = messages.contains(where: { $0.sgServerCopyGone })
                                 let shareController = strongSelf.context.sharedContext.makeShareController(context: strongSelf.context, params: ShareControllerParams(subject: .messages(messages), preferredAction: preferredAction, immediateExternalShare: sgKeptDeleted, forceTheme: forceTheme, actionCompleted: { [weak self] in
                                     if let strongSelf = self {
                                         let presentationData = strongSelf.context.sharedContext.currentPresentationData.with { $0 }

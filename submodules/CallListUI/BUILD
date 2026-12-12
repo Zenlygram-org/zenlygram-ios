@@ -1,4 +1,6 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) links no Secret Vault.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 swift_library(
     name = "CallListUI",
@@ -8,13 +10,12 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
         "//submodules/Display:Display",
         "//submodules/TelegramCore:TelegramCore",
-        "//Swiftgram/SGSecretVault:SGSecretVault",
         "//submodules/TelegramPresentationData:TelegramPresentationData",
         "//submodules/TelegramUIPreferences:TelegramUIPreferences",
         "//submodules/AccountContext:AccountContext",
@@ -38,7 +39,9 @@ swift_library(
         "//submodules/TelegramUI/Components/EdgeEffect",
         "//submodules/ComponentFlow",
         "//submodules/Components/ComponentDisplayAdapters",
-    ],
+    ] + sg_unless_lite([
+        "//Swiftgram/SGSecretVault:SGSecretVault",
+    ]),
     visibility = [
         "//visibility:public",
     ],

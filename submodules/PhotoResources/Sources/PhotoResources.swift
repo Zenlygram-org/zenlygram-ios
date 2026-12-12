@@ -627,7 +627,10 @@ private func chatMessageVideoDatas(postbox: Postbox, userLocation: MediaResource
                         }
                     }
 
+                    // Zenlygram — a lite build keeps no deleted message (docs/lite.md): its chat media node always passes true.
+                    #if !SG_LITE
                     if !autoFetchFullSizeThumbnail { return .complete() } // SG: the only hlsFiles caller (chat media node) passes false just for a kept-deleted copy: no playlist/prefix network fetch, cached frames above still show (#85)
+                    #endif
                     guard let (playlist, video) = minimizedHLSQuality(hlsFiles: hlsFiles) else {
                         return .single(Tuple(nil, nil, true))
                     }

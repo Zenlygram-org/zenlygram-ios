@@ -1,7 +1,9 @@
 import Foundation
 import UIKit
 import TelegramCore
+#if !SG_LITE
 import SGSecretVault
+#endif
 import TelegramPresentationData
 import MergeLists
 
@@ -218,10 +220,12 @@ func callListNodeEntriesForView(view: EngineCallList, displayOpenNewCall: Bool, 
     for entry in view.items {
         switch entry {
             case let .message(topMessage, messages):
+                #if !SG_LITE
                 // Secret Vault: hide calls to/from a vaulted peer from the recent-calls list.
                 if SecretVaultManager.shared.shouldHide(topMessage.id.peerId, accountPeerId: accountPeerId) {
                     continue
                 }
+                #endif
                 result.append(.messageEntry(topMessage: topMessage, messages: messages, theme: state.presentationData.theme, strings: state.presentationData.strings, dateTimeFormat: state.dateTimeFormat, editing: state.editing, hasActiveRevealControls: state.messageIdWithRevealedOptions == topMessage.id, displayHeader: !showSettings && isRecentCalls, missed: !isRecentCalls))
             case let .hole(index):
                 result.append(.holeEntry(index: index, theme: state.presentationData.theme))
@@ -238,9 +242,11 @@ func callListNodeEntriesForView(view: EngineCallList, displayOpenNewCall: Bool, 
                 }
                 return lhs.id < rhs.id
             }).reversed() {
+                #if !SG_LITE
                 if SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: accountPeerId) { // SG: Secret Vault — keyed (#19)
                     continue
                 }
+                #endif
                 result.append(.groupCall(peer: peer, editing: state.editing, isActive: currentGroupCallPeerId == peer.id))
             }
         }

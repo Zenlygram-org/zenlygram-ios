@@ -2,24 +2,38 @@
 import SGLogging
 import SGSimpleSettings
 import SGStrings
+// Zenlygram — the hub's Tasks row; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 #if SG_LENTA
 import SGFeedUI
 import SGFeedStrings
 #endif
+#if !SG_LITE
 import SGChatLock
 import SGSecretVault
+// Zenlygram — the Call Recording page (a lite build has no call recording, docs/lite.md).
 import SGCallRecording
+#endif
+// Zenlygram — the Telegram Account row, the Data & Consent row and the usage statistics talk to Zenlygram's server; a
+// lite build talks to none (docs/lite.md) and reads only the privacy policy's address from SGConfig.
+#if !SG_LITE
 import SGEntitlement
 import SGEntitlementUI
+#endif
 #if SG_PAYMENTS
 import SGIAP
 import SGPayWall
 #endif
+#if SG_LITE
+import SGConfig
+#else
 import SGLinkAccount
 import SGBindAttest
 import SGCustomerSync
 import SGCustomerSyncCore
+#endif
 import SGAutoAccept
 
 import SGItemListUI
@@ -67,37 +81,55 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case messages
     case media
     case tools
+    // Zenlygram — the Secret Vault page (a lite build has none, docs/lite.md).
+    #if !SG_LITE
     case privacyHiddenChats
+    #endif
     case privacyInvisible
     case composing
     case downloads
     case cameraPicker
-    // Zenlygram — Edit History gets its own group so it no longer sits under the context-menu placement notice.
+    // Zenlygram — Edit History gets its own group so it no longer sits under the context-menu placement notice. A lite
+    // build records no edit history (docs/lite.md).
+    #if !SG_LITE
     case editHistory
-    // Zenlygram — local call recording (behind `sgCallRecordingAvailable`).
+    #endif
+    // Zenlygram — local call recording (behind `sgCallRecordingAvailable`). A lite build has none (docs/lite.md).
+    #if !SG_LITE
     case callRecording
+    #endif
     // Zenlygram — the subscription: status, restore and the sales blurb; shown only while a Pro surface
     // may be (`showsProSurfaces`, D1 2026-11-11). A section of a build that sells only (SG_PAYMENTS).
     #if SG_PAYMENTS
     case zenlygramPro
     #endif
     // Zenlygram — the Telegram account the entitlement belongs to, under a neutral header: an identity
-    // step for Cloud Tasks and the customer-data consent, needed whether or not Pro is shown.
+    // step for Cloud Tasks and the customer-data consent, needed whether or not Pro is shown. A lite build talks
+    // to no Zenlygram server (docs/lite.md): no such block.
+    #if !SG_LITE
     case zenlygramAccount
-    // Zenlygram — Data & privacy (design 40 §11.1). No screen renders this section today: the consent and
+    #endif
+    // Zenlygram — Data & privacy (design 40 §11.1). A full build renders nothing here: the consent and
     // privacy-policy rows sit in `.zenlygramAccount` on the hub. Kept for the settings IA spec's fallback F2
     // (a lower block headed `Settings.Data.Header`, should a required hub row ever be clipped on a small
-    // phone).
+    // phone). A lite build's Privacy Policy row is here, in the hub's last block (no header).
     case zenlygramData
-    // Zenlygram — the hub's own blocks (settings IA, 2026-11): MAIN FEATURES and MORE SETTINGS.
+    // Zenlygram — the hub's own blocks (settings IA, 2026-11): MAIN FEATURES and MORE SETTINGS. A lite build has no
+    // feature row, so no MAIN FEATURES block (docs/lite.md).
+    #if !SG_LITE
     case hubFeatures
+    #endif
     case hubGroups
     // Zenlygram — the Deleted & Edited Messages page: Show Deleted Messages gets a group of its own above
-    // the Edit History one (it used to open the Profiles section).
+    // the Edit History one (it used to open the Profiles section). A lite build has no such page (docs/lite.md).
+    #if !SG_LITE
     case deletedMessages
+    #endif
     // Zenlygram — the Secret Vault page's own block for "Hide Calls from Phone Recents", a switch of its own
     // that the vault does not drive.
+    #if !SG_LITE
     case phoneRecents
+    #endif
 }
 
 private enum SGBoolSetting: String {
@@ -105,7 +137,10 @@ private enum SGBoolSetting: String {
     case showTabNames
     case showContactsTab
     case showCallsTab
+    // Zenlygram — the Tasks tab's switch (a lite build has no Tasks, docs/lite.md).
+    #if !SG_LITE
     case showTasksTab
+    #endif
     #if SG_LENTA
     case showLentaTab
     #endif
@@ -134,7 +169,10 @@ private enum SGBoolSetting: String {
     case contextShowSaveMedia
     case contextShowMessageReplies
     case contextShowJson
+    // Zenlygram — the Deleted & Edited Messages page's two switches: a lite build has neither (docs/lite.md).
+    #if !SG_LITE
     case editHistoryEnabled
+    #endif
     case disableScrollToNextChannel
     case disableScrollToNextTopic
     case disableChatSwipeOptions
@@ -169,16 +207,23 @@ private enum SGBoolSetting: String {
     case autoDownloadDisabled
     case autoAcceptRequests
     case showViewFirstMessage
+    #if !SG_LITE
     case showDeletedMessages
+    #endif
     case tabBarSearchEnabled
+    #if !SG_LITE
     case secretVaultEnabled
     // Zenlygram — "Hide Calls from Phone Recents" (Secret Vault page, default OFF): no call of this app goes into
     // the Phone app's Recents while it is on. Its own switch: the vault never changes Recents.
     case hideCallsFromRecents
+    #endif
+    // Zenlygram — local call recording (none in a lite build, docs/lite.md).
+    #if !SG_LITE
     // Zenlygram — local call recording: the optional notice to the other party (default OFF).
     case callRecordingNotifyOtherParty
     // Zenlygram — local call recording: send finished recordings to Saved Messages (default OFF).
     case callRecordingSendToSavedMessages
+    #endif
 }
 
 private enum SGOneFromManySetting: String {
@@ -197,35 +242,59 @@ private enum SGSliderSetting: String {
 
 private enum SGDisclosureLink: String {
     case languageSettings
+    // Zenlygram — the Tasks row (a lite build has no Tasks, docs/lite.md).
+    #if !SG_LITE
     case tasks
+    #endif
     #if SG_LENTA
     case lenta
     #endif
+    // Zenlygram — Chat Lock's row (a lite build has no Chat Lock, docs/lite.md).
+    #if !SG_LITE
     case chatLock
+    #endif
+    #if !SG_LITE
     // Zenlygram — "Open Secret Vault": the visible way into the vault (the vault PIN, then the vault list).
     case secretVaultOpen
     case secretVaultChangePin
-    // Zenlygram — audit #70/#71: only shown while a protection must be set up again on THIS iPhone.
+    #endif
+    // Zenlygram — audit #70/#71: only shown while a protection must be set up again on THIS iPhone. A lite build has
+    // neither Chat Lock nor a Secret Vault, so nothing to recover.
+    #if !SG_LITE
     case protectionRecovery
-    // Zenlygram — the recordings list.
+    #endif
+    // Zenlygram — the recordings list (a lite build has no call recording, docs/lite.md).
+    #if !SG_LITE
     case callRecordings
+    #endif
     // MARK: Zenlygram — the subscription rows (design §8.3 item 20): a build that sells only.
     #if SG_PAYMENTS
     case proSubscription
     case proRestorePurchases
     #endif
-    // Zenlygram — "Link Telegram Account": an identity step, a row of every build.
+    // Zenlygram — "Link Telegram Account": an identity step, a row of every build but a lite one, and Data & Consent
+    // (design 40 §11.1). A lite build talks to no Zenlygram server (docs/lite.md): neither row.
+    #if !SG_LITE
     case linkAccount
-    // MARK: Zenlygram — Data & privacy (design 40 §11.1).
     case dataConsent
+    #endif
+    // MARK: Zenlygram — the privacy policy (design 40 §11.1), a row of every build.
     case privacyPolicy
     // MARK: Zenlygram — the hub rows that open a page (settings IA, 2026-11). Plain cases on purpose:
     // `String(describing:)` keeps printing the case name for every link, so the NEW-badge keys and the
     // focus keys stay the case names with no custom description to drift; the DEBUG guard checks that each
-    // one prints as the catalog's `hubRowKey`.
+    // one prints as the catalog's `hubRowKey`. A lite build has no Secret Vault page (docs/lite.md).
+    #if !SG_LITE
     case pageSecretVault
+    #endif
+    // A lite build has no Deleted & Edited Messages page (docs/lite.md).
+    #if !SG_LITE
     case pageHistory
+    #endif
+    // A lite build has no Call Recording page (docs/lite.md).
+    #if !SG_LITE
     case pageCallRecording
+    #endif
     case pageChats
     case pageMessages
     case pageMessageMenu
@@ -239,12 +308,18 @@ private enum SGDisclosureLink: String {
     /// The hub row of a page.
     init(page: SGSettingsPage) {
         switch page {
+        #if !SG_LITE
         case .secretVault:
             self = .pageSecretVault
+        #endif
+        #if !SG_LITE
         case .history:
             self = .pageHistory
+        #endif
+        #if !SG_LITE
         case .callRecording:
             self = .pageCallRecording
+        #endif
         case .chats:
             self = .pageChats
         case .messages:
@@ -269,12 +344,18 @@ private enum SGDisclosureLink: String {
     /// The page a hub row opens; nil for every other link.
     var page: SGSettingsPage? {
         switch self {
+        #if !SG_LITE
         case .pageSecretVault:
             return .secretVault
+        #endif
+        #if !SG_LITE
         case .pageHistory:
             return .history
+        #endif
+        #if !SG_LITE
         case .pageCallRecording:
             return .callRecording
+        #endif
         case .pageChats:
             return .chats
         case .pageMessages:
@@ -293,8 +374,28 @@ private enum SGDisclosureLink: String {
             return .colors
         case .pageCallsAdvanced:
             return .callsAdvanced
-        case .languageSettings, .tasks, .chatLock, .secretVaultOpen, .secretVaultChangePin, .protectionRecovery, .callRecordings, .linkAccount, .dataConsent, .privacyPolicy:
+        case .languageSettings, .privacyPolicy:
             return nil
+        #if !SG_LITE
+        case .linkAccount, .dataConsent:
+            return nil
+        #endif
+        #if !SG_LITE
+        case .tasks:
+            return nil
+        #endif
+        #if !SG_LITE
+        case .callRecordings:
+            return nil
+        #endif
+        #if !SG_LITE
+        case .chatLock, .protectionRecovery:
+            return nil
+        #endif
+        #if !SG_LITE
+        case .secretVaultOpen, .secretVaultChangePin:
+            return nil
+        #endif
         #if SG_PAYMENTS
         case .proSubscription, .proRestorePurchases:
             return nil
@@ -316,8 +417,11 @@ private struct SGSettingsControllerState: Equatable {
     var searchQuery: String?
     // Zenlygram — retention features whose turn-off confirmation is still open (#50/#68). While pending,
     // the row renders as off (matching the flipped UISwitch); clearing it makes the entry value really
-    // change, so the list re-syncs the switch on every exit path (e.g. Cancel snaps it back on).
+    // change, so the list re-syncs the switch on every exit path (e.g. Cancel snaps it back on). A lite build has
+    // neither feature (docs/lite.md).
+    #if !SG_LITE
     var pendingRetentionDisable: Set<SGRetentionFeature> = []
+    #endif
     #if SG_LENTA
     // Zenlygram — what the Lenta tab does while the user never touched its switch (the availability
     // rule for the current account), so the switch shows the tab's real state.
@@ -341,18 +445,23 @@ private enum SGSettingsScreen: Equatable {
         }
     }
 
+    // A lite build sends no usage statistics (docs/lite.md): no screen names.
+    #if !SG_LITE
     /// `screen.view` (design 40 §10.2, closed taxonomy — no registry change): the hub; the Deleted & Edited
-    /// Messages page under its reserved name; every other page as `zg.preferences`.
+    /// Messages page under its reserved name (a lite build has no such page); every other page as `zg.preferences`.
     var analyticsScreen: SGAnalyticsScreen {
         switch self {
         case .hub:
             return .zgHub
+        #if !SG_LITE
         case .page(.history):
             return .editHistorySettings
+        #endif
         case .page:
             return .zgPreferences
         }
     }
+    #endif
 }
 
 /// Everything one build of a screen's entries reads besides the stores. Computed once per rebuild in the
@@ -365,7 +474,10 @@ private struct SGEntryInputs {
     let appConfiguration: AppConfiguration
     let nameColors: PeerNameColors
     let state: SGSettingsControllerState
+    // The account whose consent the hub's Data & Consent row shows: a lite build has no such row (docs/lite.md).
+    #if !SG_LITE
     let accountPeerId: Int64
+    #endif
     // Whether a Pro surface may be shown: only a build that sells has one (SG_PAYMENTS). Set after the
     // memberwise init (`showingProSurfaces`), so a build that sells nothing has no such field.
     #if SG_PAYMENTS
@@ -377,6 +489,8 @@ private struct SGEntryInputs {
         return inputs
     }
     #endif
+    // Chat Lock's and the vault's state: a lite build has neither (docs/lite.md).
+    #if !SG_LITE
     /// `ChatPincodeManager.shared.protectionRecoveryStatus()` — a keychain read.
     let protectionStatus: SGProtectionRecoveryStatus
     /// `ChatPincodeManager.shared.isMasterEnabled()`.
@@ -384,8 +498,12 @@ private struct SGEntryInputs {
     /// `!ChatPincodeManager.shared.lockedPeerIds().isEmpty` — the manager's in-memory locked-id cache. With
     /// `chatLockArmed` false this is the Chat Lock screen's LEGACY state: chats locked without a master.
     let chatLockLegacy: Bool
+    #endif
+    // The Call Recording page's gate: a lite build has no call recording (docs/lite.md).
+    #if !SG_LITE
     /// `sgCallRecordingAvailable || SGCallRecordingStore.shared.hasAnyFiles()` — a directory listing.
     let callRecordingVisible: Bool
+    #endif
 }
 
 // MARK: - Zenlygram — Settings → Zenlygram is a hub and twelve pages (settings IA, 2026-11).
@@ -413,20 +531,29 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     // A build that sells nothing has no Pro surface: every caption below is the one that names none.
     let showsProSurfaces = false
     #endif
+    #if !SG_LITE
     let protectionStatus = inputs.protectionStatus
+    #endif
+    #if !SG_LITE
     let accountPeerId = inputs.accountPeerId
+    #endif
     var entries: [SGControllerEntry] = []
 
     // MARK: Search (pinned anchor)
     entries.append(.searchInput(id: id.count, section: .search, title: NSAttributedString(string: "🔍"), text: state.searchQuery ?? "", placeholder: strings.Common_Search))
 
-    // MARK: Zenlygram — MAIN FEATURES: the flagship features, each one tap from the first screen.
+    // MARK: Zenlygram — MAIN FEATURES: the flagship features, each one tap from the first screen. A lite build has none
+    // of them (no Secret Vault, Chat Lock, Tasks, Deleted & Edited Messages or Call Recording, docs/lite.md): no block.
+    #if !SG_LITE
     entries.append(.header(id: id.count, section: .hubFeatures, text: i18n("Settings.Hub.Features.Header", lang), badge: nil))
+    #endif
+    #if !SG_LITE
     // The Secret Vault row reads the state the page's switch reads: On while the vault is usable, "Needs
     // setup" while it waits for recovery (audit #70/#71), else Off. Its NEW pill rolls up from the page.
     // While the pill is up the On/Off value is left out — the history row's rule (spec §2.1): the pill's
     // 62 pt reserve leaves the 19-character ru title ≈34 pt for the value, so "Выкл" drew as "…"; the
     // page's switch shows the state. "Needs setup" stays in every state: it is an alert, not a status.
+    // A lite build has no Secret Vault (docs/lite.md): no row, no page.
     let vaultIsUsable = SGSimpleSettings.shared.secretVaultEnabled && !protectionStatus.vaultNeedsRecovery
     let vaultIsNew = pageHasNew(.secretVault)
     let secretVaultValue: String
@@ -438,10 +565,13 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
         secretVaultValue = vaultIsNew ? "" : i18n("Settings.ChatLock.Off", lang)
     }
     entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .pageSecretVault, title: i18n("Settings.SecretVault.Title", lang), value: secretVaultValue, iconName: "eye.slash.fill", iconColor: .purple, isNew: vaultIsNew))
+    #endif
+    #if !SG_LITE
     // Chat Lock cannot report "On" while its credentials are gone (isMasterEnabled() is already false then),
     // so say what the user has to do instead of the plain "Off" that hides the problem. LEGACY (locked chats,
     // no master) reads "On" like the Chat Lock screen it opens, which lists those chats and offers "Turn off
-    // Chat Lock"; "Needs setup" still wins while recovery is pending.
+    // Chat Lock"; "Needs setup" still wins while recovery is pending. A lite build has no Chat Lock (docs/lite.md):
+    // neither the row nor its recovery rows.
     let chatLockValue: String
     if inputs.chatLockArmed {
         chatLockValue = i18n("Settings.ChatLock.On", lang)
@@ -463,19 +593,32 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
         // not shift the list below when they appear or disappear.
         id.increment(2)
     }
+    #endif
+    #if !SG_LITE
+    // The Tasks row: a lite build has no Tasks (docs/lite.md), so no row.
     entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .tasks, title: i18n("Settings.Tasks", lang), value: "", iconName: "checklist", iconColor: .blue, isNew: SGNewBadgeTracker.shouldShow("tasks")))
+    #endif
+    #if !SG_LITE
+    // The Deleted & Edited Messages page: a lite build keeps neither (docs/lite.md), so no row and no page.
     entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .pageHistory, title: i18n("Settings.Hub.History", lang), value: "", iconName: "clock.arrow.circlepath", iconColor: .teal, isNew: pageHasNew(.history)))
+    #endif
+    #if !SG_LITE
     // Reachable only while recordings can be made or old ones exist (the gate the call-recording block had),
-    // so the page itself needs no gate.
+    // so the page itself needs no gate. A lite build has no call recording (docs/lite.md): no row, no page.
     if inputs.callRecordingVisible {
         entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .pageCallRecording, title: i18n("Settings.Hub.CallRecording", lang), value: "", iconName: "waveform", iconColor: .red, isNew: false))
     } else {
         id.increment(1)
     }
+    #endif
     #if SG_LENTA
     entries.append(.iconDisclosure(id: id.count, section: .hubFeatures, link: .lenta, title: SGFeedStrings.SGFeedL10n.string("SGFeedUI.Tools.Lenta", lang), value: "", iconName: "rectangle.stack", iconColor: .violet, isNew: false))
     #endif
 
+    // A lite build talks to no Zenlygram server (docs/lite.md): no ACCOUNT & DATA block (neither the Telegram Account
+    // row nor Data & Consent) and never a ZENLYGRAM PRO block. Its Privacy Policy row closes the hub (below MORE
+    // SETTINGS).
+    #if !SG_LITE
     // MARK: Zenlygram — ACCOUNT & DATA: the linked Telegram account (an identity step for Cloud Tasks and the
     // customer-data consent, needed whether or not Pro is shown — it is never a purchase path), this account's
     // consent and the privacy policy (design 40 §11.1). The link state is the stored session — synchronous, no
@@ -512,7 +655,7 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     } else {
         consentRowValue = nil
     }
-    let hasPrivacyPolicy = customerSync.privacyPolicyURL != nil
+    let hasPrivacyPolicy = sgPrivacyPolicyURL() != nil
     if let consentRowValue = consentRowValue {
         entries.append(.iconDisclosure(id: id.count, section: .zenlygramAccount, link: .dataConsent, title: i18n("Settings.Data.Consent", lang), value: consentRowValue, iconName: "hand.raised.fill", iconColor: .blue, isNew: false))
     } else {
@@ -589,6 +732,7 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
     // The block's four slots stay reserved, so the MORE SETTINGS rows keep their ids in every state.
     id.increment(4)
     #endif
+    #endif
 
     // MARK: Zenlygram — MORE SETTINGS: the nine group pages. Omitted while the search field holds a query —
     // the hub's search lists every page's rows instead (`SGControllerEntries`) — with its ten slots reserved.
@@ -607,7 +751,29 @@ private func sgHubEntries(_ inputs: SGEntryInputs, id: SGItemListCounter, search
         entries.append(.iconDisclosure(id: id.count, section: .hubGroups, link: .pageCallsAdvanced, title: i18n("Settings.Hub.CallsAdvanced", lang), value: "", iconName: "gearshape.2.fill", iconColor: .gray, isNew: pageHasNew(.callsAdvanced)))
     }
 
+    #if SG_LITE
+    // MARK: Zenlygram — the privacy policy (Apple 5.1.1(i)) of a lite build (docs/lite.md): the hub's last block, with no
+    // header, whenever the build carries a valid https URL. A lite build has no ACCOUNT & DATA block to hold it.
+    if sgPrivacyPolicyURL() != nil {
+        entries.append(.iconDisclosure(id: id.count, section: .zenlygramData, link: .privacyPolicy, title: i18n("Settings.Data.PrivacyPolicy", lang), value: "", iconName: "doc.text.fill", iconColor: .gray, isNew: false))
+    }
+    #endif
+
     return entries
+}
+
+/// The privacy policy the Settings ▸ Zenlygram row opens: an https URL with a host, else none and no row. A full build
+/// reads it from the customer-data module (`SGCustomerSyncConfig.httpsURL`); a lite build has no such module (docs/lite.md)
+/// and applies the same rule to `sg_config.privacy_policy_url` itself.
+private func sgPrivacyPolicyURL() -> URL? {
+    #if SG_LITE
+    guard let text = SG_CONFIG.privacyPolicyUrl, let url = URL(string: text), url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty else {
+        return nil
+    }
+    return url
+    #else
+    return SGCustomerSync.shared.privacyPolicyURL
+    #endif
 }
 
 /// One page's rows, built on `id`: a fresh counter for the page's own screen, one on the page's
@@ -627,10 +793,13 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
     // A build that sells nothing has no Pro surface: every caption below is the one that names none.
     let showsProSurfaces = false
     #endif
+    #if !SG_LITE
     let protectionStatus = inputs.protectionStatus
+    #endif
     var entries: [SGControllerEntry] = []
 
     switch page {
+    #if !SG_LITE
     case .secretVault:
         // MARK: Zenlygram — Privacy: Hidden & Locked Chats (flagship)
         // Zenlygram — audit #70/#71: a protection whose credential did not come along with a device migration is
@@ -674,9 +843,11 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.header(id: id.count, section: .phoneRecents, text: strings.Calls_TabTitle.uppercased(), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .phoneRecents, settingName: .hideCallsFromRecents, value: SGSimpleSettings.shared.hideCallsFromRecents, title: i18n("Settings.HideCallsFromRecents", lang), description: nil, iconName: "phone.fill", iconColor: .green, isNew: SGNewBadgeTracker.shouldShow("hideCallsFromRecents"), enabled: true))
         entries.append(.notice(id: id.count, section: .phoneRecents, text: i18n("Settings.HideCallsFromRecents.Notice", lang)))
+    #endif
+    #if !SG_LITE
     case .history:
         // MARK: Zenlygram — Deleted & Edited Messages: the local retention features (#50/#68), each a
-        // user's consent to keep data on this device, never a billing gate.
+        // user's consent to keep data on this device, never a billing gate. A lite build keeps neither (docs/lite.md).
         entries.append(.header(id: id.count, section: .deletedMessages, text: i18n("Settings.DeletedMessages.Header", lang), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .deletedMessages, settingName: .showDeletedMessages, value: SGSimpleSettings.shared.showDeletedMessages && !state.pendingRetentionDisable.contains(.keptDeleted), title: i18n("Settings.ShowDeletedMessages", lang), description: i18n(sgShowDeletedMessagesDescKey(showsProSurfaces), lang), iconName: "trash.slash.fill", iconColor: .orange, isNew: SGNewBadgeTracker.shouldShow("showDeletedMessages"), enabled: true))
         entries.append(.notice(id: id.count, section: .deletedMessages, text: i18n("Settings.ShowDeletedMessages.Notice", lang)))
@@ -687,8 +858,10 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         // instead of sitting under the "Disabled entries … sub-menu" notice.
         entries.append(.header(id: id.count, section: .editHistory, text: i18n("ContextMenu.EditedHistory", lang).uppercased(), badge: nil))
         entries.append(.iconToggle(id: id.count, section: .editHistory, settingName: .editHistoryEnabled, value: SGSimpleSettings.shared.editHistoryEnabled && !state.pendingRetentionDisable.contains(.editHistory), title: i18n("Settings.EditHistory", lang), description: i18n(sgEditHistoryDescKey(showsProSurfaces), lang), iconName: "clock.arrow.circlepath", iconColor: .teal, isNew: SGNewBadgeTracker.shouldShow("editHistoryEnabled"), enabled: true))
+    #endif
+    #if !SG_LITE
     case .callRecording:
-        // MARK: Zenlygram — local call recording.
+        // MARK: Zenlygram — local call recording. A lite build has none (docs/lite.md).
         //
         // Keep old recordings manageable even in a build that cannot create new ones. The optional
         // notification and upload settings belong only to builds with recording enabled. The page is
@@ -707,6 +880,7 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
             id.increment(2)
         }
         entries.append(.notice(id: id.count, section: .callRecording, text: i18n(sgCallRecordingAvailable ? "Settings.CallRecording.Notice" : "CallRecording.Unavailable.Text", lang)))
+    #endif
     case .chats:
         // MARK: Chat List
         entries.append(.header(id: id.count, section: .chatList, text: i18n("Settings.ChatList.Header", lang), badge: nil))
@@ -781,8 +955,11 @@ private func sgPageEntries(_ page: SGSettingsPage, _ inputs: SGEntryInputs, id: 
         entries.append(.iconToggle(id: id.count, section: .tabs, settingName: .tabBarSearchEnabled, value: SGSimpleSettings.shared.tabBarSearchEnabled, title: i18n("Settings.Tabs.SearchButton", lang), description: i18n("Settings.Tabs.SearchButton.Desc", lang), iconName: "magnifyingglass", iconColor: .blue, isNew: false, enabled: !SGSimpleSettings.shared.hideTabBar))
         entries.append(.iconToggle(id: id.count, section: .tabs, settingName: .showContactsTab, value: callListSettings.showContactsTab, title: i18n("Settings.Tabs.ShowContacts", lang), description: i18n("Settings.Tabs.ShowContacts.Desc", lang), iconName: "person.2.fill", iconColor: .green, isNew: false, enabled: !SGSimpleSettings.shared.hideTabBar))
         entries.append(.iconToggle(id: id.count, section: .tabs, settingName: .showCallsTab, value: callListSettings.showTab, title: strings.CallSettings_TabIcon, description: i18n("Settings.Tabs.ShowCalls.Desc", lang), iconName: "phone.fill", iconColor: .green, isNew: false, enabled: !SGSimpleSettings.shared.hideTabBar))
-        // Zenlygram — local Tasks tab visibility; the hub's Tasks row stays reachable while the tab is hidden.
+        // Zenlygram — local Tasks tab visibility; the hub's Tasks row stays reachable while the tab is hidden. A lite
+        // build has no Tasks tab (docs/lite.md).
+        #if !SG_LITE
         entries.append(.iconToggle(id: id.count, section: .tabs, settingName: .showTasksTab, value: callListSettings.showTasksTab, title: i18n("Settings.Tabs.ShowTasks", lang), description: i18n("Settings.Tabs.ShowTasks.Desc", lang), iconName: "checklist", iconColor: .blue, isNew: false, enabled: !SGSimpleSettings.shared.hideTabBar))
+        #endif
         #if SG_LENTA
         // Zenlygram — Lenta tab: an explicit choice here overrides the availability rule; the hub's Lenta row
         // stays reachable while the tab is hidden.
@@ -957,7 +1134,9 @@ private func SGControllerEntries(screen: SGSettingsScreen, inputs: SGEntryInputs
     }
 }
 
-// MARK: Zenlygram — local retention features (Show Deleted Messages, Edit History), Batch 6 (#50/#68)
+// MARK: Zenlygram — local retention features (Show Deleted Messages, Edit History), Batch 6 (#50/#68). A lite build
+// keeps neither (docs/lite.md): none of this down to the protection helpers.
+#if !SG_LITE
 private enum SGRetentionFeature {
     case keptDeleted
     case editHistory
@@ -1054,9 +1233,11 @@ private func sgConfirmRetentionDisable(_ feature: SGRetentionFeature, context: A
         present(alert)
     })
 }
+#endif
 
 // MARK: - Zenlygram — Secret Vault / Chat Lock protection helpers (audit batch 4: #27, #41, #70, #71, #74)
 
+#if !SG_LITE
 /// Presents the standard Settings vault-PIN screen.
 ///
 /// Audit #27/#90: every vault check made from Settings goes through exactly this setup —
@@ -1162,6 +1343,11 @@ private func sgOfferMutedChatsReview(context: AccountContext, present: @escaping
         })
     ]), nil)
 }
+#endif
+
+#if !SG_LITE
+// Zenlygram — the protection-recovery helpers below serve Chat Lock and the Secret Vault; a lite build has neither
+// (docs/lite.md).
 
 /// Zenlygram — audit batch 4: every protection-recovery action proves device ownership first, and an iPhone
 /// with neither a passcode nor an enrolled biometric has nothing to prove it WITH. The flows report
@@ -1197,6 +1383,7 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
         items.append(ActionSheetTextItem(title: SGProtectionStrings.deviceAuthUnavailableHint))
     }
 
+    #if !SG_LITE
     if status.vaultNeedsRecovery {
         items.append(ActionSheetTextItem(title: status.vaultUnverifiable
             ? SGProtectionStrings.vaultUnverifiableText
@@ -1241,6 +1428,7 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
             })
         }))
     }
+    #endif
 
     if status.chatLockNeedsRecovery {
         items.append(ActionSheetTextItem(title: SGProtectionStrings.chatLockLostText(count: status.pendingLockedChatCount)))
@@ -1267,6 +1455,7 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
         }))
     }
 
+    #if !SG_LITE
     // The muted-chat list is Telegram's own notification-exception list, not a protected surface, so it needs
     // no authentication of its own. Only offered next to a real recovery row — on its own it would be a
     // baffling answer to a tapped switch.
@@ -1276,13 +1465,16 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
             push(sgVaultMutedChatsController(context: context))
         }))
     }
+    #endif
 
     guard !items.isEmpty else {
+        #if !SG_LITE
         // Nothing to recover: the credential simply cannot be read right now (device just booted, keychain
         // busy, protected data unavailable). Say so instead of showing an empty sheet.
         present(textAlertController(context: context, title: SGProtectionLocalCopy.vaultUnreadableTitle, text: SGProtectionLocalCopy.vaultUnreadableText, actions: [
             TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
         ]), nil)
+        #endif
         refresh()
         return
     }
@@ -1297,6 +1489,7 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
     ])])
     present(actionSheet, ViewControllerPresentationArguments(presentationAnimation: .modalSheet))
 }
+#endif
 
 /// Builds one screen of Settings → Zenlygram — the hub or one page — from the same state, arguments and
 /// handlers. `screen` decides only the title, which entries are built, which `focus` row can land here, the
@@ -1307,10 +1500,15 @@ private func sgPresentProtectionRecovery(context: AccountContext, present: @esca
 private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScreen, focus: SGSettingsFocus?) -> ViewController {
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var pushControllerImpl: ((ViewController) -> Void)?
-    // MARK: Swiftgram — presents a UIKit modal (Chat Lock pincode nav) over the key window.
+    #if !SG_LITE
+    // MARK: Swiftgram — presents a UIKit modal (Chat Lock pincode nav) over the key window. A lite build has no PIN
+    // screen (neither Chat Lock nor a Secret Vault, docs/lite.md).
     var presentPincodeControllerImpl: ((UIViewController) -> Void)?
+    #endif
+    #if !SG_LITE
     // Zenlygram — this screen's controller, for flows another module runs over it ("Open Secret Vault").
     var getControllerImpl: (() -> ViewController?)?
+    #endif
 //    var getRootControllerImpl: (() -> UIViewController?)?
 //    var getNavigationControllerImpl: (() -> NavigationController?)?
     var askForRestart: (() -> Void)?
@@ -1345,6 +1543,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     
     let simplePromise = ValuePromise(true, ignoreRepeated: false)
 
+    // A lite build sends no usage statistics (docs/lite.md): no screen views, no `feature.toggle`.
+    #if !SG_LITE
     // MARK: Zenlygram — analytics (design 40 §10.2), owned by this screen's account. Every call is a
     // no-op without the sink (the pipeline is not active) or the account's `recordEvents` clearance.
     let analyticsAccountPeerId = context.account.peerId.toInt64()
@@ -1352,6 +1552,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     let recordFeatureToggle: (SGAnalyticsFeature, Bool) -> Void = { feature, enabled in
         SGAnalytics.featureToggled(feature, enabled: enabled, accountPeerId: analyticsAccountPeerId)
     }
+    #endif
     
     let arguments = SGItemListArguments<SGBoolSetting, SGSliderSetting, SGOneFromManySetting, SGDisclosureLink, AnyHashable>(
         context: context,
@@ -1368,6 +1569,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
         case .hidePhoneInSettings:
             SGSimpleSettings.shared.hidePhoneInSettings = value
             askForRestart?()
+        #if !SG_LITE
         case .secretVaultEnabled:
             let vaultPresentationData = context.sharedContext.currentPresentationData.with { $0 }
             // Refreshes the list, which re-reads SGSimpleSettings. A rebuild alone can NOT move a UISwitch
@@ -1546,6 +1748,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             // app's Recents — every call, not only vault chats. The setter tells the CallKit provider, which
             // re-applies its configuration at once (CallKitIntegration).
             SGSimpleSettings.shared.hideCallsFromRecents = value
+        #endif
         // MARK: Swiftgram
         case .autoDownloadDisabled:
             SGSimpleSettings.shared.autoDownloadDisabled = value
@@ -1565,6 +1768,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             }
         case .showViewFirstMessage:
             SGSimpleSettings.shared.showViewFirstMessage = value
+        #if !SG_LITE
         case .showDeletedMessages:
             // Zenlygram — turning off deletes the kept copies after a confirmation (#68).
             // The pending flag keeps the row off while the alert is open; refresh clears it (see pendingRetentionDisable).
@@ -1583,6 +1787,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     }
                 })
             }
+        #endif
         case .showTabNames:
             SGSimpleSettings.shared.showTabNames = value
             askForRestart?()
@@ -1598,12 +1803,14 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     accountManager: context.sharedContext.accountManager, { $0.withUpdatedShowTab(value) }
                 )
             ).start()
+        #if !SG_LITE
         case .showTasksTab:
             let _ = (
                 updateCallListSettingsInteractively(
                     accountManager: context.sharedContext.accountManager, { $0.withUpdatedShowTasksTab(value) }
                 )
             ).start()
+        #endif
         #if SG_LENTA
         case .showLentaTab:
             let _ = (
@@ -1634,7 +1841,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             SGSimpleSettings.shared.showProfileId = value
         case .warnOnStoriesOpen:
             SGSimpleSettings.shared.warnOnStoriesOpen = value
+            #if !SG_LITE
             recordFeatureToggle(.storyConfirmation, value)
+            #endif
         case .sendWithReturnKey:
             SGSimpleSettings.shared.sendWithReturnKey = value
         case .rememberLastFolder:
@@ -1645,7 +1854,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             SGSimpleSettings.shared.disableSwipeToRecordStory = value
         case .quickTranslateButton:
             SGSimpleSettings.shared.quickTranslateButton = value
+            #if !SG_LITE
             recordFeatureToggle(.translation, value)
+            #endif
         case .uploadSpeedBoost:
             SGSimpleSettings.shared.uploadSpeedBoost = value
         case .hideReactions:
@@ -1656,6 +1867,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             SGSimpleSettings.shared.contextShowSelectFromUser = value
         case .contextShowSaveToCloud:
             SGSimpleSettings.shared.contextShowSaveToCloud = value
+        #if !SG_LITE
         case .editHistoryEnabled:
             // Zenlygram — turning off deletes the stored revisions after a confirmation (#50).
             // The pending flag keeps the row off while the alert is open; refresh clears it (see pendingRetentionDisable).
@@ -1679,6 +1891,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     }
                 })
             }
+        #endif
         case .contextShowRestrict:
             SGSimpleSettings.shared.contextShowRestrict = value
         case .contextShowHideForwardName:
@@ -1736,14 +1949,21 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             SGSimpleSettings.shared.unlimitedPinnedChats = value
         case .unreadReminderEnabled:
             SGSimpleSettings.shared.unreadReminderEnabled = value
+            #if !SG_LITE
             recordFeatureToggle(.unreadReminder, value)
+            #endif
         case .blockForeignUsers:
             SGSimpleSettings.shared.blockForeignUsers = value
+            #if !SG_LITE
             recordFeatureToggle(.foreignUserBlock, value)
+            #endif
             askForRestart?()
         case .sendRoundVideoFromGallery:
             SGSimpleSettings.shared.sendRoundVideoFromGallery = value
+            #if !SG_LITE
             recordFeatureToggle(.roundVideoFromGallery, value)
+            #endif
+        #if !SG_LITE
         case .callRecordingNotifyOtherParty:
             // Zenlygram — no confirmation and no consequences: this only decides whether starting a
             // recording also sends the other party a message and plays a tone locally.
@@ -1754,6 +1974,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             // uploaded retroactively: it decides what happens to recordings made from now on, and
             // turning it off stops that and leaves anything already sent where it is.
             SGSimpleSettings.shared.callRecordingSendToSavedMessages = value
+        #endif
         case .compactMessagePreview:
             SGSimpleSettings.shared.chatListLines = value ? SGSimpleSettings.ChatListLines.one.rawValue : SGSimpleSettings.ChatListLines.three.rawValue
             askForRestart?()
@@ -1936,21 +2157,42 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
         switch (link) {
             // MARK: Zenlygram — the hub rows that open a page (settings IA). `markInteracted` above retires only
             // the page row's own (unread) key; the page's rows keep their badges until they are used.
-            case .pageSecretVault, .pageHistory, .pageCallRecording, .pageChats, .pageMessages, .pageMessageMenu, .pageTabBar, .pagePrivacy, .pageTranslation, .pageMedia, .pageColors, .pageCallsAdvanced:
+            #if !SG_LITE
+            case .pageSecretVault:
+                if let page = link.page {
+                    pushControllerImpl?(sgSettingsPageController(context: context, page: page, focus: nil))
+                }
+            #endif
+            #if !SG_LITE
+            case .pageHistory:
+                if let page = link.page {
+                    pushControllerImpl?(sgSettingsPageController(context: context, page: page, focus: nil))
+                }
+            #endif
+            #if !SG_LITE
+            case .pageCallRecording:
+                if let page = link.page {
+                    pushControllerImpl?(sgSettingsPageController(context: context, page: page, focus: nil))
+                }
+            #endif
+            case .pageChats, .pageMessages, .pageMessageMenu, .pageTabBar, .pagePrivacy, .pageTranslation, .pageMedia, .pageColors, .pageCallsAdvanced:
                 if let page = link.page {
                     pushControllerImpl?(sgSettingsPageController(context: context, page: page, focus: nil))
                 }
             case .languageSettings:
                 pushControllerImpl?(context.sharedContext.makeLocalizationListController(context: context))
+            #if !SG_LITE
             case .tasks:
                 // MARK: Zenlygram — opening Tasks is unrestricted, as are editing, completing,
                 // deleting and Undo. Quick-add and new-list actions enforce the CREATE gate.
                 pushControllerImpl?(tasksTabController(context: context))
+            #endif
             #if SG_LENTA
             case .lenta:
                 // Zenlygram — always reachable; shows E41 when the server refused this account.
                 pushControllerImpl?(lentaTabController(context: context))
             #endif
+            #if !SG_LITE
             case .chatLock:
                 // Zenlygram — audit #71: while the Chat Lock credentials are gone (the row reads "Needs
                 // setup"), a plain "set a master pincode" screen would leave every still-covered chat with a
@@ -1971,6 +2213,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 // Zenlygram — audit #70/#71: everything the user can do about a protection whose credential
                 // did not come along with a device migration lives here.
                 sgPresentProtectionRecovery(context: context, present: { c, a in presentControllerImpl?(c, a) }, push: { c in pushControllerImpl?(c) }, presentPincode: presentPincodeControllerImpl, refresh: { simplePromise.set(true) })
+            #endif
+            #if !SG_LITE
             case .secretVaultOpen:
                 // Zenlygram — "Open Secret Vault" (5.6 round 4), the only way into the vault. The vault list is a
                 // chat list (ChatListUI), so the root chat list of the Chats tab runs it: the vault PIN over this page
@@ -2020,6 +2264,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                 case .unverifiable, .unreadable:
                     presentControllerImpl?(textAlertController(context: context, title: SGProtectionLocalCopy.vaultUnreadableTitle, text: SGProtectionLocalCopy.vaultUnreadableText, actions: [TextAlertAction(type: .defaultAction, title: changePresentationData.strings.Common_OK, action: {})]), nil)
                 }
+            #endif
             #if SG_PAYMENTS
             // MARK: Zenlygram — the three subscription rows (design §8.3 item 20).
             case .proSubscription:
@@ -2063,6 +2308,8 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     }
                 ))
             #endif
+            // A lite build talks to no Zenlygram server (docs/lite.md): no Telegram Account row.
+            #if !SG_LITE
             case .linkAccount:
                 // Linking a Telegram account is an IDENTITY step, never a purchase path: the app
                 // obtains Telegram-signed Mini App data for this account silently, or the bot only
@@ -2087,6 +2334,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     telegram: sgLinkAccountTelegram(context: context)
                 ))
                 #endif
+            #endif
             #if SG_PAYMENTS
             case .proRestorePurchases:
                 let restorePresentationData = context.sharedContext.currentPresentationData.with { $0 }
@@ -2126,8 +2374,12 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     }
                 }
             #endif
+            #if !SG_LITE
             case .callRecordings:
                 pushControllerImpl?(sgCallRecordingsController(context: context))
+            #endif
+            // A lite build talks to no Zenlygram server (docs/lite.md): no Data & Consent row, no My data, no deletion.
+            #if !SG_LITE
             case .dataConsent:
                 // Zenlygram — design 40 §11.1/§11.2: this account's consent status, the text, My data,
                 // withdrawal and deletion. The row exists only while the pipeline is active.
@@ -2135,8 +2387,9 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
                     break
                 }
                 pushControllerImpl?(SGCustomerSync.shared.dataAndConsentController(context: context))
+            #endif
             case .privacyPolicy:
-                if let url = SGCustomerSync.shared.privacyPolicyURL {
+                if let url = sgPrivacyPolicyURL() {
                     context.sharedContext.applicationBindings.openUrl(url.absoluteString)
                 }
         }
@@ -2156,6 +2409,11 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     contentSettingsConfiguration.set(.single(nil)
     |> then(updatedContentSettingsConfiguration))
     
+    #if SG_LITE
+    // A lite build talks to no Zenlygram server (docs/lite.md): no consent summary, link state or monetization policy
+    // to follow, so the list rebuilds on its own state alone.
+    let customerDataChanges: Signal<Void, NoError> = .single(Void())
+    #else
     // Zenlygram — Data & privacy (design 40 §11.1): the consent row's value changes as soon as a
     // grant, withdrawal or remote change lands, or the entitlement (link state) changes. The same
     // rebuild shows or hides the ZENLYGRAM PRO section (`showsProSurfaces`): an adopted monetization
@@ -2182,6 +2440,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             }
         }
     }
+    #endif
 
     let signal = combineLatest(simplePromise.get(), customerDataChanges, /*sliderPromise.get(),*/ statePromise.get(), context.sharedContext.presentationData, sharedData, preferences, contentSettingsConfiguration.get(),
         context.engine.accountData.observeAvailableColorOptions(scope: .replies),
@@ -2197,6 +2456,18 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
         // a cached, synchronous read, re-evaluated on every rebuild (`customerDataChanges`).
         // Read once per rebuild and shared by the hub and the twelve page arrays it builds for the NEW
         // roll-ups, so those add no extra keychain or disk reads (invariant I1).
+        #if SG_LITE
+        // A lite build has neither Chat Lock nor a Secret Vault (docs/lite.md): no protection state to read. It talks to
+        // no Zenlygram server either: no consent to show for this account.
+        let baseInputs = SGEntryInputs(
+            presentationData: presentationData,
+            callListSettings: callListSettings,
+            experimentalUISettings: experimentalUISettings,
+            appConfiguration: appConfiguration,
+            nameColors: PeerNameColors.with(availableReplyColors: availableReplyColors, availableProfileColors: availableProfileColors),
+            state: state
+        )
+        #else
         let baseInputs = SGEntryInputs(
             presentationData: presentationData,
             callListSettings: callListSettings,
@@ -2210,6 +2481,7 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
             chatLockLegacy: !ChatPincodeManager.shared.lockedPeerIds().isEmpty,
             callRecordingVisible: sgCallRecordingAvailable || SGCallRecordingStore.shared.hasAnyFiles()
         )
+        #endif
         #if SG_PAYMENTS
         let inputs = baseInputs.showingProSurfaces(context.sharedContext.sgProEntryIsVisible(context: context))
         #else
@@ -2244,10 +2516,12 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     
     let controller = ItemListController(context: context, state: signal)
     controller.didAppear = { firstTime in
+        #if !SG_LITE
         // Zenlygram — analytics `screen.view` on every appearance (design 40 §10.2): `zg.hub`,
         // `edit_history.settings` for the Deleted & Edited Messages page, `zg.preferences` for every other
-        // page. Destination screens keep their own names.
+        // page. Destination screens keep their own names. A lite build sends no usage statistics (docs/lite.md).
         SGAnalytics.screen(screen.analyticsScreen, accountPeerId: analyticsAccountPeerId)
+        #endif
         // Coming back from a page or a modal re-reads SGSimpleSettings, ChatPincodeManager and the NEW-badge
         // tracker: values and the hub's roll-up pills refresh without reopening Settings.
         simplePromise.set(true)
@@ -2279,12 +2553,16 @@ private func makeSGSettingsScreen(context: AccountContext, screen: SGSettingsScr
     pushControllerImpl = { [weak controller] c in
         (controller?.navigationController as? NavigationController)?.pushViewController(c)
     }
+    #if !SG_LITE
     presentPincodeControllerImpl = { [weak controller] navVC in
         controller?.view.window?.rootViewController?.present(navVC, animated: true)
     }
+    #endif
+    #if !SG_LITE
     getControllerImpl = { [weak controller] in
         return controller
     }
+    #endif
 //    getRootControllerImpl = { [weak controller] in
 //        return controller?.view.window?.rootViewController
 //    }
@@ -2369,7 +2647,9 @@ private func sgAssertCatalogMatchesBuilder(hub: [SGControllerEntry], pages: [[SG
 #endif
 
 // MARK: Zenlygram — Guideline 5.6 boundary helpers. Without SG_PAYMENTS no Pro surface exists, so
-// every screen uses its identity-only copy and the subscription wording is not compiled in.
+// every screen uses its identity-only copy and the subscription wording is not compiled in. A lite build has no
+// Deleted & Edited Messages page (docs/lite.md), so neither helper.
+#if !SG_LITE
 private func sgShowDeletedMessagesDescKey(_ showsProSurfaces: Bool) -> String {
     #if SG_PAYMENTS
     return showsProSurfaces ? "Settings.ShowDeletedMessages.Desc" : "Settings.ShowDeletedMessages.Desc.Free"
@@ -2385,3 +2665,4 @@ private func sgEditHistoryDescKey(_ showsProSurfaces: Bool) -> String {
     return "Settings.EditHistory.Desc.Free"
     #endif
 }
+#endif

@@ -58,6 +58,7 @@ the files listed further down that differ are not inputs of the build.
 | 12.9.2 | 6764 | `appstore/12.9.2-6764` | 2026-12-07 |
 | 12.9.2 | 6787 | `appstore/12.9.2-6787` | 2026-12-11 |
 | 12.9.2 | 6792 | `appstore/12.9.2-6792` | 2026-12-11 |
+| 12.9.2 | 6812 | `appstore/12.9.2-6812` | 2026-12-12 |
 
 Left out are files that are not part of the shipped app:
 

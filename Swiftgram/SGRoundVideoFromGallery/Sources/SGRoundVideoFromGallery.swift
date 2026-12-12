@@ -11,7 +11,10 @@ import TelegramCore
 import AccountContext
 import LocalMediaResources
 import MediaEditor
+// Zenlygram — the usage statistics; a lite build sends none (docs/lite.md).
+#if !SG_LITE
 import SGCustomerSyncCore
+#endif
 
 // Fenixuz: pick a regular video from the photo library and send it as a round video note
 // (the circular "instant video" message). Mirrors how VideoMessageCameraScreen builds a
@@ -54,8 +57,10 @@ public final class SGRoundVideoFromGallery {
             presenter = presented
         }
         presenter?.present(picker, animated: true)
+        #if !SG_LITE
         // Zenlygram — `feature.used round_video_from_gallery` (design 40 §10.2).
         SGAnalytics.featureUsed(.roundVideoFromGallery, accountPeerId: context.account.peerId.toInt64())
+        #endif
     }
 
     fileprivate static func clearDelegate() {

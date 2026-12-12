@@ -1,5 +1,9 @@
 import Foundation
 
+// Zenlygram — the protection store's recovery state: a lite build (`SG_LITE`, docs/lite.md) has neither a Secret Vault
+// nor Chat Lock, and no protection store (SGProtectedStore.swift).
+#if !SG_LITE
+
 /// Zenlygram — protection states that need the user's help (audit batch 4: #70, #71, #73, #41).
 ///
 /// A bit is set when a credential (or the membership it protects) that the user's INTENT says must exist is
@@ -42,3 +46,5 @@ public enum SGVaultCodeShape: Int {
     /// Alphanumeric password of any length (`ChatLockPasswordType.text`).
     case text = 2
 }
+
+#endif

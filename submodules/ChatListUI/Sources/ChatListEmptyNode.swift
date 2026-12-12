@@ -15,7 +15,9 @@ import ComponentDisplayAdapters
 import SwiftSignalKit
 import ChatListHeaderComponent
 import ButtonComponent
+#if !SG_LITE
 import SGSecretVault // SG: Secret Vault — audit #62 vault empty state strings
+#endif
 
 final class ChatListEmptyNode: ASDisplayNode {
     enum Subject {
@@ -23,7 +25,9 @@ final class ChatListEmptyNode: ASDisplayNode {
         case archive
         case filter(showEdit: Bool)
         case forum(hasGeneral: Bool)
+        #if !SG_LITE
         case fenixVault // SG: Secret Vault — audit #62 dedicated empty state for the vault screen
+        #endif
     }
     private let action: () -> Void
     private let secondaryAction: () -> Void
@@ -88,9 +92,12 @@ final class ChatListEmptyNode: ASDisplayNode {
             gloss = false
         } else if case .chats(true) = subject {
             gloss = false
-        } else if case .fenixVault = subject { // SG: Secret Vault — audit #62 no shimmer on the (hidden) vault button
+        }
+        #if !SG_LITE
+        if case .fenixVault = subject { // SG: Secret Vault — audit #62 no shimmer on the (hidden) vault button
             gloss = false
         }
+        #endif
         
         self.buttonIsShimmering = gloss
         
@@ -105,6 +112,7 @@ final class ChatListEmptyNode: ASDisplayNode {
             buttonIsHidden = !showEdit
         } else {
             animationName = "ChatListEmpty"
+            #if !SG_LITE
             // SG: Secret Vault — audit #62: the vault empty state has no action button.
             // This must be recorded in buttonIsHidden (not only via a nil buttonText in
             // updateThemeAndStrings), because updateIsLoading re-applies
@@ -113,6 +121,7 @@ final class ChatListEmptyNode: ASDisplayNode {
             if case .fenixVault = subject {
                 buttonIsHidden = true
             }
+            #endif
         }
         self.buttonIsHidden = buttonIsHidden
         
@@ -207,10 +216,12 @@ final class ChatListEmptyNode: ASDisplayNode {
                 text = strings.ChatList_EmptyTopicsTitle
                 buttonText = strings.ChatList_EmptyTopicsCreate
                 descriptionText = strings.ChatList_EmptyTopicsDescription
+            #if !SG_LITE
             case .fenixVault: // SG: Secret Vault — audit #62 own empty state instead of the generic chat-list one
                 text = SecretVaultStrings.emptyTitle
                 descriptionText = SecretVaultStrings.emptyText
                 buttonText = nil
+            #endif
         }
         let string = NSMutableAttributedString(string: text, font: Font.semibold(17.0), textColor: theme.list.itemPrimaryTextColor)
         let descriptionString = NSAttributedString(string: descriptionText, font: Font.regular(14.0), textColor: theme.list.itemSecondaryTextColor)

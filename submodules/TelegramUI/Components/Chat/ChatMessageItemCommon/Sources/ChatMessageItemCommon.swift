@@ -226,7 +226,7 @@ public func transcribedText(message: EngineMessage) -> TranscribedText? {
 }
 
 public func isPollEffectivelyClosed(message: EngineMessage, poll: TelegramMediaPoll) -> Bool {
-    if poll.isClosed || message.sgIsKeptDeleted { // SG: a kept-deleted poll is read-only — no vote/retract/stop/add option (#116)
+    if poll.isClosed || message.sgServerCopyGone { // SG: a kept-deleted poll is read-only — no vote/retract/stop/add option (#116)
         return true
     } else {
         return false
@@ -274,7 +274,7 @@ public func messageIsEligibleForLargeCustomEmoji(_ message: EngineMessage) -> Bo
 }
 
 public func canAddMessageReactions(message: EngineMessage) -> Bool {
-    if message.sgIsKeptDeleted { return false } // SG: no reactions on a kept-deleted copy (#116)
+    if message.sgServerCopyGone { return false } // SG: no reactions on a kept-deleted copy (#116)
     if message.id.namespace != Namespaces.Message.Cloud {
         return false
     }

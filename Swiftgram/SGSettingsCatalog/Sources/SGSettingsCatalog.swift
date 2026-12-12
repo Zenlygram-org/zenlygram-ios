@@ -10,13 +10,31 @@ import Foundation
 // A row key is the row's setting / link case name in SGSettingsController (= its SGSimpleSettings key
 // = its NEW-badge key = `SGItemListUIEntry.tagKey`). No key is ever renamed: persisted badges and deep
 // links depend on them.
+//
+// A lite build (`SG_LITE`, docs/lite.md) has no Secret Vault: no Secret Vault page, no hub row for it, none of
+// its rows ("Hide Calls from Phone Recents" included) and no focus key naming them. It has no Chat Lock either: no
+// Chat Lock row, no "Restore protection" row (recovery exists only for Chat Lock and the vault) and no `chatLock`
+// focus key. It keeps neither deleted nor edited messages: no Deleted & Edited Messages page, no hub row for it,
+// neither of its switches, no focus key naming them and none of its strings. It has no call recording: no Call
+// Recording page, no hub row for it, none of its rows (the recordings list and both switches), no focus key naming
+// them and not its title; the hub then has nine pages, all of them group pages. It has no Tasks: no Tasks row on the
+// hub, no Show Tasks Tab switch on the Tab Bar page, no focus key naming them and not the switch's edited text. With
+// Tasks gone the hub's MAIN FEATURES block has no row left, so a lite build has no such block and not its header. It
+// talks to no Zenlygram server: no ACCOUNT & DATA block (neither the Telegram Account row nor Data & Consent, no focus
+// key naming them and not the block's header). Its Privacy Policy row closes the hub, below MORE SETTINGS.
 
 /// One page of the hub, in hub order (= the order of the search index).
 public enum SGSettingsPage: String, CaseIterable, Hashable {
     // The feature pages, pushed from MAIN FEATURES rows.
+    #if !SG_LITE
     case secretVault
+    #endif
+    #if !SG_LITE
     case history
+    #endif
+    #if !SG_LITE
     case callRecording
+    #endif
     // The group pages, pushed from MORE SETTINGS rows.
     case chats
     case messages
@@ -32,8 +50,18 @@ public enum SGSettingsPage: String, CaseIterable, Hashable {
     /// prefixed with the page title ("TAB BAR — TABS"). Feature pages keep their headers verbatim.
     public var isGroup: Bool {
         switch self {
-        case .secretVault, .history, .callRecording:
+        #if !SG_LITE
+        case .secretVault:
             return false
+        #endif
+        #if !SG_LITE
+        case .history:
+            return false
+        #endif
+        #if !SG_LITE
+        case .callRecording:
+            return false
+        #endif
         case .chats, .messages, .messageMenu, .tabBar, .privacy, .translation, .media, .colors, .callsAdvanced:
             return true
         }
@@ -42,12 +70,18 @@ public enum SGSettingsPage: String, CaseIterable, Hashable {
     /// The SGLocalizable key of the page title: the hub row's title and the page's navigation-bar title.
     public var titleKey: String {
         switch self {
+        #if !SG_LITE
         case .secretVault:
             return "Settings.SecretVault.Title"
+        #endif
+        #if !SG_LITE
         case .history:
             return "Settings.Hub.History"
+        #endif
+        #if !SG_LITE
         case .callRecording:
             return "Settings.Hub.CallRecording"
+        #endif
         case .chats:
             return "Settings.Hub.Chats"
         case .messages:
@@ -107,20 +141,37 @@ public struct SGSettingsFocus: RawRepresentable, Hashable {
     public static let proSubscription = SGSettingsFocus(rawValue: "proSubscription")
     public static let proRestorePurchases = SGSettingsFocus(rawValue: "proRestorePurchases")
     #endif
-    /// "Link Telegram Account": an identity step, a row of every build.
+    /// "Link Telegram Account": an identity step, and Data & Consent: rows of every build but a lite one, which talks to
+    /// no Zenlygram server.
+    #if !SG_LITE
     public static let linkAccount = SGSettingsFocus(rawValue: "linkAccount")
     public static let dataConsent = SGSettingsFocus(rawValue: "dataConsent")
+    #endif
     public static let privacyPolicy = SGSettingsFocus(rawValue: "privacyPolicy")
+    #if !SG_LITE
     public static let secretVault = SGSettingsFocus(rawValue: "pageSecretVault")
     public static let secretVaultEnabled = SGSettingsFocus(rawValue: "secretVaultEnabled")
     public static let chatLock = SGSettingsFocus(rawValue: "chatLock")
+    #endif
+    // The Tasks row (none in a lite build).
+    #if !SG_LITE
     public static let tasks = SGSettingsFocus(rawValue: "tasks")
+    #endif
+    // The Deleted & Edited Messages page and its two switches (none in a lite build).
+    #if !SG_LITE
     public static let history = SGSettingsFocus(rawValue: "pageHistory")
     public static let showDeletedMessages = SGSettingsFocus(rawValue: "showDeletedMessages")
     public static let editHistoryEnabled = SGSettingsFocus(rawValue: "editHistoryEnabled")
+    #endif
+    // The Call Recording page and its recordings list (none in a lite build).
+    #if !SG_LITE
     public static let callRecording = SGSettingsFocus(rawValue: "pageCallRecording")
     public static let callRecordings = SGSettingsFocus(rawValue: "callRecordings")
+    #endif
+    // The Tab Bar page's Tasks switch (none in a lite build).
+    #if !SG_LITE
     public static let showTasksTab = SGSettingsFocus(rawValue: "showTasksTab")
+    #endif
     public static let unreadReminderEnabled = SGSettingsFocus(rawValue: "unreadReminderEnabled")
 }
 
@@ -131,19 +182,38 @@ public enum SGSettingsCatalog {
     /// The hub's own rows in hub order: the MAIN FEATURES rows (with the Chat Lock recovery row), the
     /// ACCOUNT & DATA rows, the ZENLYGRAM PRO rows, then the nine MORE SETTINGS rows. `protectionRecovery`
     /// also renders on the Secret Vault page (see `sharedRowKeys`); its hub copy is the one a deep link
-    /// lands on.
+    /// lands on. A lite build has neither the Secret Vault row nor the Chat Lock row and its recovery row, no
+    /// Deleted & Edited Messages row, no Call Recording row and no Tasks row. It has no ACCOUNT & DATA block
+    /// either: the nine MORE SETTINGS rows, then the Privacy Policy row, which closes the hub.
     public static let hubRowKeys: [String] = {
-        var keys = [
-            "pageSecretVault",
+        var keys: [String] = []
+        #if !SG_LITE
+        keys.append("pageSecretVault")
+        #endif
+        #if !SG_LITE
+        // Chat Lock and its recovery row.
+        keys += [
             "chatLock",
             "protectionRecovery",
-            "tasks",
-            "pageHistory",
-            "pageCallRecording",
+        ]
+        #endif
+        #if !SG_LITE
+        keys.append("tasks")
+        #endif
+        #if !SG_LITE
+        keys.append("pageHistory")
+        #endif
+        #if !SG_LITE
+        keys.append("pageCallRecording")
+        #endif
+        // ACCOUNT & DATA: none in a lite build, which talks to no Zenlygram server.
+        #if !SG_LITE
+        keys += [
             "linkAccount",
             "dataConsent",
             "privacyPolicy",
         ]
+        #endif
         // The two ZENLYGRAM PRO rows: only a build that sells has them (a literal cannot hold `#if`).
         #if SG_PAYMENTS
         keys += ["proSubscription", "proRestorePurchases"]
@@ -159,12 +229,17 @@ public enum SGSettingsCatalog {
             "pageColors",
             "pageCallsAdvanced",
         ]
+        // A lite build's Privacy Policy row closes the hub, below MORE SETTINGS.
+        #if SG_LITE
+        keys.append("privacyPolicy")
+        #endif
         return keys
     }()
 
     /// The rows of a page in page order, section by section.
     public static func rowKeys(on page: SGSettingsPage) -> [String] {
         switch page {
+        #if !SG_LITE
         case .secretVault:
             return [
                 "secretVaultEnabled",
@@ -174,17 +249,22 @@ public enum SGSettingsCatalog {
                 // Its own block below the vault's: the vault does not drive it.
                 "hideCallsFromRecents",
             ]
+        #endif
+        #if !SG_LITE
         case .history:
             return [
                 "showDeletedMessages",
                 "editHistoryEnabled",
             ]
+        #endif
+        #if !SG_LITE
         case .callRecording:
             return [
                 "callRecordings",
                 "callRecordingNotifyOtherParty",
                 "callRecordingSendToSavedMessages",
             ]
+        #endif
         case .chats:
             return [
                 // Chat list
@@ -238,15 +318,19 @@ public enum SGSettingsCatalog {
                 "contextShowJson",
             ]
         case .tabBar:
-            return [
+            var keys = [
                 "hideTabBar",
                 "showTabNames",
                 "tabBarSearchEnabled",
                 "showContactsTab",
                 "showCallsTab",
-                "showTasksTab",
-                "wideTabBar",
             ]
+            // The Tasks tab's switch: a lite build has no Tasks.
+            #if !SG_LITE
+            keys.append("showTasksTab")
+            #endif
+            keys.append("wideTabBar")
+            return keys
         case .privacy:
             return [
                 // Who can reach you
@@ -302,8 +386,15 @@ public enum SGSettingsCatalog {
     }
 
     /// Rows that render on more than one screen: the "Restore protection" row is on the hub for Chat
-    /// Lock recovery and on the Secret Vault page for vault recovery.
-    public static let sharedRowKeys: Set<String> = ["protectionRecovery"]
+    /// Lock recovery and on the Secret Vault page for vault recovery. A lite build has no Secret Vault page,
+    /// so no row is shared there.
+    public static let sharedRowKeys: Set<String> = {
+        #if SG_LITE
+        return []
+        #else
+        return ["protectionRecovery"]
+        #endif
+    }()
 
     /// Every row key once: the hub rows, then the pages in hub order (a shared key keeps its first place).
     public static var allRowKeys: [String] {
@@ -328,17 +419,31 @@ public enum SGSettingsCatalog {
     /// device capability or a recovery state. The DEBUG guard allows these, and only these, to be
     /// missing from a build of the whole tree.
     public static let gatedRowKeys: Set<String> = {
+        // The privacy policy: shown while the build carries a valid https URL.
         var keys: Set<String> = [
-        "dataConsent",
         "privacyPolicy",
-        "pageCallRecording",
-        "callRecordings",
-        "callRecordingNotifyOtherParty",
-        "callRecordingSendToSavedMessages",
-        "secretVaultOpen",
-        "secretVaultChangePin",
-        "protectionRecovery",
         ]
+        #if !SG_LITE
+        // Data & Consent: shown while the customer-data pipeline runs; a lite build has no such row.
+        keys.insert("dataConsent")
+        #endif
+        #if !SG_LITE
+        // The Call Recording page and its rows: shown while recordings can be made or old ones exist; a lite build has
+        // no call recording.
+        keys.formUnion([
+            "pageCallRecording",
+            "callRecordings",
+            "callRecordingNotifyOtherParty",
+            "callRecordingSendToSavedMessages",
+        ])
+        #endif
+        #if !SG_LITE
+        // Shown only while Chat Lock or the vault waits for recovery; a lite build has neither.
+        keys.insert("protectionRecovery")
+        #endif
+        #if !SG_LITE
+        keys.formUnion(["secretVaultOpen", "secretVaultChangePin"])
+        #endif
         #if SG_PAYMENTS
         keys.formUnion(["proSubscription", "proRestorePurchases"])
         #endif
@@ -353,49 +458,76 @@ public enum SGSettingsCatalog {
     /// tracker (secretVaultEnabled, hideCallsFromRecents, showDeletedMessages, editHistoryEnabled,
     /// unlimitedPinnedChats, unreadReminderEnabled, blockForeignUsers, autoAcceptRequests, showViewFirstMessage,
     /// autoDownloadDisabled, sendRoundVideoFromGallery) are not listed.
-    public static let newBadgeKeys: [SGSettingsPage: [String]] = [
-        .secretVault: ["secretVaultOpen", "secretVaultChangePin"],
-        .history: [],
-        .callRecording: [],
-        .chats: [],
-        .messages: [],
-        .messageMenu: [],
-        .tabBar: [],
-        .privacy: [],
-        .translation: [],
-        .media: [],
-        .colors: [],
-        .callsAdvanced: [],
-    ]
+    public static let newBadgeKeys: [SGSettingsPage: [String]] = {
+        var keys: [SGSettingsPage: [String]] = [
+            .chats: [],
+            .messages: [],
+            .messageMenu: [],
+            .tabBar: [],
+            .privacy: [],
+            .translation: [],
+            .media: [],
+            .colors: [],
+            .callsAdvanced: [],
+        ]
+        #if !SG_LITE
+        keys[.secretVault] = ["secretVaultOpen", "secretVaultChangePin"]
+        #endif
+        #if !SG_LITE
+        keys[.history] = []
+        #endif
+        #if !SG_LITE
+        keys[.callRecording] = []
+        #endif
+        return keys
+    }()
 
     /// The SGLocalizable keys the hub introduced, carried by en, ru and uz: the three hub block headers,
     /// the nine group titles and the two feature-page titles that had no key, and the two new section
-    /// headers. (The Secret Vault row reuses `Settings.SecretVault.Title` and `Settings.ChatLock.On/Off`.)
-    public static let newStringKeys: [String] = [
-        "Settings.Hub.Features.Header",
-        "Settings.AccountData.Header",
-        "Settings.Hub.Groups.Header",
-        "Settings.Hub.History",
-        "Settings.Hub.CallRecording",
-        "Settings.Hub.Chats",
-        "Settings.Hub.Messages",
-        "Settings.Hub.MessageMenu",
-        "Settings.Hub.TabBar",
-        "Settings.Hub.Privacy",
-        "Settings.Hub.Translation",
-        "Settings.Hub.Media",
-        "Settings.Hub.Colors",
-        "Settings.Hub.CallsAdvanced",
-        "Settings.DeletedMessages.Header",
-        "Settings.Reminders.Header",
-    ]
-
-    /// Existing keys whose text changed with the hub because it named a place in the old flat list.
-    public static let editedStringKeys: [String] = {
-        var keys = [
-            "Settings.Tabs.ShowTasks.Desc",
-            "Settings.Translation.EntireChat.PremiumRequired",
+    /// headers. (The Secret Vault row reuses `Settings.SecretVault.Title` and `Settings.ChatLock.On/Off`.) A lite
+    /// build has no Deleted & Edited Messages page (neither its title nor its DELETED MESSAGES header), no Call
+    /// Recording page (not its title), no MAIN FEATURES block and no ACCOUNT & DATA block (not their headers).
+    public static let newStringKeys: [String] = {
+        var keys: [String] = []
+        #if !SG_LITE
+        keys.append("Settings.Hub.Features.Header")
+        #endif
+        #if !SG_LITE
+        keys.append("Settings.AccountData.Header")
+        #endif
+        keys.append("Settings.Hub.Groups.Header")
+        #if !SG_LITE
+        keys.append("Settings.Hub.History")
+        #endif
+        #if !SG_LITE
+        keys.append("Settings.Hub.CallRecording")
+        #endif
+        keys += [
+            "Settings.Hub.Chats",
+            "Settings.Hub.Messages",
+            "Settings.Hub.MessageMenu",
+            "Settings.Hub.TabBar",
+            "Settings.Hub.Privacy",
+            "Settings.Hub.Translation",
+            "Settings.Hub.Media",
+            "Settings.Hub.Colors",
+            "Settings.Hub.CallsAdvanced",
         ]
+        #if !SG_LITE
+        keys.append("Settings.DeletedMessages.Header")
+        #endif
+        keys.append("Settings.Reminders.Header")
+        return keys
+    }()
+
+    /// Existing keys whose text changed with the hub because it named a place in the old flat list. A lite build has no
+    /// Tasks switch, so not its text.
+    public static let editedStringKeys: [String] = {
+        var keys: [String] = []
+        #if !SG_LITE
+        keys.append("Settings.Tabs.ShowTasks.Desc")
+        #endif
+        keys.append("Settings.Translation.EntireChat.PremiumRequired")
         // The Pro notice exists (and is bundled) only in a build that sells.
         #if SG_PAYMENTS
         keys.insert("Settings.Pro.Notice", at: 0)

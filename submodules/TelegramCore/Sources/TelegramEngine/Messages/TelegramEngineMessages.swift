@@ -1690,14 +1690,18 @@ public extension TelegramEngine {
             return self.account.pendingMessageManager.synchronouslyLookupCorrelationId(correlationId: correlationId)
         }
         
+        #if !SG_LITE
         /// The CURRENT id of the message that was enqueued with `globallyUniqueId` in `peerId`'s chat,
         /// or nil. Persisted by Postbox and re-pointed when a sent message moves from the local to the
         /// cloud namespace, so — unlike `synchronouslyLookupCorrelationId` — it survives a relaunch.
+        /// Zenlygram — the call recordings' delivery to Saved Messages is its only reader: a lite build has neither
+        /// (docs/lite.md).
         public func messageId(peerId: EnginePeer.Id, globallyUniqueId: Int64) -> Signal<EngineMessage.Id?, NoError> {
             return self.account.postbox.transaction { transaction -> EngineMessage.Id? in
                 return transaction.messageIdForGloballyUniqueMessageId(peerId: peerId, id: globallyUniqueId)
             }
         }
+        #endif
         
         public func savedMessagesPeerListHead() -> Signal<EnginePeer.Id?, NoError> {
             return self.account.postbox.combinedView(keys: [.savedMessagesIndex(peerId: self.account.peerId)])

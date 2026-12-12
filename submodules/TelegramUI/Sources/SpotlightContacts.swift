@@ -6,9 +6,11 @@ import Display
 import CoreSpotlight
 import MobileCoreServices
 import UniformTypeIdentifiers
+#if !SG_LITE
 // SG: Secret Vault
 import SGSecretVault
 import SGProtectedStore
+#endif
 
 private let roundCorners = { () -> UIImage in
     let diameter: CGFloat = 60.0
@@ -215,6 +217,37 @@ private func manageableSpotlightContacts(appBasePath: String, accounts: Signal<[
                     return peers
                 }
             }
+            #if SG_LITE
+            // A lite build has no Secret Vault (docs/lite.md): every contact and recent app is indexed, as in Telegram.
+            return combineLatest(
+                queue: queue,
+                engine.data.subscribe(
+                    TelegramEngine.EngineData.Item.Contacts.List(includePresences: false)
+                ),
+                recentApps
+            )
+            |> map { view, recentApps -> [EnginePeer.Id: SpotlightIndexStorageItem] in
+                var result: [EnginePeer.Id: SpotlightIndexStorageItem] = [:]
+                var peers: [EnginePeer] = []
+                peers.append(contentsOf: view.peers)
+                peers.append(contentsOf: recentApps)
+                for peer in peers {
+                    if case let .user(user) = peer {
+                        let avatarSourcePath = smallestImageRepresentation(user.photo).flatMap { representation -> String? in
+                            let resourcePath = account.postbox.mediaBox.resourcePath(representation.resource)
+                            if resourcePath.hasPrefix(appBasePath + "/") {
+                                return String(resourcePath[resourcePath.index(resourcePath.startIndex, offsetBy: appBasePath.count + 1)...])
+                            } else {
+                                return resourcePath
+                            }
+                        }
+                        result[user.id] = SpotlightIndexStorageItem(firstName: user.firstName ?? "", lastName: user.lastName ?? "", avatarSourcePath: avatarSourcePath)
+                    }
+                }
+                return result
+            }
+            |> distinctUntilChanged
+            #else
             return combineLatest(
                 queue: queue,
                 engine.data.subscribe(
@@ -255,6 +288,7 @@ private func manageableSpotlightContacts(appBasePath: String, accounts: Signal<[
                 return result
             }
             |> distinctUntilChanged
+            #endif
         })
     }
     |> map { accountContacts -> [EnginePeer.Id: SpotlightIndexStorageItem] in

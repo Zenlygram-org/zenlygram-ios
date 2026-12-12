@@ -1,7 +1,10 @@
 // MARK: Swiftgram
+// Zenlygram — local call recording; a lite build has none (docs/lite.md).
+#if !SG_LITE
 import SGCallRecording
 import SGCallRecordingDelivery
 import SGStrings
+#endif
 
 import Foundation
 import UIKit
@@ -18,6 +21,9 @@ import UniversalMediaPlayer
 import AccountContext
 import DeviceProximity
 import PhoneNumberFormat
+
+#if !SG_LITE
+// Zenlygram — the alerts of a recording that ended badly.
 import PresentationDataUtils
 
 // Zenlygram — how long the optional "I am recording" notice is followed before the user is told it
@@ -56,6 +62,7 @@ private func sgPresentCallRecordingOutcomeInMainWindow(sharedContext: SharedAcco
     ])
     mainWindow.present(controller, on: .root)
 }
+#endif
 
 public final class PresentationCallImpl: PresentationCall {
     public let context: AccountContext
@@ -134,6 +141,7 @@ public final class PresentationCallImpl: PresentationCall {
         return self.isMutedPromise.get()
     }
 
+    #if !SG_LITE
     // MARK: Zenlygram — local call recording. See `startRecording()` below for the gates.
     private var callRecordingSession: SGCallRecordingSession?
     private var callRecordingStateDisposable: Disposable?
@@ -160,6 +168,7 @@ public final class PresentationCallImpl: PresentationCall {
     // conference). From then on a recording outcome is shown in the main window instead of being
     // handed to a call screen that may already be gone (audit #67, #117).
     private var callRecordingOutcomesUseMainWindow = false
+    #endif
     
     private let audioOutputStatePromise = Promise<([AudioSessionOutput], AudioSessionOutput?)>(([], nil))
     private var audioOutputStateValue: ([AudioSessionOutput], AudioSessionOutput?) = ([], nil)
@@ -232,6 +241,7 @@ public final class PresentationCallImpl: PresentationCall {
             if self.conferenceStateValue != oldValue {
                 self.conferenceStatePromise.set(self.conferenceStateValue)
             }
+            #if !SG_LITE
             // Zenlygram — a recording never follows a call into a conference (audit #8). Stopping
             // at `.preparing` rather than at `resetAsMovedToConference` matters: the group call
             // shares the tapped audio device from the moment it is created, the 1:1 call screen
@@ -241,6 +251,7 @@ public final class PresentationCallImpl: PresentationCall {
                 self.callRecordingOutcomesUseMainWindow = true
                 self.stopRecording()
             }
+            #endif
         }
     }
     public var conferenceState: Signal<PresentationCallConferenceState?, NoError> {
@@ -520,12 +531,14 @@ public final class PresentationCallImpl: PresentationCall {
             }
         }
 
+        #if !SG_LITE
         if self.peer == nil {
             self.callRecordingPeerDisposable = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.peerId))
             |> deliverOnMainQueue).startStrict(next: { [weak self] peer in
                 self?.callRecordingResolvedPeer = peer
             })
         }
+        #endif
     }
     
     deinit {
@@ -545,6 +558,7 @@ public final class PresentationCallImpl: PresentationCall {
         self.ongoingContextIsFailedDisposable?.dispose()
         self.ongoingContextIsDroppedDisposable?.dispose()
         self.waitForConferenceCallReadyDisposable?.dispose()
+        #if !SG_LITE
         // Zenlygram — a recording must never outlive the call object silently. The terminating
         // state has normally stopped it already; if it has not, stop and seal it here. The call's
         // own state subscription dies with it, so the finished file is handed to the (default-off)
@@ -565,6 +579,7 @@ public final class PresentationCallImpl: PresentationCall {
                 }
             })
         }
+        #endif
         
         if let dropCallKitCallTimer = self.dropCallKitCallTimer {
             dropCallKitCallTimer.invalidate()
@@ -584,11 +599,13 @@ public final class PresentationCallImpl: PresentationCall {
         }
         self.isMovedToConference = true
         
+        #if !SG_LITE
         // Zenlygram — v1 records 1:1 calls only. A call being upgraded to a conference stops
         // recording here rather than quietly following N people into a group whose participants
         // never saw the consent screen this user accepted.
         self.callRecordingOutcomesUseMainWindow = true
         self.stopRecording()
+        #endif
         
         self.sharedAudioContext = nil
         self.sessionState = nil
@@ -961,10 +978,12 @@ public final class PresentationCallImpl: PresentationCall {
         }
         
         if let conferenceCallData {
+            #if !SG_LITE
             // Zenlygram — stop before the group call is even created on the shared audio device
             // (audit #8); `conferenceStateValue`'s didSet covers the paths that only set `.preparing`.
             self.callRecordingOutcomesUseMainWindow = true
             self.stopRecording()
+            #endif
             if self.conferenceCallDisposable == nil {
                 let conferenceCallSignal = self.context.engine.calls.getCurrentGroupCall(reference: conferenceCallData)
                 self.conferenceCallDisposable = (conferenceCallSignal
@@ -1430,10 +1449,12 @@ public final class PresentationCallImpl: PresentationCall {
         }
         
         if terminating, !wasTerminated {
+            #if !SG_LITE
             // Zenlygram — the call is over: finish the recording and seal both files. Doing it here
             // rather than in deinit means the files are complete before the call UI goes away.
             self.callRecordingOutcomesUseMainWindow = true
             self.stopRecording()
+            #endif
             if !self.didSetCanBeRemoved {
                 self.didSetCanBeRemoved = true
                 self.canBeRemovedPromise.set(.single(true) |> delay(2.0, queue: Queue.mainQueue()))
@@ -1636,10 +1657,12 @@ public final class PresentationCallImpl: PresentationCall {
         if self.isMovedToConference {
             return .single(true)
         }
+        #if !SG_LITE
         // Zenlygram — the user is ending the call: the recording ends with it, now, rather than
         // after the session state reaches `.terminated` (audit #59).
         self.callRecordingOutcomesUseMainWindow = true
         self.stopRecording()
+        #endif
         let debugLogValue = Promise<String?>()
 
         self.callSessionManager.drop(internalId: self.internalId, reason: .hangUp, debugLog: debugLogValue.get())
@@ -1680,10 +1703,12 @@ public final class PresentationCallImpl: PresentationCall {
         }
         self.isMutedValue = value
         self.isMutedPromise.set(self.isMutedValue)
+        #if !SG_LITE
         // Zenlygram — mute is applied DOWNSTREAM of the recording tap (the tap sits on the audio
         // device; `setMuteMicrophone` reaches the outgoing audio channel), so the recorder has to be
         // told explicitly or it would capture speech the other party never heard.
         self.callRecordingSession?.setIsMicrophoneMuted(value)
+        #endif
         if let conferenceCallContext = self.conferenceCallContext {
             conferenceCallContext.setIsMuted(action: value ? .muted(isPushToTalkActive: false) : .unmuted)
         } else {
@@ -1691,7 +1716,8 @@ public final class PresentationCallImpl: PresentationCall {
         }
     }
     
-    // MARK: Zenlygram — local call recording.
+    #if !SG_LITE
+    // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
     //
     // THREE GATES, all of which must pass before a single sample is written:
     //   1. `sgCallRecordingAvailable`, the compile-time flag (checked here and again inside the
@@ -2037,6 +2063,7 @@ public final class PresentationCallImpl: PresentationCall {
             self.sharedAudioContext?.audioDevice?.setTone(tone: OngoingCallContext.Tone(samples: sgCallRecordingNoticeToneData(), sampleRate: 48000, loopCount: 1))
         }
     }
+    #endif
 
     public func requestVideo() {
         if self.isMovedToConference {

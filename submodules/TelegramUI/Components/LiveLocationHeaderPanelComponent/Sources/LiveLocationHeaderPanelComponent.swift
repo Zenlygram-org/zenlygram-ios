@@ -9,13 +9,20 @@ import TelegramCore
 import GlobalControlPanelsContext
 import SwiftSignalKit
 import PresentationDataUtils
+#if !SG_LITE
 import SGSecretVault // SG: Secret Vault
+#endif
 
 // SG: Secret Vault — #79: the chat-list live-location panel and its sheets never name a vault-hidden chat nor open
 // its map (static: also while the vault is open). Display only — every "Stop All" / generic "Stop" still iterates
-// the unfiltered `component.data.peers`, so sharing with a hidden chat can always be stopped.
-private func sgLiveLocationIsVaultHidden(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+// the unfiltered `component.data.peers`, so sharing with a hidden chat can always be stopped. A lite build has no
+// Secret Vault (docs/lite.md): no chat is hidden, so the panel and its sheets are Telegram's.
+private func sgLiveLocationIsHidden(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+    #if SG_LITE
+    return false
+    #else
     return SecretVaultManager.shared.shouldHide(peerId, accountPeerId: context.account.peerId)
+    #endif
 }
 
 // SG: Secret Vault — #79: display copy for the panel. Only the summary (chat list, `.all`) mode is filtered; the
@@ -26,7 +33,7 @@ private func sgLiveLocationDisplayPeers(context: AccountContext, peers: [EngineP
     guard case .summary = mode else {
         return (peers, mode)
     }
-    let visiblePeers = peers.filter { !sgLiveLocationIsVaultHidden(context: context, peerId: $0.id) }
+    let visiblePeers = peers.filter { !sgLiveLocationIsHidden(context: context, peerId: $0.id) }
     if visiblePeers.isEmpty && !peers.isEmpty {
         return ([], .peer)
     }
@@ -108,25 +115,31 @@ public final class LiveLocationHeaderPanelComponent: Component {
         
         private var component: LiveLocationHeaderPanelComponent?
         private weak var state: EmptyComponentState?
+        #if !SG_LITE
         private var sgVaultDisposable: Disposable? // SG: Secret Vault
+        #endif
         
         public override init(frame: CGRect) {
             super.init(frame: frame)
             
+            #if !SG_LITE
             // SG: Secret Vault — #79: re-render the display copy when the vault membership changes.
             self.sgVaultDisposable = (SecretVaultManager.shared.changes()
             |> deliverOnMainQueue).startStrict(next: { [weak self] _ in
                 self?.state?.updated(transition: .immediate)
             })
+            #endif
         }
         
         required public init?(coder: NSCoder) {
             fatalError("init(coder:) has not been implemented")
         }
         
+        #if !SG_LITE
         deinit {
             self.sgVaultDisposable?.dispose() // SG: Secret Vault
         }
+        #endif
         
         func update(component: LiveLocationHeaderPanelComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             let themeUpdated = self.component?.theme !== component.theme
@@ -151,7 +164,7 @@ public final class LiveLocationHeaderPanelComponent: Component {
                         case .all:
                             let messages = component.data.messages.values.sorted(by: { $0.index > $1.index })
                             // SG: Secret Vault — #79: rows only for chats that are not vault-hidden.
-                            let sgVisibleMessages = messages.filter { !sgLiveLocationIsVaultHidden(context: component.context, peerId: $0.id.peerId) }
+                            let sgVisibleMessages = messages.filter { !sgLiveLocationIsHidden(context: component.context, peerId: $0.id.peerId) }
                             
                             if messages.count == 1 && sgVisibleMessages.count == 1 {
                                 presentLiveLocationController(context: component.context, peerId: messages[0].id.peerId, controller: controller)
@@ -243,7 +256,7 @@ public final class LiveLocationHeaderPanelComponent: Component {
                         var items: [ActionSheetItem] = []
                         // SG: Secret Vault — #79: rows / count only for chats that are not vault-hidden; "Stop All" still
                         // stops every chat in `closePeers`.
-                        let sgDisplayClosePeers = (closePeers ?? []).filter { !sgLiveLocationIsVaultHidden(context: component.context, peerId: $0.id) }
+                        let sgDisplayClosePeers = (closePeers ?? []).filter { !sgLiveLocationIsHidden(context: component.context, peerId: $0.id) }
                         if let closePeers, !closePeers.isEmpty, sgDisplayClosePeers.isEmpty {
                             // SG: Secret Vault — #79: only hidden chats: a single generic "Stop Sharing Location" (stops all).
                             items.append(ActionSheetButtonItem(title: presentationData.strings.Map_StopLiveLocation, color: .destructive, action: { [weak self] in

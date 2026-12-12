@@ -32,7 +32,9 @@ import ItemListUI
 import PeerSelectionScreen
 import CommunityPrivateChatScreen
 import AvatarComponent
+#if !SG_LITE
 import SGSecretVault // SG: Secret Vault
+#endif
 
 private extension CommunityViewScreenMode {
     var usesGroupedStyle: Bool {
@@ -1231,6 +1233,7 @@ private final class CommunityViewContentComponent: Component {
                 guard let peer = component.peers[linkedPeer.peerId] else {
                     continue
                 }
+                #if !SG_LITE
                 // SG: Secret Vault — this upstream-12.9.2 screen renders every linked chat as a full
                 // ChatListItem, complete with its last-message preview and unread badge. A vaulted chat must
                 // not surface here either, exactly as in every other peer-listing surface
@@ -1240,6 +1243,7 @@ private final class CommunityViewContentComponent: Component {
                 if SecretVaultManager.shared.shouldHide(linkedPeer.peerId, accountPeerId: component.context.account.peerId) {
                     continue
                 }
+                #endif
                 var isJoined = false
                 if case let .channel(channel) = peer, case .member = channel.participationStatus {
                     isJoined = true

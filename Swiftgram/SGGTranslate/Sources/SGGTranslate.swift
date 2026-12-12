@@ -1,7 +1,10 @@
 import Foundation
 import SwiftSignalKit
 import SwiftSoup
+// Zenlygram — the usage statistics; a lite build sends none (docs/lite.md).
+#if !SG_LITE
 import SGCustomerSyncCore
+#endif
 
 public enum TranslateFetchError {
     case network
@@ -96,8 +99,10 @@ public func requestTranslateUrl(url: URL) -> Signal<String, TranslateFetchError>
 }
 
 public func gtranslate(_ text: String, _ toLang: String) -> Signal<String, TranslateFetchError> {
+    #if !SG_LITE
     // Zenlygram — `feature.used translation` for the active account, once per session (design 40 §10.2).
     SGAnalytics.featureUsed(.translation)
+    #endif
     let lines: [String] = text.components(separatedBy: "\n")
 
     let translationSignals: [Signal<String, TranslateFetchError>] = lines.map { rawLine in

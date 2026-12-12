@@ -25,8 +25,11 @@ protocol CallControllerNodeProtocol: AnyObject {
     var back: (() -> Void)? { get set }
     var presentCallRating: ((CallId, Bool) -> Void)? { get set }
     var present: ((ViewController) -> Void)? { get set }
-    // MARK: Zenlygram — presents above the call UI (calls window), which `present` above does not.
+    #if !SG_LITE
+    // MARK: Zenlygram — presents above the call UI (calls window), which `present` above does not. Only the
+    // call-recording alerts use it: a lite build has no call recording (docs/lite.md).
     var presentInCallWindow: ((ViewController) -> Void)? { get set }
+    #endif
     var callEnded: ((Bool) -> Void)? { get set }
     var willBeDismissedInteractively: (() -> Void)? { get set }
     var dismissedInteractively: (() -> Void)? { get set }
@@ -304,6 +307,7 @@ public final class CallController: ViewController {
             }
         }
         
+        #if !SG_LITE
         // MARK: Zenlygram — the call-recording consent alert must land above the call UI, which
         // lives in the calls window (same target as the audio-route sheet above).
         //
@@ -320,6 +324,7 @@ public final class CallController: ViewController {
                 mainWindow.present(controller, on: .root)
             }
         }
+        #endif
         
         self.controllerNode.dismissAllTooltips = { [weak self] in
             if let strongSelf = self {

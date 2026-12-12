@@ -6,8 +6,10 @@ import Display
 import TelegramUIPreferences
 import AccountContext
 // MARK: Swiftgram
+#if !SG_LITE
 import SGChatLock
 import SGSecretVault
+#endif
 
 public enum ChatListNodeLocation: Equatable {
     case initial(count: Int, filter: ChatListFilter?)
@@ -133,7 +135,9 @@ private func chatListNodeViewUpdateWithCommunitySummaries(account: Account, upda
 
 /// Linked peers whose message/unread contribution must be kept off a collapsed community's chat-list row.
 /// Chat-Locked chats never contribute a preview to any list. Vaulted chats contribute nowhere except inside the
-/// vault screen itself, where the community row is only reachable when the community is vaulted too.
+/// vault screen itself, where the community row is only reachable when the community is vaulted too. A lite build
+/// has neither Chat Lock nor a Secret Vault (docs/lite.md): no linked chat is kept off, as in Telegram.
+#if !SG_LITE
 private func sgExcludeCommunityLinkedPeerId(peerId: EnginePeer.Id, accountPeerId: EnginePeer.Id, isVaultView: Bool) -> Bool {
     if ChatLockSession.shared.isProtected(peerId: peerId, accountPeerId: accountPeerId) {
         return true
@@ -143,6 +147,7 @@ private func sgExcludeCommunityLinkedPeerId(peerId: EnginePeer.Id, accountPeerId
     }
     return false
 }
+
 
 /// Vaulted peers that a collapsed community currently hides from every Postbox chat-list view.
 /// Mirrors `isPeerHiddenByCollapsedCommunity` (channel -> `linkedCommunityId` -> `collapsedInDialogs`), which is
@@ -308,6 +313,7 @@ private func sgChatListNodeViewUpdateWithVaultCommunityHiddenItems(postbox: Post
         return ChatListNodeViewUpdate(list: list, type: updatedType, scrollPosition: updatedScrollPosition)
     }
 }
+#endif
 
 public func chatListFilterPredicate(filter: ChatListFilterData, accountPeerId: EnginePeer.Id) -> ChatListFilterPredicate {
     var includePeers = Set(filter.includePeers.peers)
@@ -395,11 +401,22 @@ public func chatListFilterPredicate(filter: ChatListFilterData, accountPeerId: E
     })
 }
 
-public func chatListViewForLocation(chatListLocation: ChatListControllerLocation, location: ChatListNodeLocation, account: Account, shouldLoadCanMessagePeer: Bool, fenixVaultPeerIds: Set<EnginePeer.Id>? = nil) -> Signal<ChatListNodeViewUpdate, NoError> { // SG: Secret Vault — audit #31
+public func chatListViewForLocation(chatListLocation: ChatListControllerLocation, location: ChatListNodeLocation, account: Account, shouldLoadCanMessagePeer: Bool, fenixScopePeerIds: Set<EnginePeer.Id>? = nil) -> Signal<ChatListNodeViewUpdate, NoError> { // SG: Secret Vault — audit #31: `fenixScopePeerIds` is the vault screen's set (a lite build has no Secret Vault and ignores it, docs/lite.md)
     let accountPeerId = account.peerId
     
     switch chatListLocation {
     case let .chatList(groupId):
+        #if SG_LITE
+        // A lite build has neither Chat Lock nor a Secret Vault (docs/lite.md): no linked chat is kept off a collapsed
+        // community's row (`excludeLinkedPeerId: nil` below).
+        let filterPredicate: ChatListFilterPredicate?
+        if let filter = location.filter, case let .filter(_, _, _, data) = filter {
+            filterPredicate = chatListFilterPredicate(filter: data, accountPeerId: account.peerId)
+        } else {
+            filterPredicate = nil
+        }
+        #else
+        let fenixVaultPeerIds = fenixScopePeerIds
         // SG: Chat Lock / Secret Vault — gates for upstream 12.9.2's collapsed-community rows (see the helpers
         // above). `isVaultView` is the vault screen; the injection of community-hidden vault rows is limited to
         // the root group so the same row cannot be added twice if an archive view is ever requested with a
@@ -440,7 +457,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
                 // to the vault unpins it from the main list and removing it re-pins it (SGChatLockUI/Sources/
                 // SecretVaultTelegramUIIntegration.swift, `unpinFromMainList` / `repairPinnedVaultChats`), so a
                 // pinned-AND-vaulted row is only a transient state. The vault screen is `.chatList(.root)`,
-                // which offers no Pin swipe action (ChatListItem.swift `revealOptions`), and `sgVaultBlocksPin`
+                // which offers no Pin swipe action (ChatListItem.swift `revealOptions`), and `sgBlocksPin`
                 // (ChatListUI/Sources/ChatContextMenus.swift) hides Pin in its context menu — nothing offers
                 // the user an action that an empty `pinnedPeerIds` would silently turn into a no-op.
                 pinnedPeerIds: [],
@@ -453,11 +470,21 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
         } else {
             filterPredicate = nil
         }
+        #endif
         
         switch location {
         case let .initial(count, _):
             let signal: Signal<(ChatListView, ViewUpdateType), NoError>
             signal = account.viewTracker.tailChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, count: count, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
+            #if SG_LITE
+            return signal
+            |> map { view, updateType -> ChatListNodeViewUpdate in
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: updateType, scrollPosition: nil)
+            }
+            |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
+                return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update, excludeLinkedPeerId: nil)
+            }
+            #else
             return signal
             |> map { view, updateType -> ChatListNodeViewUpdate in
                 return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: updateType, scrollPosition: nil)
@@ -468,11 +495,28 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return sgChatListNodeViewUpdateWithVaultCommunityHiddenItems(postbox: account.postbox, update: update, vaultPeerIds: sgVaultCommunityEscapePeerIds) // SG: Secret Vault
             }
+            #endif
         case let .navigation(index, _):
             guard case let .chatList(index) = index else {
                 return .never()
             }
             var first = true
+            #if SG_LITE
+            return account.viewTracker.aroundChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, index: index, count: 80, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
+            |> map { view, updateType -> ChatListNodeViewUpdate in
+                let genericType: ViewUpdateType
+                if first {
+                    first = false
+                    genericType = ViewUpdateType.UpdateVisible
+                } else {
+                    genericType = updateType
+                }
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: nil)
+            }
+            |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
+                return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update, excludeLinkedPeerId: nil)
+            }
+            #else
             return account.viewTracker.aroundChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, index: index, count: 80, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
             |> map { view, updateType -> ChatListNodeViewUpdate in
                 let genericType: ViewUpdateType
@@ -490,6 +534,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return sgChatListNodeViewUpdateWithVaultCommunityHiddenItems(postbox: account.postbox, update: update, vaultPeerIds: sgVaultCommunityEscapePeerIds) // SG: Secret Vault
             }
+            #endif
         case let .scroll(index, sourceIndex, scrollPosition, animated, _):
             guard case let .chatList(index) = index else {
                 return .never()
@@ -498,6 +543,23 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
             let directionHint: ListViewScrollToItemDirectionHint = sourceIndex > .chatList(index) ? .Down : .Up
             let chatScrollPosition: ChatListNodeViewScrollPosition = .index(index: index, position: scrollPosition, directionHint: directionHint, animated: animated)
             var first = true
+            #if SG_LITE
+            return account.viewTracker.aroundChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, index: index, count: 80, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
+            |> map { view, updateType -> ChatListNodeViewUpdate in
+                let genericType: ViewUpdateType
+                let scrollPosition: ChatListNodeViewScrollPosition? = first ? chatScrollPosition : nil
+                if first {
+                    first = false
+                    genericType = ViewUpdateType.UpdateVisible
+                } else {
+                    genericType = updateType
+                }
+                return ChatListNodeViewUpdate(list: EngineChatList(view, accountPeerId: accountPeerId), type: genericType, scrollPosition: scrollPosition)
+            }
+            |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
+                return chatListNodeViewUpdateWithCommunitySummaries(account: account, update: update, excludeLinkedPeerId: nil)
+            }
+            #else
             return account.viewTracker.aroundChatListView(groupId: groupId._asGroup(), filterPredicate: filterPredicate, index: index, count: 80, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
             |> map { view, updateType -> ChatListNodeViewUpdate in
                 let genericType: ViewUpdateType
@@ -516,6 +578,7 @@ public func chatListViewForLocation(chatListLocation: ChatListControllerLocation
             |> mapToSignal { update -> Signal<ChatListNodeViewUpdate, NoError> in
                 return sgChatListNodeViewUpdateWithVaultCommunityHiddenItems(postbox: account.postbox, update: update, vaultPeerIds: sgVaultCommunityEscapePeerIds) // SG: Secret Vault
             }
+            #endif
         }
     case let .forum(peerId):
         let viewKey: PostboxViewKey = .messageHistoryThreadIndex(

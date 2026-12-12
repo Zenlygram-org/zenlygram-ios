@@ -1,4 +1,6 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) keeps no deleted message: no "Unavailable" badge for a kept copy's media.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
@@ -13,7 +15,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/AsyncDisplayKit",
         "//submodules/Postbox",

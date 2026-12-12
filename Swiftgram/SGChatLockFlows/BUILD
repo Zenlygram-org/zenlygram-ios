@@ -22,6 +22,8 @@ load("@build_configuration//:variables.bzl", "telegram_minimum_os_version")
 # ChatLockThrottle / ChatLockSession call compiles unchanged, and the pure decision layer
 # (Sources/SGChatLockFlowSpec.swift + Sources/SGChatLockCenterCopy.swift) is Foundation-only so the host
 # tests (Tests/run-host-tests.sh) compile it with plain `swiftc`.
+#
+# A lite build (docs/lite.md) does not build this module: every dependent lists it in `sg_unless_lite([...])`.
 swift_library(
     name = "SGChatLockFlows",
     module_name = "SGChatLockFlows",

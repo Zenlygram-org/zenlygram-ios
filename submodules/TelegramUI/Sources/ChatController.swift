@@ -879,7 +879,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let self, self.isNodeLoaded, let message = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(message.id)?._asMessage() else {
                 return false
             }
-            if sgHandleKeptDeletedMediaOpen(message: message, context: self.context, presentationData: self.presentationData, present: { self.present($0, in: .current) }) { return true } // SG: undownloaded media of a kept-deleted copy (#85)
+            #if !SG_LITE
+            if sgHandleKeptDeletedMediaOpen(message: message, context: self.context, presentationData: self.presentationData, present: { self.present($0, in: .current) }) { return true } // SG: undownloaded media of a kept-deleted copy (#85); a lite build keeps none (docs/lite.md)
+            #endif
             
             if let contextController = self.currentContextController {
                 self.present(contextController, in: .window(.root))
@@ -3719,7 +3721,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         }, canSetupReply: { [weak self] message in
             // SG: cannot reply to a kept-deleted copy — the server message is gone (#116).
             // Checked ahead of upstream's ephemeral/regular split so it covers both branches.
-            if message.sgIsKeptDeleted {
+            if message.sgServerCopyGone {
                 return .none
             }
             if Namespaces.Message.allEphemeral.contains(message.id.namespace) {
@@ -4001,7 +4003,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let strongSelf = self, let controllerInteraction = strongSelf.controllerInteraction else {
                 return
             }
-            if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), m.sgIsKeptDeleted { return } // SG: no vote/retract on a kept-deleted poll (#116)
+            if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), m.sgServerCopyGone { return } // SG: no vote/retract on a kept-deleted poll (#116)
             
             guard strongSelf.presentationInterfaceState.subject != .scheduledMessages else {
                 strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: strongSelf.presentationData.strings.ScheduledMessages_PollUnavailable, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
@@ -4135,7 +4137,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let strongSelf = self, let controllerInteraction = strongSelf.controllerInteraction else {
                 return
             }
-            if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), m.sgIsKeptDeleted { return } // SG: no add-option on a kept-deleted poll (#116)
+            if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), m.sgServerCopyGone { return } // SG: no add-option on a kept-deleted poll (#116)
 
             guard strongSelf.presentationInterfaceState.subject != .scheduledMessages else {
                 strongSelf.present(textAlertController(context: strongSelf.context, updatedPresentationData: strongSelf.updatedPresentationData, title: nil, text: strongSelf.presentationData.strings.ScheduledMessages_PollUnavailable, actions: [TextAlertAction(type: .defaultAction, title: strongSelf.presentationData.strings.Common_OK, action: {})]), in: .window(.root))
@@ -5744,7 +5746,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let self else {
                 return
             }
-            if let m = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgIsKeptDeleted { return } // SG: no check/uncheck on a kept-deleted to-do (#116)
+            if let m = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgServerCopyGone { return } // SG: no check/uncheck on a kept-deleted to-do (#116)
 
             let disposables: DisposableDict<MessageId>
             if let current = self.updateMessageTodoDisposables {
@@ -5781,7 +5783,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             guard let self else {
                 return
             }
-            if let m = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgIsKeptDeleted { return } // SG: no misleading permission/premium toast for a kept-deleted to-do (#116)
+            if let m = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgServerCopyGone { return } // SG: no misleading permission/premium toast for a kept-deleted to-do (#116)
             self.dismissAllTooltips()
             
             if let message = self.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), let _ = message.forwardInfo {
@@ -6938,13 +6940,19 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         
 
         
+        // SG: Chat Lock — the 4th input is false while the chat is covered. A lite build has no Chat Lock (docs/lite.md).
+        #if SG_LITE
+        let sgContentAllowed: Signal<Bool, NoError> = .single(true)
+        #else
+        let sgContentAllowed = self.sgChatLockContentAllowed()
+        #endif
         self.canReadHistoryDisposable = (combineLatest(
             context.sharedContext.applicationBindings.applicationInForeground,
             self.canReadHistory.get(),
             self.hasBrowserOrAppInFront.get(),
-            self.sgChatLockContentAllowed() // SG: Chat Lock
-        ) |> map { inForeground, globallyEnabled, hasBrowserOrWebAppInFront, sgChatLockContentAllowed in
-            return inForeground && globallyEnabled && !hasBrowserOrWebAppInFront && sgChatLockContentAllowed
+            sgContentAllowed // SG: Chat Lock
+        ) |> map { inForeground, globallyEnabled, hasBrowserOrWebAppInFront, contentAllowed in
+            return inForeground && globallyEnabled && !hasBrowserOrWebAppInFront && contentAllowed
         } |> deliverOnMainQueue).startStrict(next: { [weak self] value in
             if let strongSelf = self, strongSelf.canReadHistoryValue != value {
                 strongSelf.canReadHistoryValue = value
@@ -7207,7 +7215,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         self.updateChatPresentationInterfaceState(transition: transition, interactive: false) { state in
             return state.updatedMode(self.mode)
         }
+        #if !SG_LITE
         self.sgChatLockDidPromoteFromPreview() // SG: Chat Lock
+        #endif
     }
     
     var chatDisplayNode: ChatControllerNode {
@@ -7637,7 +7647,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     override public func loadDisplayNode() {
         self.loadDisplayNodeImpl()
+        #if !SG_LITE
         self.sgChatLockViewDidLoad() // SG: Chat Lock
+        #endif
         self.galleryPresentationContext.view = self.view
         self.galleryPresentationContext.controllersUpdated = { [weak self] _ in
             guard let self else {
@@ -10016,7 +10028,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     
     @available(iOSApplicationExtension 11.0, iOS 11.0, *)
     public func dropInteraction(_ interaction: UIDropInteraction, canHandle session: UIDropSession) -> Bool {
+        #if !SG_LITE
         if self.sgChatLockIsCovered { return false } // SG: Chat Lock
+        #endif
         let imageType: String
         if #available(iOS 14.0, *) {
             imageType = UTType.image.identifier
@@ -10493,7 +10507,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     }
     
     public override var keyShortcuts: [KeyShortcut] {
+        #if !SG_LITE
         if self.sgChatLockIsCovered { return [] } // SG: Chat Lock
+        #endif
         return self.keyShortcutsInternal
     }
     
@@ -10530,7 +10546,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     }
     
     public func activateInput(type: ChatControllerActivateInput) {
+        #if !SG_LITE
         if self.sgChatLockDeferActivateInput(type) { return } // SG: Chat Lock
+        #endif
         if self.didAppear {
             switch type {
             case .text:

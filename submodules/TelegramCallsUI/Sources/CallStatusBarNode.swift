@@ -11,7 +11,10 @@ import AnimatedCountLabelNode
 import VoiceChatActionButton
 import ComponentFlow
 import ReactionSelectionNode
+// Zenlygram — the recording marker's VoiceOver label; a lite build has no call recording (docs/lite.md).
+#if !SG_LITE
 import SGStrings
+#endif
 
 private let blue = UIColor(rgb: 0x007fff)
 private let lightBlue = UIColor(rgb: 0x00affe)
@@ -226,12 +229,14 @@ public class CallStatusBarNodeImpl: CallStatusBarNode {
     private var currentCallState: PresentationCallState?
     private var currentGroupCallState: PresentationGroupCallSummaryState?
     private var currentIsMuted = true
+    #if !SG_LITE
     // MARK: Zenlygram — local call recording. This bar is drawn over the system status bar for the
     // WHOLE app, so it is the surface that covers "the call was minimised and the user went
     // somewhere else" — which is exactly the state where an indicator on the call screen alone would
     // not be enough.
     private var currentIsRecording = false
     private var didApplyRecordingAccessibility = false
+    #endif
     private var currentCantSpeak = false
     private var currentScheduleTimestamp: Int32?
     private var currentMembers: PresentationGroupCallMembers?
@@ -333,6 +338,35 @@ public class CallStatusBarNodeImpl: CallStatusBarNode {
                             return .never()
                         }
                     }
+                    // Zenlygram — the bar follows the call's recording state too (the red dot below); a lite build has no
+                    // call recording (docs/lite.md), so its bar follows the state and the mute alone, as Telegram's does.
+                    #if SG_LITE
+                    self.stateDisposable.set(
+                        (combineLatest(
+                            callPeer,
+                            call.state,
+                            call.isMuted
+                        )
+                    |> deliverOnMainQueue).start(next: { [weak self] peer, state, isMuted in
+                        if let strongSelf = self {
+                            strongSelf.currentPeer = peer
+                            strongSelf.currentCallState = state
+                            strongSelf.currentIsMuted = isMuted
+
+                            let currentIsConnected: Bool
+                            switch state.state {
+                                case .active, .terminating, .terminated:
+                                    currentIsConnected = true
+                                default:
+                                    currentIsConnected = false
+                            }
+
+                            strongSelf.currentIsConnected = currentIsConnected
+
+                            strongSelf.update()
+                        }
+                    }))
+                    #else
                     self.stateDisposable.set(
                         (combineLatest(
                             callPeer,
@@ -360,6 +394,7 @@ public class CallStatusBarNodeImpl: CallStatusBarNode {
                             strongSelf.update()
                         }
                     }))
+                    #endif
                     self.audioLevelDisposable.set((call.audioLevel
                     |> deliverOnMainQueue).start(next: { [weak self] audioLevel in
                         guard let strongSelf = self else {
@@ -653,7 +688,10 @@ public class CallStatusBarNodeImpl: CallStatusBarNode {
         alphaTransition.updateAlpha(node: self.speakerNode, alpha: displaySpeakerSubtitle && !isDisplayingMessage ? 1.0 : 0.0)
         
         // MARK: Zenlygram — a red dot in front of the caller's name while recording, so the
-        // minimised call carries the indication app-wide.
+        // minimised call carries the indication app-wide. A lite build has no call recording (docs/lite.md).
+        #if SG_LITE
+        self.titleNode.attributedText = NSAttributedString(string: title, font: Font.semibold(13.0), textColor: .white)
+        #else
         if self.currentIsRecording {
             let recordingTitle = NSMutableAttributedString()
             recordingTitle.append(NSAttributedString(string: "\u{25CF} ", font: Font.semibold(13.0), textColor: UIColor(rgb: 0xFF3B30)))
@@ -675,6 +713,7 @@ public class CallStatusBarNodeImpl: CallStatusBarNode {
                 self.accessibilityTraits = []
             }
         }
+        #endif
         
         if displaySpeakerSubtitle {
             self.speakerNode.attributedText = NSAttributedString(string: speakerSubtitle, font: Font.regular(13.0), textColor: .white)

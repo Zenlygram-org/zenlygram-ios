@@ -7,6 +7,10 @@ load(
 load("//build-system/bazel-utils:plist_fragment.bzl",
     "plist_fragment",
 )
+# Zenlygram — the lite build (docs/lite.md): no protection verdict (neither a Secret Vault nor Chat Lock), so no
+# protection store, and no "Hide Calls from Phone Recents" hook; no call recording either, so neither recording
+# module and neither the settings nor the strings module they brought here.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 filegroup(
     name = "TelegramCallsUIMetalResources",
@@ -42,15 +46,18 @@ apple_resource_bundle(
 
 sgdeps = [
     "//Swiftgram/SGAppGroupIdentifier:SGAppGroupIdentifier",
-    "//Swiftgram/SGProtectedStore:SGProtectedStore",
-    # Zenlygram — local call recording: the recorder itself, its settings flags and its strings.
+] + sg_unless_lite([
+    # Zenlygram — local call recording: the recorder itself, its settings flags (also the Secret Vault page's
+    # "Hide Calls from Phone Recents" switch, CallKitIntegration) and its strings.
     "//Swiftgram/SGCallRecording:SGCallRecording",
     # Zenlygram — a finished recording is handed to the Saved Messages delivery, which does nothing
     # unless the user turned that setting on.
     "//Swiftgram/SGCallRecordingDelivery:SGCallRecordingDelivery",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGStrings:SGStrings",
-]
+    # Zenlygram — Secret Vault / Chat Lock state: no call of a protected chat is donated to Siri / Contacts.
+    "//Swiftgram/SGProtectedStore:SGProtectedStore",
+])
 
 swift_library(
     name = "TelegramCallsUI",
@@ -60,7 +67,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     data = [
         ":TelegramCallsUIBundle",
     ],

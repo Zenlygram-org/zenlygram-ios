@@ -1,11 +1,16 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) links no Secret Vault.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//Swiftgram/SGStrings:SGStrings",
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+] + sg_unless_lite([
+    # Zenlygram — the Secret Vault's story scope and picture-in-picture rules (#20/#7); SGChatLock is the vault
+    # session here, nothing else in this module reads it.
     "//Swiftgram/SGSecretVault:SGSecretVault",
     "//Swiftgram/SGChatLock:SGChatLock",
-]
+])
 
 swift_library(
     name = "StoryContainerScreen",
@@ -15,7 +20,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/Display",
         "//submodules/AsyncDisplayKit",

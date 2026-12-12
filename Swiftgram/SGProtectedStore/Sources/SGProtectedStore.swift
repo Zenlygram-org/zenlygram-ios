@@ -4,32 +4,23 @@ import UIKit
 import notify
 import SGAppGroupIdentifier
 
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) has neither a Secret Vault nor Chat Lock, so it has no protection
+// store: it links no SGProtectedStore at all (BUILD). Compiled with SG_LITE all the same, the module leaves out this
+// file, SGProtectionSnapshot.swift and SGProtectionRecovery.swift and keeps only the keychain helper
+// (SGProtectedKeychain) and the settings migration (SGSharedDefaultsMigration, which owns the `zg.protect.migrations`
+// bits, `SGProtectedMigration`).
+#if !SG_LITE
+
 /// How a peer must be treated by a surface outside the main app's session (extensions, system surfaces).
+/// A lite build (`SG_LITE`, docs/lite.md) has no Secret Vault and so no vault verdict.
 public enum SGPeerProtection: Equatable {
     case none
     case locked
+    #if !SG_LITE
     case vaulted
+    #endif
     /// Protection is configured but the shared state cannot be read right now: fail closed.
     case unknown
-}
-
-/// Bits of `zg.protect.migrations`.
-public enum SGProtectedMigration: Int {
-    /// Settings moved from standard defaults to the app-group suite.
-    case m0SharedDefaults = 0
-    /// Chat Lock keychain items moved to AfterFirstUnlockThisDeviceOnly (audit #30).
-    case m1KeychainClass = 1
-    /// `vaultConfigured` / `chatLockConfigured` reconciled at least once (M2 also runs on every launch).
-    case m2Flags = 2
-    /// Shared snapshot created from the legacy vault set.
-    case m3Snapshot = 3
-    /// Legacy unassigned vault ids assigned to the logged-in accounts.
-    case m4AccountAssignment = 4
-    /// One-time cleanup of donations / delivered notifications / widgets.
-    case m5Cleanup = 5
-    /// Kept-deleted messages / edit history settings (Batch 6) moved to the app-group suite, also on devices
-    /// where M0 already ran (SGSharedDefaultsMigration).
-    case m6RetentionSettings = 6
 }
 
 /// Raw state of the shared snapshot item (`SGProtectedStore.snapshotState()`).
@@ -106,7 +97,7 @@ public final class SGProtectedStore {
 
     public static let shared = SGProtectedStore()
 
-    public static let isAppExtension: Bool = Bundle.main.bundlePath.hasSuffix(".appex")
+    public static let isAppExtension: Bool = SGSharedDefaultsMigration.isAppExtension
 
     /// In-process, posted on the main queue after any change / revision bump, and after the state became
     /// readable again. userInfo: `[SGProtectedStore.changeKindKey: SGProtectedStore.ChangeKind]`.
@@ -236,11 +227,19 @@ public final class SGProtectedStore {
 
     /// Feature flag on and a vault PIN configured. Never throws; reads only defaults (and, in the main app
     /// before migration M2 ran once, a cached attributes-only probe of the vault credential).
+    ///
+    /// A lite build (`SG_LITE`, docs/lite.md) has no Secret Vault: the vault is never active there, whatever an
+    /// earlier full build left in the shared state (kept as it is for a later full build), so no chat is hidden,
+    /// gated or redacted as a vault chat.
     public var isVaultActive: Bool {
+        #if SG_LITE
+        return false
+        #else
         guard self.isVaultFeatureEnabled else {
             return false
         }
         return self.isVaultConfigured
+        #endif
     }
 
     private var isVaultConfigured: Bool {
@@ -424,9 +423,11 @@ public final class SGProtectedStore {
         }
         switch self.membership() {
         case let .known(snapshot):
+            #if !SG_LITE
             if vaultActive && snapshot.isVaulted(peerId, accountPeerId: accountPeerId) {
                 return .vaulted
             }
+            #endif
             if snapshot.locked.contains(peerId) {
                 return .locked
             }
@@ -444,9 +445,11 @@ public final class SGProtectedStore {
         }
         switch self.membership() {
         case let .known(snapshot):
+            #if !SG_LITE
             if vaultActive && snapshot.isVaultedInAnyAccount(peerId) {
                 return .vaulted
             }
+            #endif
             if snapshot.locked.contains(peerId) {
                 return .locked
             }
@@ -1152,3 +1155,5 @@ public final class SGProtectedStore {
         return ProcessInfo.processInfo.systemUptime
     }
 }
+
+#endif

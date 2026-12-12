@@ -146,7 +146,9 @@ public enum PresentationCallConferenceState {
 // MARK: Zenlygram — how a call recording ended, when it did not end well.
 //
 // Declared here rather than in SGCallRecording so the call-screen protocol stays free of that
-// module; `PresentationCallImpl` maps the session's own states onto it.
+// module; `PresentationCallImpl` maps the session's own states onto it. A lite build has no call recording
+// (docs/lite.md): neither this type nor the protocol's recording members below exist there.
+#if !SG_LITE
 public enum SGCallRecordingOutcome: Equatable {
     /// Nothing usable was saved.
     case lost
@@ -163,6 +165,7 @@ public enum SGCallRecordingOutcome: Equatable {
     /// account removal. Nothing was recorded.
     case cannotStartCleanupPending
 }
+#endif
 
 public protocol PresentationCall: AnyObject {
     var context: AccountContext { get }
@@ -183,7 +186,8 @@ public protocol PresentationCall: AnyObject {
 
     var isMuted: Signal<Bool, NoError> { get }
 
-    // MARK: Zenlygram — local call recording.
+    #if !SG_LITE
+    // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
     //
     // `canStartRecording` is false whenever the feature cannot honestly be offered: the
     // compile-time flag is off, the call has moved to a conference, or the shared audio device this
@@ -211,6 +215,7 @@ public protocol PresentationCall: AnyObject {
     var callRecordingOutcome: Signal<SGCallRecordingOutcome, NoError> { get }
     func startRecording()
     func stopRecording()
+    #endif
     
     var audioOutputState: Signal<([AudioSessionOutput], AudioSessionOutput?), NoError> { get }
     

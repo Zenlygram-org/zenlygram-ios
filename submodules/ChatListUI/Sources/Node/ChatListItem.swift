@@ -1,6 +1,8 @@
 import SGSimpleSettings
+#if !SG_LITE
 import SGChatLock
 import SGSecretVault
+#endif
 import Foundation
 import UIKit
 import AsyncDisplayKit
@@ -787,10 +789,16 @@ private func revealOptions(strings: PresentationStrings, theme: PresentationThem
                 }
             }
             if canArchive {
+                #if SG_LITE
+                if canArchivePeer(id: peerId, accountPeerId: accountPeerId) {
+                    options.append(ItemListRevealOption(key: RevealOptionKey.archive.rawValue, title: strings.ChatList_ArchiveAction, icon: archiveIcon, color: theme.list.itemDisclosureActions.inactive.fillColor, iconColor: theme.list.itemDisclosureActions.inactive.foregroundColor, textColor: theme.chatList.dateTextColor))
+                }
+                #else
                 // SG: Secret Vault — a vault chat is never archived (the Archive would show it outside the vault).
                 if canArchivePeer(id: peerId, accountPeerId: accountPeerId) && !SecretVaultManager.shared.isVaulted(peerId, accountPeerId: accountPeerId) {
                     options.append(ItemListRevealOption(key: RevealOptionKey.archive.rawValue, title: strings.ChatList_ArchiveAction, icon: archiveIcon, color: theme.list.itemDisclosureActions.inactive.fillColor, iconColor: theme.list.itemDisclosureActions.inactive.foregroundColor, textColor: theme.chatList.dateTextColor))
                 }
+                #endif
             } else if canUnarchive {
                 options.append(ItemListRevealOption(key: RevealOptionKey.unarchive.rawValue, title: strings.ChatList_UnarchiveAction, icon: unarchiveIcon, color: theme.list.itemDisclosureActions.inactive.fillColor, iconColor: theme.list.itemDisclosureActions.inactive.foregroundColor, textColor: theme.chatList.dateTextColor))
             }
@@ -898,11 +906,17 @@ private func leftRevealOptions(strings: PresentationStrings, theme: Presentation
                 if isPinned {
                     options.append(ItemListRevealOption(key: RevealOptionKey.unpin.rawValue, title: strings.DialogList_Unpin, icon: unpinIcon, color: theme.list.itemDisclosureActions.constructive.fillColor, iconColor: theme.list.itemDisclosureActions.constructive.foregroundColor, textColor: theme.chatList.dateTextColor))
                 } else {
+                    #if SG_LITE
+                    if filterData == nil || peer.id.namespace != Namespaces.Peer.SecretChat {
+                        options.append(ItemListRevealOption(key: RevealOptionKey.pin.rawValue, title: strings.DialogList_Pin, icon: pinIcon, color: theme.list.itemDisclosureActions.constructive.fillColor, iconColor: theme.list.itemDisclosureActions.constructive.foregroundColor, textColor: theme.chatList.dateTextColor))
+                    }
+                    #else
                     // SG: Secret Vault — no Pin for a vault chat in the main list (its hidden pin would still count against
                     // Telegram's pin limit and reveal the vault); a filter's pins are the folder's, not the main list's.
                     if (filterData == nil || peer.id.namespace != Namespaces.Peer.SecretChat) && !(filterData == nil && SecretVaultManager.shared.isVaulted(peer.id, accountPeerId: accountPeerId)) {
                         options.append(ItemListRevealOption(key: RevealOptionKey.pin.rawValue, title: strings.DialogList_Pin, icon: pinIcon, color: theme.list.itemDisclosureActions.constructive.fillColor, iconColor: theme.list.itemDisclosureActions.constructive.foregroundColor, textColor: theme.chatList.dateTextColor))
                     }
+                    #endif
                 }
             }
             return options
@@ -1582,9 +1596,11 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         return item.presentationData.strings.VoiceOver_ChatList_MessageEmpty
                     }
                 case let .peer(peerData):
+                    #if !SG_LITE
                     if sgChatLockRedactsRow(item) { // SG: Chat Lock — VoiceOver never reads a locked chat's last message
                         return FenixuzChatLockStrings.lockedChatPreview + "\n" + FenixuzChatLockStrings.lockedChatAccessibilityHint
                     }
+                    #endif
                     if let message = peerData.messages.last {
                         var result = ""
                         if message.flags.contains(.Incoming) {
@@ -2317,7 +2333,9 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             let avatarBadgeFont = Font.with(size: floor(item.presentationData.fontSize.itemListBaseFontSize * 16.0 / 17.0), design: .regular, weight: .regular, traits: [.monospacedNumbers])
             
             let account = item.context.account
-            let sgChatLocked = sgChatLockRedactsRow(item) // SG: Chat Lock
+            // SG: Chat Lock — the generic text of a redacted row (nil: the row shows its last message as usual).
+            let sgRedactionText = sgRowRedactionText(item)
+            let sgRedacted = sgRedactionText != nil
             var messages: [EngineMessage]
             enum ContentPeer {
                 case chat(EngineRenderedPeer)
@@ -2480,7 +2498,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                     hasFailedMessages = false
             }
             
-            if sgChatLocked { // SG: Chat Lock — no topic previews for a locked chat
+            if sgRedacted { // SG: Chat Lock — no topic previews for a locked chat
                 forumTopicData = nil
                 topForumTopicItems = []
             }
@@ -2834,8 +2852,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         foldedRichTextPreview = nil
                     }
                 
-                    if sgChatLocked { // SG: Chat Lock — generic text only: no author, media thumbnails, draft, message-type icon or search snippet
-                        attributedText = NSAttributedString(string: FenixuzChatLockStrings.lockedChatPreview, font: textFont, textColor: theme.messageTextColor)
+                    if let sgRedactionText { // SG: Chat Lock — generic text only: no author, media thumbnails, draft, message-type icon or search snippet
+                        attributedText = NSAttributedString(string: sgRedactionText, font: textFont, textColor: theme.messageTextColor)
                     } else if inlineAuthorPrefix == nil, let mediaDraftContentType {
                         hasDraft = true
                         authorAttributedString = NSAttributedString(string: item.presentationData.strings.DialogList_Draft, font: textFont, textColor: theme.messageDraftTextColor)
@@ -3902,7 +3920,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             } else if case let .forum(peerId) = item.chatListLocation {
                 chatPeerId = peerId
             }
-            if let inputActivities = inputActivities, !inputActivities.isEmpty, let chatPeerId, !sgChatLocked { // SG: Chat Lock — no typing line
+            if let inputActivities = inputActivities, !inputActivities.isEmpty, let chatPeerId, !sgRedacted { // SG: Chat Lock — no typing line
                 let (size, apply) = inputActivitiesLayout(CGSize(width: rawContentWidth - badgeSize, height: 40.0), item.presentationData, item.presentationData.theme.chatList.messageTextColor, chatPeerId, inputActivities)
                 inputActivitiesSize = size
                 inputActivitiesApply = apply
@@ -5992,6 +6010,17 @@ private class StarView: UIView {
     }
 }
 
+/// SG: Chat Lock — the generic text a redacted row (`sgChatLockRedactsRow`) shows instead of its last message; nil
+/// for every other row. A lite build has no Chat Lock (docs/lite.md): nil for every row.
+private func sgRowRedactionText(_ item: ChatListItem) -> String? {
+    #if SG_LITE
+    return nil
+    #else
+    return sgChatLockRedactsRow(item) ? FenixuzChatLockStrings.lockedChatPreview : nil
+    #endif
+}
+
+#if !SG_LITE
 // SG: Chat Lock — a Chat-Locked chat's row in a chat list (also reused by global message search and the
 // profile's personal-channel row) never shows its last message: no text, author, media, draft, typing or
 // topics. Title, avatar, date and badges stay. Topic rows (.forum index) and in-chat rows
@@ -6013,3 +6042,4 @@ private func sgChatLockRedactsRow(_ item: ChatListItem) -> Bool {
     }
     return false
 }
+#endif

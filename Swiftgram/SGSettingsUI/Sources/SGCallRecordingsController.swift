@@ -32,12 +32,19 @@
 //
 // While call recording itself is unavailable in this build the screen still lists, plays and
 // deletes what is already on the device, but offers no export.
+//
+// A lite build (`SG_LITE`, docs/lite.md) has no call recording: none of this file is compiled, and SGSettingsUI links
+// neither recording module there. (The Chat Lock guards inside stay for the day call recording comes back before
+// Chat Lock does.)
 
+#if !SG_LITE
 import SGCallRecording
 import SGCallRecordingDelivery
 import SGCallRecordingDeliveryCore
+#if !SG_LITE
 import SGChatLock
 import SGProtectedStore
+#endif
 import SGStrings
 import SGCustomerSyncCore
 
@@ -101,19 +108,28 @@ private func sgCallRecordingBadgeText(_ badge: SGCallRecordingRowBadge, lang: St
 
 // MARK: - Privacy
 
-/// The verdict for the recorded pair, from the shared fail-closed protection store.
+/// The verdict for the recorded pair, from the shared fail-closed protection store. A lite build has neither Chat Lock
+/// nor a Secret Vault (docs/lite.md): every recording is open.
 private func sgCallRecordingPrivacy(_ item: SGCallRecordingItem) -> SGCallRecordingPrivacy {
+    #if SG_LITE
+    return .open
+    #else
     let store = SGProtectedStore.shared
     return item.privacy(isProtectionConfigured: store.isAnyProtectionConfigured, protection: { peerId, accountPeerId in
         switch store.protection(peerId: peerId, accountPeerId: accountPeerId) {
         case .none:
             return .none
-        case .locked, .vaulted:
+        case .locked:
             return .protected
+        #if !SG_LITE
+        case .vaulted:
+            return .protected
+        #endif
         case .unknown:
             return .unknown
         }
     })
+    #endif
 }
 
 private func sgCallRecordingPresentation(_ item: SGCallRecordingItem, privacy: SGCallRecordingPrivacy, playingId: String?, activeId: String?) -> SGCallRecordingRowPresentation {
@@ -356,7 +372,10 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
     var presentControllerImpl: ((ViewController, ViewControllerPresentationArguments?) -> Void)?
     var presentNativeControllerImpl: ((UIViewController) -> Void)?
     var getSourceViewImpl: (() -> UIView?)?
+    #if !SG_LITE
+    // The host of a protected recording's PIN prompt (a lite build has no Chat Lock, docs/lite.md).
     var getHostImpl: (() -> UIViewController?)?
+    #endif
     var isOnScreenImpl: (() -> Bool)?
 
     // Re-read the directory whenever something changed; the list is a handful of small sidecars.
@@ -387,6 +406,12 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
         case .unverifiable:
             let lang = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
             alert(i18n("CallRecording.List.Title", lang), i18n("CallRecording.Protected.Unverifiable.Text", lang))
+        #if SG_LITE
+        case .protected:
+            // A lite build has neither Chat Lock nor a Secret Vault (docs/lite.md), so no recording is protected; with
+            // no proof to ask for, a protected one would never run (as `.unverifiable`).
+            break
+        #else
         case let .protected(accountPeerId, peerId):
             let peer = EnginePeer.Id(peerId)
             let account = EnginePeer.Id(accountPeerId)
@@ -402,6 +427,7 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
                 // has already held itself, attached to what is actually on screen.
                 ChatLockSession.shared.hold(peerId: peer, accountPeerId: account, isAttached: { false }).dispose()
             })
+        #endif
         }
     }
 
@@ -447,6 +473,7 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
             }
             refreshPromise.set(true)
         })
+        #if !SG_LITE
         // Only for a playback that actually started: `play` reports an immediate failure through
         // `onFinish` before anything is playing, and a hold left behind then would keep nothing.
         if case let .protected(accountPeerId, peerId) = privacy, SGCallRecordingPlayer.shared.isPlaying(id: item.id) {
@@ -468,6 +495,7 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
             }))
             protectedPlayback.set(disposables)
         }
+        #endif
         refreshPromise.set(true)
     }
 
@@ -518,6 +546,7 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
                 popover.sourceRect = CGRect(x: sourceView.bounds.midX, y: sourceView.bounds.midY, width: 1.0, height: 1.0)
                 popover.permittedArrowDirections = []
             }
+            #if !SG_LITE
             if case let .protected(accountPeerId, peerId) = privacy {
                 // The chat's grant lives exactly as long as the share sheet is on screen. When the chat
                 // relocks (background, device lock) the grant is revoked and the existing relock
@@ -529,6 +558,7 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
                     sheetHold.dispose()
                 }
             }
+            #endif
             presentNativeControllerImpl?(activityController)
         })
     }
@@ -781,9 +811,11 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
     getSourceViewImpl = { [weak controller] in
         return controller?.view
     }
+    #if !SG_LITE
     getHostImpl = { [weak controller] in
         return controller
     }
+    #endif
     isOnScreenImpl = { [weak controller] in
         guard let controller = controller, controller.isViewLoaded else {
             return false
@@ -805,3 +837,5 @@ public func sgCallRecordingsController(context: AccountContext) -> ViewControlle
     }
     return controller
 }
+
+#endif

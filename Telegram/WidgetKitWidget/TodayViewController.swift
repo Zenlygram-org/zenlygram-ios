@@ -17,8 +17,10 @@ import OpenSSLEncryptionProvider
 import WidgetItemsUtils
 
 import GeneratedSources
+#if !SG_LITE
 // Zenlygram — Secret Vault / Chat Lock state shared with the app (audit batch 3, #15).
 import SGProtectedStore
+#endif
 
 struct ParsedPeer {
     var accountId: Int64
@@ -143,13 +145,15 @@ private func getCommonTimeline(friends: [Friend]?, in context: TimelineProviderC
                     continue
                 }
                 
+                #if !SG_LITE
                 // Zenlygram — Secret Vault / Chat Lock (audit batch 3, #15): a vaulted chat (or any chat while the
                 // shared protection state is unreadable) never appears on the widget; a locked chat keeps its badge
-                // but shows no message.
+                // but shows no message. A lite build has neither (docs/lite.md): every chat as in Telegram.
                 let sgProtection = SGProtectedStore.shared.protection(peerId: peer.id.toInt64(), accountPeerId: state.peerId.toInt64())
                 if sgProtection == .vaulted || sgProtection == .unknown {
                     continue
                 }
+                #endif
                 
                 var name: String = ""
                 var lastName: String?
@@ -181,11 +185,19 @@ private func getCommonTimeline(friends: [Friend]?, in context: TimelineProviderC
                 }
                 
                 var mappedMessage: WidgetDataPeer.Message?
+                #if SG_LITE
+                if let index = transaction.getTopPeerMessageIndex(peerId: peer.id) {
+                    if let message = transaction.getMessage(index.id) {
+                        mappedMessage = WidgetDataPeer.Message(accountPeerId: state.peerId, message: EngineMessage(message))
+                    }
+                }
+                #else
                 if sgProtection == .none, let index = transaction.getTopPeerMessageIndex(peerId: peer.id) {
                     if let message = transaction.getMessage(index.id) {
                         mappedMessage = WidgetDataPeer.Message(accountPeerId: state.peerId, message: EngineMessage(message))
                     }
                 }
+                #endif
                 
                 var isForum = false
                 if let peer = peer as? TelegramChannel, peer.isForumOrMonoForum {
@@ -312,7 +324,11 @@ struct WidgetView: View {
     // chat names and message text follow the system's privacy redaction (locked device, StandBy) explicitly — but only
     // for users who configured a Secret Vault or Chat Lock. Everyone else keeps the upstream rendering (names and
     // messages visible on a locked device). `isAnyProtectionConfigured` reads only app-group defaults (no keychain).
+    // A lite build has neither a Secret Vault nor Chat Lock (docs/lite.md): the upstream rendering for everyone.
     private var sgPrivacyRedaction: RedactionReasons {
+        #if SG_LITE
+        return []
+        #else
         guard SGProtectedStore.shared.isAnyProtectionConfigured else {
             return []
         }
@@ -320,6 +336,7 @@ struct WidgetView: View {
             return .placeholder
         }
         return []
+        #endif
     }
     
     private func linkForPeer(accountId: Int64, id: Int64) -> String {

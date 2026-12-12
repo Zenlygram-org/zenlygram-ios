@@ -21,7 +21,9 @@ import EdgeEffect
 import SaveToCameraRoll
 import PeerMessagesMediaPlaylist
 import ContextUI
+#if !SG_LITE
 import SGChatLock // SG: Chat Lock
+#endif
 
 private final class AttachmentFileControllerArguments {
     let context: AccountContext
@@ -749,7 +751,12 @@ public func makeAttachmentFileControllerImpl(
         |> then(
             context.engine.messages.searchMessages(location: .sentMedia(tags: [.file]), query: "", state: nil)
             |> map { result -> [EngineRawMessage]? in
+                #if SG_LITE
+                // A lite build has no Chat Lock (docs/lite.md).
+                return result.0.messages
+                #else
                 return result.0.messages.filter { !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: context.account.peerId) } // SG: Chat Lock
+                #endif
             }
         )
         savedMusicContext = nil
@@ -759,7 +766,12 @@ public func makeAttachmentFileControllerImpl(
         |> then(
             context.engine.messages.searchMessages(location: .general(scope: .everywhere, groupId: nil, tags: [.music], minDate: nil, maxDate: nil, folderId: nil, communityId: nil), query: "", state: nil)
             |> map { result -> [EngineRawMessage]? in
+                #if SG_LITE
+                // A lite build has no Chat Lock (docs/lite.md).
+                return result.0.messages
+                #else
                 return result.0.messages.filter { !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: context.account.peerId) } // SG: Chat Lock
+                #endif
             }
         )
         savedMusicContext = ProfileSavedMusicContext(account: context.account, peerId: context.account.peerId)

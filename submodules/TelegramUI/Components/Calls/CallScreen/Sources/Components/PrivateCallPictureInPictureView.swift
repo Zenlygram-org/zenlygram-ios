@@ -75,7 +75,8 @@ final class PrivateCallPictureInPictureView: UIView {
     
     private let videoContainerView: UIView
     private let sampleBufferView: SampleBufferView
-    // MARK: Zenlygram — local call recording, the Picture-in-Picture indicator.
+    #if !SG_LITE
+    // MARK: Zenlygram — local call recording, the Picture-in-Picture indicator (none in a lite build, docs/lite.md).
     //
     // This window is app-drawn and it is the PRIMARY backgrounded surface for a video call:
     // `canStartPictureInPictureAutomaticallyFromInline` is on, so swiping home during a video call
@@ -105,6 +106,7 @@ final class PrivateCallPictureInPictureView: UIView {
             }
         }
     }
+    #endif
     
     private var videoMetrics: VideoContainerView.VideoMetrics?
     private var videoDisposable: Disposable?
@@ -151,7 +153,9 @@ final class PrivateCallPictureInPictureView: UIView {
         
         self.videoContainerView = UIView()
         self.sampleBufferView = SampleBufferView()
+        #if !SG_LITE
         self.recordingBadgeView = SGRecordingBadgeView()
+        #endif
         
         super.init(frame: frame)
         
@@ -161,9 +165,11 @@ final class PrivateCallPictureInPictureView: UIView {
         
         self.videoContainerView.addSubview(self.sampleBufferView)
         self.addSubview(self.videoContainerView)
+        #if !SG_LITE
         // Added last so it sits above the sample-buffer layer whatever the video does.
         self.recordingBadgeView.isHidden = true
         self.addSubview(self.recordingBadgeView)
+        #endif
     }
     
     required init?(coder: NSCoder) {
@@ -193,6 +199,7 @@ final class PrivateCallPictureInPictureView: UIView {
             return
         }
         
+        #if !SG_LITE
         // Kept above the video and inside the window's corner rounding. The badge is laid out
         // before the early-outs below so it is correct even before the first frame arrives.
         if self.isRecording {
@@ -201,6 +208,7 @@ final class PrivateCallPictureInPictureView: UIView {
             self.recordingBadgeView.frame = CGRect(origin: CGPoint(x: badgeInset, y: badgeInset), size: badgeSize)
             self.bringSubviewToFront(self.recordingBadgeView)
         }
+        #endif
         
         var interfaceOrientation: UIInterfaceOrientation = .portrait
         switch UIDevice.current.orientation {

@@ -7,8 +7,10 @@ import AccountContext
 // MARK: Swiftgram
 import SGSimpleSettings
 import SGForeignUserBlock
+#if !SG_LITE
 import SGSecretVault
 import SGChatLock
+#endif
 
 enum ChatListNodeEntryId: Hashable {
     case Header
@@ -128,7 +130,7 @@ enum ChatListNodeEntry: Comparable, Identifiable {
         var storyState: ChatListNodeState.StoryState?
         var requiresPremiumForMessaging: Bool
         var displayAsTopicList: Bool
-        var sgIsChatLocked: Bool // SG: Chat Lock — forces a row update when the chat is locked/unlocked
+        var sgIsRedacted: Bool // SG: Chat Lock — forces a row update when the chat is locked/unlocked
         
         init(
             index: EngineChatList.Item.Index,
@@ -159,7 +161,7 @@ enum ChatListNodeEntry: Comparable, Identifiable {
             storyState: ChatListNodeState.StoryState?,
             requiresPremiumForMessaging: Bool,
             displayAsTopicList: Bool,
-            sgIsChatLocked: Bool = false // SG: Chat Lock
+            sgIsRedacted: Bool = false // SG: Chat Lock
         ) {
             self.index = index
             self.presentationData = presentationData
@@ -189,7 +191,7 @@ enum ChatListNodeEntry: Comparable, Identifiable {
             self.storyState = storyState
             self.requiresPremiumForMessaging = requiresPremiumForMessaging
             self.displayAsTopicList = displayAsTopicList
-            self.sgIsChatLocked = sgIsChatLocked // SG: Chat Lock
+            self.sgIsRedacted = sgIsRedacted // SG: Chat Lock
         }
         
         static func ==(lhs: PeerEntryData, rhs: PeerEntryData) -> Bool {
@@ -317,7 +319,7 @@ enum ChatListNodeEntry: Comparable, Identifiable {
             if lhs.displayAsTopicList != rhs.displayAsTopicList {
                 return false
             }
-            if lhs.sgIsChatLocked != rhs.sgIsChatLocked { // SG: Chat Lock
+            if lhs.sgIsRedacted != rhs.sgIsRedacted { // SG: Chat Lock
                 return false
             }
             return true
@@ -605,6 +607,17 @@ private func offsetPinnedIndex(_ index: EngineChatList.Item.Index, offset: UInt1
     }
 }
 
+/// SG: Chat Lock — whether a chat-list row is redacted: one of the peers whose content it shows (its own, or the linked
+/// chat a collapsed community row borrows its message from) is Chat-Locked. A lite build has no Chat Lock
+/// (docs/lite.md): no row is.
+private func sgRowIsRedacted(sourcePeerIds: [EnginePeer.Id], accountPeerId: EnginePeer.Id) -> Bool {
+    #if SG_LITE
+    return false
+    #else
+    return sourcePeerIds.contains(where: { ChatLockSession.shared.isProtected(peerId: $0, accountPeerId: accountPeerId) })
+    #endif
+}
+
 struct ChatListContactPeer {
     var peer: EnginePeer
     var presence: EnginePeer.Presence
@@ -630,11 +643,13 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             unreadCount: 0
         ))
     }
+    #if !SG_LITE
     // SG: Secret Vault — audit #8: the vault screen lists only vaulted chats, so it has no Archive row (the row
     // would name non-vault chats and lead out of the vault). Emptied here so the pinned-index offset below agrees.
     if state.fenixVaultMode {
         groupItems = []
     }
+    #endif
     
     var result: [ChatListNodeEntry] = []
     var fenixHiddenItemCount = 0 // SG: rows of `view.items` dropped by the SG filters below
@@ -650,11 +665,13 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             if existingPeerIds.contains(contact.peer.id) {
                 continue
             }
+            #if !SG_LITE
             // SG: Secret Vault — the contact suggestions follow the list's vault rule: none on the vault screen, and
             // no vault peer of this account anywhere else.
             if state.fenixVaultMode || SecretVaultManager.shared.shouldHide(contact.peer.id, accountPeerId: accountPeerId) {
                 continue
             }
+            #endif
             result.append(.ContactEntry(ChatListNodeEntry.ContactEntryData(
                 presentationData: state.presentationData,
                 peer: contact.peer,
@@ -714,6 +731,7 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             continue loop
         }
 
+        #if !SG_LITE
         // MARK: - Secret Vault. Hide vaulted chats from EVERY non-vault view (the All-chats
         // list AND custom folders/filters); the vault screen (fenixVaultMode) inverts this to
         // show ONLY vaulted chats. SG: Secret Vault — keyed by account (audit #19 / #47).
@@ -728,11 +746,17 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
                 continue loop
             }
         }
+        #endif
 
         // MARK: Swiftgram — Foreign User Block (hide 1:1 chats whose phone country code differs from your own)
         // Never apply inside the vault view (fenixVaultMode): the user explicitly vaulted these chats and must
         // be able to reach a vaulted foreign contact there, otherwise it becomes permanently inaccessible.
-        if isMainTab && !state.fenixVaultMode && SGSimpleSettings.shared.blockForeignUsers {
+        #if SG_LITE
+        let sgForeignUserBlockApplies = isMainTab && SGSimpleSettings.shared.blockForeignUsers
+        #else
+        let sgForeignUserBlockApplies = isMainTab && !state.fenixVaultMode && SGSimpleSettings.shared.blockForeignUsers
+        #endif
+        if sgForeignUserBlockApplies {
             if case let .user(user) = entry.renderedPeer.peer, user.botInfo == nil {
                 let userId = user.id.id._internalGetInt64Value()
                 let isServiceAccount = user.id.isReplies || userId == 777000 || userId == 333000 || user.id == accountPeerId
@@ -771,12 +795,14 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
         if case .community = entry.renderedPeer.peer {
             sgCommunityLinkedPeerIds = updatedMessages.map { $0.id.peerId }.filter { $0 != peerId }
         }
+        #if !SG_LITE
         if !state.fenixVaultMode, sgCommunityLinkedPeerIds.contains(where: { SecretVaultManager.shared.shouldHide($0, accountPeerId: accountPeerId) }) {
             // The vault hides a chat's activity from every non-vault list; the community row keeps its title
             // and avatar (the community itself is not vaulted) but loses the borrowed preview and badge.
             updatedMessages = []
             updatedCombinedReadState = nil
         }
+        #endif
 
         var draftState: ChatListItemContent.DraftState?
         if let draft = entry.draft {
@@ -794,14 +820,14 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
         
         // SG: Chat Lock — a locked chat's row carries no draft, typing or topic previews (ChatListItem redacts the text).
         // A collapsed community's row is tested against the linked peer whose message it shows as well (see above).
-        var sgLocked = false
+        var sgRedacted = false
         if case .chatList = chatListLocation {
-            var sgLockSourcePeerIds = sgCommunityLinkedPeerIds
+            var sgRedactionSourcePeerIds = sgCommunityLinkedPeerIds
             if let peerId {
-                sgLockSourcePeerIds.append(peerId)
+                sgRedactionSourcePeerIds.append(peerId)
             }
-            if sgLockSourcePeerIds.contains(where: { ChatLockSession.shared.isProtected(peerId: $0, accountPeerId: accountPeerId) }) {
-                sgLocked = true
+            if sgRowIsRedacted(sourcePeerIds: sgRedactionSourcePeerIds, accountPeerId: accountPeerId) {
+                sgRedacted = true
                 draftState = nil
                 inputActivities = nil
             }
@@ -837,7 +863,7 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             readState: updatedCombinedReadState,
             isRemovedFromTotalUnreadCount: entry.isMuted,
             draftState: draftState,
-            mediaDraftContentType: sgLocked ? nil : entry.mediaDraftContentType, // SG: Chat Lock
+            mediaDraftContentType: sgRedacted ? nil : entry.mediaDraftContentType, // SG: Chat Lock
             peer: entry.renderedPeer,
             threadInfo: threadInfo,
             presence: entry.presence,
@@ -852,8 +878,8 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             hasFailedMessages: entry.hasFailed,
             isContact: entry.isContact,
             autoremoveTimeout: entry.autoremoveTimeout,
-            forumTopicData: sgLocked ? nil : entry.forumTopicData, // SG: Chat Lock
-            topForumTopicItems: sgLocked ? [] : entry.topForumTopicItems, // SG: Chat Lock
+            forumTopicData: sgRedacted ? nil : entry.forumTopicData, // SG: Chat Lock
+            topForumTopicItems: sgRedacted ? [] : entry.topForumTopicItems, // SG: Chat Lock
             revealed: threadId == 1 && (state.hiddenItemShouldBeTemporaryRevealed || state.editing),
             storyState: entry.renderedPeer.peerId == accountPeerId ? nil : entry.storyStats.flatMap { stats -> ChatListNodeState.StoryState in
                 return ChatListNodeState.StoryState(
@@ -863,7 +889,7 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
             },
             requiresPremiumForMessaging: entry.isPremiumRequiredToMessage,
             displayAsTopicList: entry.displayAsTopicList,
-            sgIsChatLocked: sgLocked // SG: Chat Lock
+            sgIsRedacted: sgRedacted // SG: Chat Lock
         ))
         
         if let threadInfo, threadInfo.isHidden {
@@ -1027,12 +1053,24 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
                 if let archiveStoryState = state.archiveStoryState {
                     mappedStoryState = archiveStoryState
                 }
+                #if SG_LITE
+                let sgArchivePeers = groupReference.items
+                #else
+                let sgArchivePeers = groupReference.items.filter { !SecretVaultManager.shared.shouldHide($0.peer.peerId, accountPeerId: accountPeerId) } // SG: Secret Vault — audit #8: the Archive row never names a vault chat
+                #endif
+                #if SG_LITE
+                let sgArchiveMessage = groupReference.topMessage
+                #else
+                // SG: Chat Lock / Secret Vault — the archive row lists chat names instead of a locked or vault chat's last
+                // message (a lite build has neither, docs/lite.md).
+                let sgArchiveMessage = groupReference.topMessage.flatMap { ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: accountPeerId) ? nil : $0 }
+                #endif
                 result.append(.GroupReferenceEntry(ChatListNodeEntry.GroupReferenceEntryData(
                     index: .chatList(EngineChatList.Item.Index.ChatList(pinningIndex: pinningIndex, messageIndex: messageIndex)),
                     presentationData: state.presentationData,
                     groupId: groupReference.id,
-                    peers: groupReference.items.filter { !SecretVaultManager.shared.shouldHide($0.peer.peerId, accountPeerId: accountPeerId) }, // SG: Secret Vault — audit #8: the Archive row never names a vault chat
-                    message: groupReference.topMessage.flatMap { ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: accountPeerId) ? nil : $0 }, // SG: Chat Lock / Secret Vault — the archive row lists chat names instead of a locked or vault chat's last message
+                    peers: sgArchivePeers,
+                    message: sgArchiveMessage, // SG: Chat Lock / Secret Vault
                     editing: state.editing,
                     unreadCount: groupReference.unreadCount,
                     revealed: state.hiddenItemShouldBeTemporaryRevealed,
@@ -1071,10 +1109,12 @@ func chatListNodeEntriesForView(view: EngineChatList, state: ChatListNodeState, 
                 
                 index = 0
                 for topPeer in topPeers {
+                    #if !SG_LITE
                     // Secret Vault: hide vaulted peers from the picker's frequently-contacted row.
                     if SecretVaultManager.shared.shouldHide(topPeer.id, accountPeerId: accountPeerId) { // SG: Secret Vault — keyed (#19)
                         continue
                     }
+                    #endif
                     result.append(.TopPeer(index: index, peer: topPeer))
                     index += 1
                 }

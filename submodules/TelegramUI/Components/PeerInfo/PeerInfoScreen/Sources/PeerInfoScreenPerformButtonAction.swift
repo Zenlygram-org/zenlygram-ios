@@ -3,8 +3,10 @@ import UIKit
 import Display
 import AccountContext
 import SGSimpleSettings
+#if !SG_LITE
 import SGChatLock
 import SGChatLockFlows
+#endif
 import SGSettingsUI
 import SwiftSignalKit
 import TelegramCore
@@ -879,10 +881,12 @@ extension PeerInfoScreenNode {
                         })))
                     }
 
-                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5)
+                    #if !SG_LITE
+                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5; none in a lite build)
                     if let sgChatLockItem = strongSelf.sgChatLockContextMenuItem(data: data) {
                         items.append(sgChatLockItem)
                     }
+                    #endif
 
                     if strongSelf.peerId.namespace == Namespaces.Peer.CloudUser && user.botInfo == nil && !user.flags.contains(.isSupport) {
                         if data.isContact {
@@ -1133,10 +1137,12 @@ extension PeerInfoScreenNode {
                         })))
                     }
 
-                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5)
+                    #if !SG_LITE
+                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5; none in a lite build)
                     if let sgChatLockItem = strongSelf.sgChatLockContextMenuItem(data: data) {
                         items.append(sgChatLockItem)
                     }
+                    #endif
                     
                     switch channel.info {
                     case .broadcast:
@@ -1322,10 +1328,12 @@ extension PeerInfoScreenNode {
                         })))
                     }
 
-                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5)
+                    #if !SG_LITE
+                    // MARK: Zenlygram — Chat Lock: "Lock Chat" / "Chat Lock…" (wf14-chatlock spec §5; none in a lite build)
                     if let sgChatLockItem = strongSelf.sgChatLockContextMenuItem(data: data) {
                         items.append(sgChatLockItem)
                     }
+                    #endif
                     
                     if case .Member = group.membership, !headerButtons.contains(.leave) {
                         if !items.isEmpty {
@@ -1387,7 +1395,8 @@ extension PeerInfoScreenNode {
     }
 }
 
-// MARK: Zenlygram — Chat Lock: the profile "…" item (wf14-chatlock spec §5)
+#if !SG_LITE
+// MARK: Zenlygram — Chat Lock: the profile "…" item (wf14-chatlock spec §5). A lite build has no Chat Lock (docs/lite.md).
 private extension PeerInfoScreenNode {
     /// "Lock Chat" (→ the guided `SGChatLockFlows.lockChat`: explainer, CREATE gate, the master's PIN screen
     /// first when none exists, then this chat's) while the chat is unlocked; "Chat Lock…" (→ the per-chat
@@ -1411,13 +1420,17 @@ private extension PeerInfoScreenNode {
             }
             if isLocked {
                 let detail = sgChatLockPeerController(context: context, peerId: peerId)
+                #if SG_LITE
+                controller.push(detail)
+                #else
                 if ChatLockSession.shared.isVaultHidden(peerId: peerId, accountPeerId: context.account.peerId) {
                     // Offered only while the vault is open: pushed through the gate, so the screen is evicted
                     // together with the vault list when the vault closes.
-                    self.sgChatLockPushProtected(detail, peerId: peerId, from: controller)
+                    self.sgPushProtected(detail, peerId: peerId, from: controller)
                 } else {
                     controller.push(detail)
                 }
+                #endif
             } else {
                 let title = self.data?.peer?.displayTitle(strings: self.presentationData.strings, displayOrder: self.presentationData.nameDisplayOrder)
                 SGChatLockFlows.lockChat(peerId: peerId, title: title, context: context, host: SGChatLockHost(controller: controller), completion: { [weak controller] outcome in
@@ -1435,3 +1448,4 @@ private extension PeerInfoScreenNode {
         }))
     }
 }
+#endif

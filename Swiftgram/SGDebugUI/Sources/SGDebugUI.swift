@@ -24,8 +24,12 @@ import SGLogging
 import SGIAP
 import SGPayWall
 #endif
+// Zenlygram — the app-update QA override; a lite build has no app-update policy, so no override either
+// (docs/lite.md; Swiftgram/SGAppUpdate/debug_override.bzl never defines SG_APP_UPDATE_DEBUG_OVERRIDE there).
+#if !SG_LITE
 import SGEntitlement
 import SGAppUpdateUI
+#endif
 import OverlayStatusController
 #if DEBUG
 import FLEX

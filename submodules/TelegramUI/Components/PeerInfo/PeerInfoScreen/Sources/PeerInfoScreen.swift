@@ -6,7 +6,9 @@ import SGDebugUI
 import SGSimpleSettings
 import SGSettingsUI
 import SGStrings
+#if !SG_LITE
 import SGChatLock // SG: Chat Lock
+#endif
 import CountrySelectionUI
 import Foundation
 import UIKit
@@ -3626,7 +3628,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         } else {
             statsController = channelStatsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: peer.id, section: section, boostStatus: boostStatus)
         }
-        self.sgChatLockPushProtected(statsController, peerId: peer.id, from: controller) // SG: Chat Lock
+        self.sgPushProtected(statsController, peerId: peer.id, from: controller) // SG: Chat Lock
     }
     
     // SG: Chat Lock — a locked group / channel's PeerInfo opened without an unlock grant (t.me/<chat>?profile,
@@ -3645,10 +3647,15 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
     // turns the pending vault grant into a held one, so the pushed screen keeps the vault open while it is on
     // screen, and the vault close (resign / background / inactivity / vault off) evicts it together with the
     // vault list and the vault chats (it is an interactive gate of a vault-hidden key).
-    func sgChatLockPushProtected(_ pushedController: ViewController, peerId: EnginePeer.Id, from host: ViewController?) {
+    // A lite build has neither Chat Lock nor a Secret Vault (docs/lite.md): every such screen is pushed as Telegram
+    // pushes it.
+    func sgPushProtected(_ pushedController: ViewController, peerId: EnginePeer.Id, from host: ViewController?) {
         guard let host else {
             return
         }
+        #if SG_LITE
+        host.push(pushedController)
+        #else
         let accountPeerId = self.context.account.peerId
         let session = ChatLockSession.shared
         let push: () -> Void = { [weak host] in
@@ -3672,6 +3679,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 }
             })
         }
+        #endif
     }
     
     func openBoost() {
@@ -3685,7 +3693,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                     self.boostStatus = boostStatus
                 }
             })
-            self.sgChatLockPushProtected(boostsController, peerId: self.peerId, from: controller) // SG: Chat Lock
+            self.sgPushProtected(boostsController, peerId: self.peerId, from: controller) // SG: Chat Lock
         } else {
             let _ = combineLatest(
                 queue: Queue.mainQueue(),
@@ -4120,7 +4128,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         if self.peerId == self.context.account.peerId {
             controller.push(UserAppearanceScreen(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData))
         } else if case .channel = self.data?.peer {
-            self.sgChatLockPushProtected(ChannelAppearanceScreen(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId, boostStatus: self.boostStatus), peerId: self.peerId, from: controller) // SG: Chat Lock — boost button → stats
+            self.sgPushProtected(ChannelAppearanceScreen(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId, boostStatus: self.boostStatus), peerId: self.peerId, from: controller) // SG: Chat Lock — boost button → stats
         }
     }
     
@@ -4267,14 +4275,14 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         }
         let controller = channelStatsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId, section: .monetization, existingRevenueContext: revenueContext, boostStatus: nil)
         
-        self.sgChatLockPushProtected(controller, peerId: self.peerId, from: self.controller) // SG: Chat Lock
+        self.sgPushProtected(controller, peerId: self.peerId, from: self.controller) // SG: Chat Lock
     }
     
     private func editingOpenStars() {
         guard let revenueContext = self.data?.starsRevenueStatsContext else {
             return
         }
-        self.sgChatLockPushProtected(self.context.sharedContext.makeStarsStatisticsScreen(context: self.context, peerId: self.peerId, revenueContext: revenueContext), peerId: self.peerId, from: self.controller) // SG: Chat Lock — paid-media previews
+        self.sgPushProtected(self.context.sharedContext.makeStarsStatisticsScreen(context: self.context, peerId: self.peerId, revenueContext: revenueContext), peerId: self.peerId, from: self.controller) // SG: Chat Lock — paid-media previews
     }
     
     private func editingOpenReactionsSetup() {
@@ -4288,7 +4296,7 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 guard let self else {
                     return
                 }
-                self.sgChatLockPushProtected(PeerAllowedReactionsScreen(context: self.context, peerId: peer.id, initialContent: content), peerId: peer.id, from: self.controller) // SG: Chat Lock — boost button → stats
+                self.sgPushProtected(PeerAllowedReactionsScreen(context: self.context, peerId: peer.id, initialContent: content), peerId: peer.id, from: self.controller) // SG: Chat Lock — boost button → stats
             })
         } else {
             self.controller?.push(peerAllowedReactionListController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: peer.id))
@@ -4392,12 +4400,12 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
         }
         switch section {
         case .members:
-            self.sgChatLockPushProtected(channelMembersController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
+            self.sgPushProtected(channelMembersController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
         case .admins:
             if case .legacyGroup = peer {
-                self.sgChatLockPushProtected(channelAdminsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
+                self.sgPushProtected(channelAdminsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
             } else if case .channel = peer {
-                self.sgChatLockPushProtected(channelAdminsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
+                self.sgPushProtected(channelAdminsController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId), peerId: self.peerId, from: self.controller) // SG: Chat Lock
             }
         case .banned:
             self.controller?.push(channelBlacklistController(context: self.context, updatedPresentationData: self.controller?.updatedPresentationData, peerId: self.peerId))

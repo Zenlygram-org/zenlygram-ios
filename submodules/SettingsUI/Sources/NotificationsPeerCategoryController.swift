@@ -18,7 +18,9 @@ import TelegramStringFormatting
 import ItemListPeerItem
 import ItemListPeerActionItem
 import NotificationPeerExceptionController
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 private extension EnginePeer.NotificationSettings.MuteState {
     var timeInterval: Int32? {
@@ -918,7 +920,7 @@ public func notificationsPeerCategoryController(context: AccountContext, categor
                 actionSheet?.dismissAnimated()
                 
                 // SG: Secret Vault — #23: "Delete All" never removes a vault chat's exception (its vault mute).
-                let values = stateValue.with { $0.mode.settings.values }.filter { !sgVaultHidesNotificationException(context: context, peerId: $0.peer.id) }
+                let values = stateValue.with { $0.mode.settings.values }.filter { !sgHidesNotificationException(context: context, peerId: $0.peer.id) }
                 
                 if case .stories = mode.mode {
                     let _ = (context.engine.peers.ensurePeersAreLocallyAvailable(peers: values.map { $0.peer })
@@ -1040,7 +1042,7 @@ public func notificationsPeerCategoryController(context: AccountContext, categor
     
     // SG: Secret Vault — audit #23: this screen's Exceptions section (and its "Delete All" / Edit buttons, and
     // the stories "top chats") leaves out vault chats; re-filtered whenever the vault changes.
-    let signal = combineLatest(context.sharedContext.presentationData, context.engine.peers.notificationSoundList(), sharedData, preferences, statePromise.get(), automaticData, SecretVaultManager.shared.changes())
+    let signal = combineLatest(context.sharedContext.presentationData, context.engine.peers.notificationSoundList(), sharedData, preferences, statePromise.get(), automaticData, sgNotificationExceptionFilterChanges())
     |> map { presentationData, notificationSoundList, sharedData, view, state, automaticData, _ -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let viewSettings: GlobalNotificationSettingsSet
         if let settings = view?.get(GlobalNotificationSettings.self) {
@@ -1049,8 +1051,8 @@ public func notificationsPeerCategoryController(context: AccountContext, categor
             viewSettings = GlobalNotificationSettingsSet.defaultSettings
         }
         
-        let visibleState = state.withUpdatedMode(sgVaultVisibleNotificationExceptions(state.mode, context: context))
-        let visibleAutomaticTopPeers = automaticData.0.filter { !sgVaultHidesNotificationException(context: context, peerId: $0.id) }
+        let visibleState = state.withUpdatedMode(sgVisibleNotificationExceptions(state.mode, context: context))
+        let visibleAutomaticTopPeers = automaticData.0.filter { !sgHidesNotificationException(context: context, peerId: $0.id) }
         let entries = notificationsPeerCategoryEntries(category: category, globalSettings: viewSettings, state: visibleState, presentationData: presentationData, notificationSoundList: notificationSoundList, automaticTopPeers: visibleAutomaticTopPeers, automaticNotificationSettings: automaticData.1)
         
         var index = 0

@@ -133,7 +133,11 @@ func messageContentToUpload(accountPeerId: PeerId, network: Network, postbox: Po
 }
 
 func messageContentToUpload(accountPeerId: PeerId, network: Network, postbox: Postbox, auxiliaryMethods: AccountAuxiliaryMethods, transformOutgoingMessageMedia: TransformOutgoingMessageMedia?, messageMediaPreuploadManager: MessageMediaPreuploadManager, revalidationContext: MediaReferenceRevalidationContext, forceReupload: Bool, isGrouped: Bool, passFetchProgress: Bool, forceNoBigParts: Bool, peerId: PeerId, messageId: MessageId?, attributes: [MessageAttribute], text: String, media: [Media], mediaReference: AnyMediaReference? = nil) -> MessageContentToUpload {
-    // SG: recording-scoped upload gate — see OutgoingLocalFileUploadGate.
+    // SG: recording-scoped upload gate — see OutgoingLocalFileUploadGate. A lite build has no call recording
+    // (docs/lite.md) and no gate: every upload goes through as in Telegram.
+    #if SG_LITE
+    return messageContentToUploadUnchecked(accountPeerId: accountPeerId, network: network, postbox: postbox, auxiliaryMethods: auxiliaryMethods, transformOutgoingMessageMedia: transformOutgoingMessageMedia, messageMediaPreuploadManager: messageMediaPreuploadManager, revalidationContext: revalidationContext, forceReupload: forceReupload, isGrouped: isGrouped, passFetchProgress: passFetchProgress, forceNoBigParts: forceNoBigParts, peerId: peerId, messageId: messageId, attributes: attributes, text: text, media: media, mediaReference: mediaReference)
+    #else
     switch OutgoingLocalFileUploadGate.governance(accountPeerId: accountPeerId, peerId: peerId, postbox: postbox, messageId: messageId, attributes: attributes, media: media) {
     case .notGoverned:
         return messageContentToUploadUnchecked(accountPeerId: accountPeerId, network: network, postbox: postbox, auxiliaryMethods: auxiliaryMethods, transformOutgoingMessageMedia: transformOutgoingMessageMedia, messageMediaPreuploadManager: messageMediaPreuploadManager, revalidationContext: revalidationContext, forceReupload: forceReupload, isGrouped: isGrouped, passFetchProgress: passFetchProgress, forceNoBigParts: forceNoBigParts, peerId: peerId, messageId: messageId, attributes: attributes, text: text, media: media, mediaReference: mediaReference)
@@ -161,6 +165,7 @@ func messageContentToUpload(accountPeerId: PeerId, network: Network, postbox: Po
             })
         }, .media)
     }
+    #endif
 }
 
 private func messageContentToUploadUnchecked(accountPeerId: PeerId, network: Network, postbox: Postbox, auxiliaryMethods: AccountAuxiliaryMethods, transformOutgoingMessageMedia: TransformOutgoingMessageMedia?, messageMediaPreuploadManager: MessageMediaPreuploadManager, revalidationContext: MediaReferenceRevalidationContext, forceReupload: Bool, isGrouped: Bool, passFetchProgress: Bool, forceNoBigParts: Bool, peerId: PeerId, messageId: MessageId?, attributes: [MessageAttribute], text: String, media: [Media], mediaReference: AnyMediaReference? = nil) -> MessageContentToUpload {

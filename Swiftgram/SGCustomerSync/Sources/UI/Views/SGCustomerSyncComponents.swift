@@ -188,7 +188,14 @@ struct SGCustomerAlert {
     /// is optional), and — with no binding on this device — that the withdrawal cannot be sent from here. "Delete
     /// instead" opens the deletion and withdraws nothing. `textKey` is the caller's `sgWithdrawConfirmTextKey(...)`: in
     /// a build that cannot sell through the App Store the text says that the account link stays, without naming a
-    /// subscription it does not have (the only text a build without SG_PAYMENTS has).
+    /// subscription it does not have (the only text a build without SG_PAYMENTS has). A lite build has no Tasks
+    /// (docs/lite.md, "Tasks"): its confirmation takes no unsent changes and has neither line nor their keys.
+    #if SG_LITE
+    static func withdrawConfirmation(lang: String, isLinked: Bool, textKey: String = sgWithdrawConfirmTextKey(true), withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
+        let c = SGCustomerCaptions(lang)
+        return SGCustomerAlert.withdrawConfirmation(captions: c, parts: [c(textKey)], isLinked: isLinked, withdraw: withdraw, deleteInstead: deleteInstead)
+    }
+    #else
     static func withdrawConfirmation(lang: String, unsentChanges: Int?, isLinked: Bool, textKey: String = sgWithdrawConfirmTextKey(true), withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
         let c = SGCustomerCaptions(lang)
         var parts = [c(textKey)]
@@ -208,6 +215,14 @@ struct SGCustomerAlert {
         } else {
             parts.append(c("DataConsent.Withdraw.Confirm.UnsentUnknown"))
         }
+        return SGCustomerAlert.withdrawConfirmation(captions: c, parts: parts, isLinked: isLinked, withdraw: withdraw, deleteInstead: deleteInstead)
+    }
+    #endif
+
+    /// What follows the text (and, outside a lite build, the unsent Tasks changes) in both builds: that the app keeps
+    /// working, the not-deliverable sentence and the actions.
+    private static func withdrawConfirmation(captions c: SGCustomerCaptions, parts: [String], isLinked: Bool, withdraw: @escaping () -> Void, deleteInstead: (() -> Void)?) -> SGCustomerAlert {
+        var parts = parts
         parts.append(c("DataConsent.Withdraw.Optional"))
         if !isLinked {
             parts.append(c("DataConsent.Withdraw.PendingUpload"))

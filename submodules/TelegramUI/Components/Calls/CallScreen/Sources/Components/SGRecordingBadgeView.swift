@@ -9,7 +9,10 @@
 // persistent notice above the button row, which is the surface that survives the controls being
 // hidden. The minimised call bar carries the marker app-wide, and CallKit carries it on the lock
 // screen. Together those are every surface this app is able to draw on.
+//
+// A lite build (`SG_LITE`, docs/lite.md) has no call recording: none of this file is compiled.
 
+#if !SG_LITE
 import Foundation
 import UIKit
 import Display
@@ -87,3 +90,5 @@ final class SGRecordingBadgeView: UIView {
         return size
     }
 }
+
+#endif

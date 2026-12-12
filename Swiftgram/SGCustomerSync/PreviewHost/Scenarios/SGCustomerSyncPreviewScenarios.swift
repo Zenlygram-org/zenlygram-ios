@@ -108,9 +108,16 @@ extension SGCustomerSyncPreviewScenario {
             SGCustomerSyncPreviewScenario.log("decline")
         }
         model.actions.withdraw = {
-            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, isLinked: true, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
+            let textKey = sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell)
+            let withdraw: () -> Void = {
                 SGCustomerSyncPreviewScenario.log("withdraw")
-            }, deleteInstead: nil))
+            }
+            // A lite build's confirmation has no unsent Tasks changes (docs/lite.md, "Tasks").
+            #if SG_LITE
+            present(SGCustomerAlert.withdrawConfirmation(lang: lang, isLinked: true, textKey: textKey, withdraw: withdraw, deleteInstead: nil))
+            #else
+            present(SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: 2, isLinked: true, textKey: textKey, withdraw: withdraw, deleteInstead: nil))
+            #endif
         }
         model.actions.retryWithdrawal = {
             SGCustomerSyncPreviewScenario.log("retry")
@@ -204,11 +211,19 @@ extension SGCustomerSyncPreviewScenario {
         guard let withdrawal = self.withdrawal else {
             return nil
         }
-        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, isLinked: withdrawal.linked, textKey: sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell), withdraw: {
+        let textKey = sgWithdrawConfirmTextKey(!SGCustomerSyncPreviewScenario.rendersBuildThatCannotSell)
+        let withdraw: () -> Void = {
             SGCustomerSyncPreviewScenario.log("withdraw")
-        }, deleteInstead: {
+        }
+        let deleteInstead: () -> Void = {
             SGCustomerSyncPreviewScenario.log("delete instead")
-        })
+        }
+        // A lite build's confirmation has no unsent Tasks changes (docs/lite.md, "Tasks").
+        #if SG_LITE
+        return SGCustomerAlert.withdrawConfirmation(lang: lang, isLinked: withdrawal.linked, textKey: textKey, withdraw: withdraw, deleteInstead: deleteInstead)
+        #else
+        return SGCustomerAlert.withdrawConfirmation(lang: lang, unsentChanges: withdrawal.unsent, isLinked: withdrawal.linked, textKey: textKey, withdraw: withdraw, deleteInstead: deleteInstead)
+        #endif
     }
 
     // MARK: Deletion and My data

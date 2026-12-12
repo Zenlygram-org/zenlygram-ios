@@ -1,5 +1,7 @@
+#if !SG_LITE
 import SGSecretVault
 import SGChatLock
+#endif
 import Foundation
 import UIKit
 import Display
@@ -310,11 +312,14 @@ public struct ChatListNodeState: Equatable {
     public var selectedPeerMap: [EnginePeer.Id: EnginePeer]
     public var selectedThreadIds: Set<Int64>
     public var archiveStoryState: StoryState?
+    #if !SG_LITE
     // Secret Vault: when true this list shows ONLY vaulted chats (the vault screen);
-    // the main list keeps it false and hides vaulted chats instead.
+    // the main list keeps it false and hides vaulted chats instead. A lite build has no Secret Vault (docs/lite.md).
     public var fenixVaultMode: Bool = false
-    // Bumped to force an entries rebuild when the vaulted set changes.
-    public var fenixVaultRevision: Int = 0
+    #endif
+    // Bumped to force an entries rebuild when what the SG filters hide changes (Chat Lock's locked chats, the
+    // Secret Vault's set).
+    public var fenixFilterRevision: Int = 0
 
     public init(
         presentationData: ChatListPresentationData,
@@ -391,10 +396,12 @@ public struct ChatListNodeState: Equatable {
         if lhs.archiveStoryState != rhs.archiveStoryState {
             return false
         }
+        #if !SG_LITE
         if lhs.fenixVaultMode != rhs.fenixVaultMode {
             return false
         }
-        if lhs.fenixVaultRevision != rhs.fenixVaultRevision {
+        #endif
+        if lhs.fenixFilterRevision != rhs.fenixFilterRevision {
             return false
         }
         return true
@@ -1352,8 +1359,10 @@ public final class ChatListNode: ListViewImpl {
     // locations, so seeding/refreshing the promise there would only re-subscribe the whole forum view on
     // every `.fenixSecretVaultChanged` for nothing. (The inline forum still needs `state.fenixVaultMode`;
     // see the note on `initialState.fenixVaultMode` below.)
+    #if !SG_LITE
     private let fenixVaultViewFiltering: Bool
     private let fenixVaultPeerIdsPromise = ValuePromise<Set<EnginePeer.Id>?>(nil, ignoreRepeated: true)
+    #endif
     private var activityStatusesDisposable: Disposable?
     
     private let scrollToTopOptionPromise = Promise<ChatListGlobalScrollOption>(.none)
@@ -1411,8 +1420,12 @@ public final class ChatListNode: ListViewImpl {
     private var pollFilterUpdatesDisposable: Disposable?
     private var chatFilterUpdatesDisposable: Disposable?
     private var updateIsMainTabDisposable: Disposable?
+    #if !SG_LITE
     private var sgChatLockObserver: NSObjectProtocol? // SG: Chat Lock
+    #endif
+    #if !SG_LITE
     private var sgSecretVaultObserver: NSObjectProtocol? // SG: Secret Vault
+    #endif
     
     public var scrollHeightTopInset: CGFloat {
         didSet {
@@ -1428,7 +1441,7 @@ public final class ChatListNode: ListViewImpl {
     
     public var synchronousDrawingWhenNotAnimated: Bool = false
     
-    public init(context: AccountContext, location: ChatListControllerLocation, chatListFilter: ChatListFilter? = nil, previewing: Bool, fillPreloadItems: Bool, mode: ChatListNodeMode, isPeerEnabled: ((EnginePeer) -> Bool)? = nil, theme: PresentationTheme, fontSize: PresentationFontSize, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameSortOrder: PresentationPersonNameOrder, nameDisplayOrder: PresentationPersonNameOrder, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, disableAnimations: Bool, isInlineMode: Bool, autoSetReady: Bool, isMainTab: Bool?, fenixVaultMode: Bool = false) { // SG: Secret Vault — audit #31
+    public init(context: AccountContext, location: ChatListControllerLocation, chatListFilter: ChatListFilter? = nil, previewing: Bool, fillPreloadItems: Bool, mode: ChatListNodeMode, isPeerEnabled: ((EnginePeer) -> Bool)? = nil, theme: PresentationTheme, fontSize: PresentationFontSize, strings: PresentationStrings, dateTimeFormat: PresentationDateTimeFormat, nameSortOrder: PresentationPersonNameOrder, nameDisplayOrder: PresentationPersonNameOrder, animationCache: AnimationCache, animationRenderer: MultiAnimationRenderer, disableAnimations: Bool, isInlineMode: Bool, autoSetReady: Bool, isMainTab: Bool?, fenixScopedList: Bool = false) { // SG: Secret Vault — audit #31: `fenixScopedList` is the vault screen's list (a lite build has no Secret Vault and ignores it, docs/lite.md)
         self.context = context
         self.location = location
         self.chatListFilter = chatListFilter
@@ -1438,13 +1451,16 @@ public final class ChatListNode: ListViewImpl {
         self.animationCache = animationCache
         self.animationRenderer = animationRenderer
         self.autoSetReady = autoSetReady
+        #if !SG_LITE
         // SG: Secret Vault — audit #31: a `.forum` / `.savedMessagesChats` list never uses the view-level
         // vault predicate, even when it was opened from inside the vault with the same controller.
+        let fenixVaultMode = fenixScopedList
         if case .chatList = location {
             self.fenixVaultViewFiltering = fenixVaultMode
         } else {
             self.fenixVaultViewFiltering = false
         }
+        #endif
         
         if let isMainTab {
             self.isMainTab.set(isMainTab)
@@ -1455,12 +1471,16 @@ public final class ChatListNode: ListViewImpl {
             isSelecting = true
         }
         
+        #if SG_LITE
+        let initialState = ChatListNodeState(presentationData: ChatListPresentationData(theme: theme, fontSize: fontSize, strings: strings, dateTimeFormat: dateTimeFormat, nameSortOrder: nameSortOrder, nameDisplayOrder: nameDisplayOrder, disableAnimations: disableAnimations), editing: isSelecting, peerIdWithRevealedOptions: nil, selectedPeerIds: Set(), foundPeers: [], selectedPeerMap: [:], selectedAdditionalCategoryIds: Set(), peerInputActivities: nil, pendingRemovalItemIds: Set(), pendingClearHistoryPeerIds: Set(), hiddenItemShouldBeTemporaryRevealed: false, hiddenPsaPeerId: nil, selectedThreadIds: Set(), archiveStoryState: nil)
+        #else
         var initialState = ChatListNodeState(presentationData: ChatListPresentationData(theme: theme, fontSize: fontSize, strings: strings, dateTimeFormat: dateTimeFormat, nameSortOrder: nameSortOrder, nameDisplayOrder: nameDisplayOrder, disableAnimations: disableAnimations), editing: isSelecting, peerIdWithRevealedOptions: nil, selectedPeerIds: Set(), foundPeers: [], selectedPeerMap: [:], selectedAdditionalCategoryIds: Set(), peerInputActivities: nil, pendingRemovalItemIds: Set(), pendingClearHistoryPeerIds: Set(), hiddenItemShouldBeTemporaryRevealed: false, hiddenPsaPeerId: nil, selectedThreadIds: Set(), archiveStoryState: nil)
         // SG: Secret Vault — audit #31: the very first frame is already filtered. This stays keyed on the raw
         // `fenixVaultMode` (NOT on `fenixVaultViewFiltering`): an inline forum opened from the vault needs
         // `state.fenixVaultMode == true`, because ChatListNodeEntries maps every topic row to the forum's own
         // peerId and would otherwise drop all of them through the `shouldHide` branch.
         initialState.fenixVaultMode = fenixVaultMode
+        #endif
         self.currentState = initialState
         self.statePromise = ValuePromise(self.currentState, ignoreRepeated: true)
         
@@ -1470,9 +1490,11 @@ public final class ChatListNode: ListViewImpl {
         
         super.init()
         
+        #if !SG_LITE
         // SG: Secret Vault — audit #31: seed the view-level vault predicate. nil means "not a vault list";
         // an empty set means "vault list, nothing readable" and must stay non-nil so the list fails closed.
         self.fenixVaultPeerIdsPromise.set(self.fenixVaultViewFiltering ? SecretVaultManager.shared.vaultedPeerIds(accountPeerId: context.account.peerId) : nil)
+        #endif
         
         if case .internal = context.sharedContext.applicationBindings.appBuildType {
             //self.useMainQueueTransactions = true
@@ -1980,6 +2002,16 @@ public final class ChatListNode: ListViewImpl {
             shouldLoadCanMessagePeer = false
         }
         
+        #if SG_LITE
+        let chatListViewUpdate = self.chatListLocation.get()
+        |> distinctUntilChanged
+        |> mapToSignal { listLocation -> Signal<(ChatListNodeViewUpdate, ChatListFilter?), NoError> in
+            return chatListViewForLocation(chatListLocation: location, location: listLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
+            |> map { update in
+                return (update, listLocation.filter)
+            }
+        }
+        #else
         // SG: Secret Vault — audit #31: re-request the view whenever the location OR the vaulted set changes,
         // so the postbox-level predicate (and with it paging) always matches the current vault.
         // `distinctUntilChanged` stays on the location alone — the vault set is the second trigger.
@@ -1995,11 +2027,12 @@ public final class ChatListNode: ListViewImpl {
             if fenixPreviousLocation.swap(listLocation) == listLocation, case let .scroll(index, _, _, _, filter) = listLocation {
                 effectiveLocation = .navigation(index: index, filter: filter)
             }
-            return chatListViewForLocation(chatListLocation: location, location: effectiveLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, fenixVaultPeerIds: fenixVaultPeerIds)
+            return chatListViewForLocation(chatListLocation: location, location: effectiveLocation, account: context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, fenixScopePeerIds: fenixVaultPeerIds)
             |> map { update in
                 return (update, effectiveLocation.filter)
             }
         }
+        #endif
         
         let previousState = Atomic<ChatListNodeState>(value: self.currentState)
         let previousView = Atomic<ChatListNodeView?>(value: nil)
@@ -3298,21 +3331,25 @@ public final class ChatListNode: ListViewImpl {
         self.pollFilterUpdates()
         self.resetFilter()
         
-        // SG: Chat Lock — re-lay out every row when a chat is locked or unlocked (row redaction)
+        #if !SG_LITE
+        // SG: Chat Lock — re-lay out every row when a chat is locked or unlocked (row redaction). A lite build has no
+        // Chat Lock (docs/lite.md).
         self.sgChatLockObserver = NotificationCenter.default.addObserver(forName: ChatPincodeManager.lockedPeersDidChangeNotification, object: nil, queue: .main, using: { [weak self] _ in
             self?.updateState { state in
                 var state = state
-                state.fenixVaultRevision += 1
+                state.fenixFilterRevision += 1
                 return state
             }
         })
+        #endif
+        #if !SG_LITE
         // SG: Secret Vault — every list (each folder tab, pickers), not only the controller's current one, re-filters
         // when the vault changes, including the global change posted once an unreadable vault state becomes readable
         // (until then the lists fail closed and hide every chat).
         self.sgSecretVaultObserver = NotificationCenter.default.addObserver(forName: .fenixSecretVaultChanged, object: nil, queue: .main, using: { [weak self] _ in
             self?.updateState { state in
                 var state = state
-                state.fenixVaultRevision += 1
+                state.fenixFilterRevision += 1
                 return state
             }
             // SG: Secret Vault — audit #31: the vault screen's view-level predicate must follow the vault too,
@@ -3321,6 +3358,7 @@ public final class ChatListNode: ListViewImpl {
                 self.fenixVaultPeerIdsPromise.set(SecretVaultManager.shared.vaultedPeerIds(accountPeerId: self.context.account.peerId))
             }
         })
+        #endif
         
         let selectionRecognizer = ChatHistoryListSelectionRecognizer(target: self, action: #selector(self.selectionPanGesture(_:)))
         selectionRecognizer.shouldBegin = { [weak self] in
@@ -3339,12 +3377,16 @@ public final class ChatListNode: ListViewImpl {
         self.pollFilterUpdatesDisposable?.dispose()
         self.chatFilterUpdatesDisposable?.dispose()
         self.updateIsMainTabDisposable?.dispose()
+        #if !SG_LITE
         if let sgChatLockObserver = self.sgChatLockObserver { // SG: Chat Lock
             NotificationCenter.default.removeObserver(sgChatLockObserver)
         }
+        #endif
+        #if !SG_LITE
         if let sgSecretVaultObserver = self.sgSecretVaultObserver { // SG: Secret Vault
             NotificationCenter.default.removeObserver(sgSecretVaultObserver)
         }
+        #endif
     }
     
     func updateFilter(_ filter: ChatListFilter?) {
@@ -3983,6 +4025,29 @@ public final class ChatListNode: ListViewImpl {
                     position = .later(than: nil)
                 }
                 let engine = self.context.engine
+                #if SG_LITE
+                let _ = (self.relativeUnreadChatListIndex(position: position)
+                |> mapToSignal { index -> Signal<(EngineChatList.Item.Index, EnginePeer)?, NoError> in
+                    if case let .chatList(index) = index {
+                        return engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: index.messageIndex.id.peerId))
+                        |> map { peer -> (EngineChatList.Item.Index, EnginePeer)? in
+                            return peer.flatMap { peer -> (EngineChatList.Item.Index, EnginePeer)? in
+                                (.chatList(index), peer)
+                            }
+                        }
+                    } else {
+                        return .single(nil)
+                    }
+                }
+                |> deliverOnMainQueue).startStandalone(next: { [weak self] indexAndPeer in
+                    guard let strongSelf = self, let (index, peer) = indexAndPeer else {
+                        return
+                    }
+                    let location: ChatListNodeLocation = .scroll(index: index, sourceIndex: strongSelf.currentlyVisibleLatestChatListIndex() ?? .chatList(.absoluteLowerBound), scrollPosition: .center(.top), animated: true, filter: strongSelf.chatListFilter)
+                    strongSelf.setChatListLocation(location)
+                    strongSelf.peerSelected?(peer, nil, false, false, nil)
+                })
+                #else
                 // SG: Secret Vault — audit #25: the unread lookup walks the whole chat list, so skip the chats this
                 // list does not show (vault chats in the main list, non-vault chats in the vault list) and continue in
                 // the same direction, a bounded number of times. The vault list asks for unfiltered unread chats: the
@@ -4035,6 +4100,7 @@ public final class ChatListNode: ListViewImpl {
                     strongSelf.setChatListLocation(location)
                     strongSelf.peerSelected?(peer, nil, false, false, nil)
                 })
+                #endif
             case .previous(unread: false), .next(unread: false):
                 var target: (EngineChatList.Item.Index, EnginePeer)? = nil
                 if let current = current, entryCount > 1 {
@@ -4088,6 +4154,21 @@ public final class ChatListNode: ListViewImpl {
                         shouldLoadCanMessagePeer = false
                     }
                     
+                    #if SG_LITE
+                    let _ = (chatListViewForLocation(chatListLocation: .chatList(groupId: groupId), location: .initial(count: 10, filter: filter), account: self.context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer)
+                    |> take(1)
+                    |> deliverOnMainQueue).startStandalone(next: { update in
+                        let items = update.list.items
+                        if items.count > index {
+                            // SG: count from the list's end (items are ascending, top chat last) so the index stays in
+                            // bounds — items[9 - index - 1] trapped on lists with fewer than 9 chats (Cmd+Option+1 read items[8]).
+                            let item = items[items.count - 1 - index]
+                            let location: ChatListNodeLocation = .scroll(index: item.index, sourceIndex: .chatList(.absoluteLowerBound), scrollPosition: .center(.top), animated: true, filter: filter)
+                            self.setChatListLocation(location)
+                            self.peerSelected?(EnginePeer(item.renderedPeer.peer!._asPeer()), nil, false, false, nil)
+                        }
+                    })
+                    #else
                     // SG: Secret Vault — count only the chats this list actually shows (hidden chats on the main
                     // list, only hidden chats on the vault screen), so Cmd+Option+N matches the visible rows and never
                     // opens a vaulted chat outside the vault.
@@ -4104,7 +4185,7 @@ public final class ChatListNode: ListViewImpl {
                     let fenixAccountPeerId = self.context.account.peerId
                     let fenixVaultedIds: Set<EnginePeer.Id>? = fenixVaultMode ? SecretVaultManager.shared.vaultedPeerIds(accountPeerId: fenixAccountPeerId) : nil
                     let fenixWindow = fenixVaultMode ? 10 : 10 + SecretVaultManager.shared.count(accountPeerId: fenixAccountPeerId)
-                    let _ = (chatListViewForLocation(chatListLocation: .chatList(groupId: groupId), location: .initial(count: fenixWindow, filter: filter), account: self.context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, fenixVaultPeerIds: fenixVaultedIds)
+                    let _ = (chatListViewForLocation(chatListLocation: .chatList(groupId: groupId), location: .initial(count: fenixWindow, filter: filter), account: self.context.account, shouldLoadCanMessagePeer: shouldLoadCanMessagePeer, fenixScopePeerIds: fenixVaultedIds)
                     |> take(1)
                     |> deliverOnMainQueue).startStandalone(next: { update in
                         let items = update.list.items.filter { item in
@@ -4123,6 +4204,7 @@ public final class ChatListNode: ListViewImpl {
                             self.peerSelected?(EnginePeer(item.renderedPeer.peer!._asPeer()), nil, false, false, nil)
                         }
                     })
+                    #endif
                 })
         }
     }

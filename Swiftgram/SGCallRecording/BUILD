@@ -4,6 +4,9 @@ load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl
 
 # MARK: Zenlygram — local call recording (audio only, 1:1 calls).
 #
+# A lite build (docs/lite.md) has no call recording and does not build this package: every dependent lists
+# SGCallRecording in `sg_unless_lite([...])`, and its tests run in a full build only.
+#
 # The Objective-C half exists for one class: a file-backed `TGDataItem` for `TGOggOpusWriter`.
 # Subclassing it from Swift would depend on how the importer renames `appendData:` / `data`, and a
 # rename would turn the override into a new method that nothing ever calls — i.e. a recording that

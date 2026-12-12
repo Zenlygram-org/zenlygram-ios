@@ -1,3 +1,6 @@
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) has no call recording and so no recordings to govern: none of
+// this file is compiled there, and `messageContentToUpload` uploads every message as Telegram does.
+#if !SG_LITE
 import Foundation
 import Postbox
 import SwiftSignalKit
@@ -231,3 +234,4 @@ public extension OutgoingLocalFileUploadGate {
         }
     }
 }
+#endif

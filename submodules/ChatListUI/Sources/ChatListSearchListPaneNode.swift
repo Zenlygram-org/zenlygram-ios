@@ -3,8 +3,10 @@ import UIKit
 import AsyncDisplayKit
 import Display
 import TelegramCore
+#if !SG_LITE
 import SGSecretVault
 import SGChatLock
+#endif
 import SGSimpleSettings
 import SwiftSignalKit
 import TelegramPresentationData
@@ -1688,9 +1690,11 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
     private var searchStateValue = ChatListSearchListPaneNodeState()
     private let searchStatePromise = ValuePromise<ChatListSearchListPaneNodeState>()
     private let searchContextsValue = Atomic<[Int: ChatListSearchMessagesContext]>(value: [:])
+    #if !SG_LITE
     // SG: Secret Vault — audit #88: brake for the automatic "near the bottom → load more" chain while the vault
     // search is paging a fan-out of per-chat searches. See fenixRequestAutoPage below.
     private var fenixVaultAutoPageArmed = true
+    #endif
     var searchCurrentMessages: [EngineMessage]?
     var currentEntries: [ChatListSearchEntry]?
 
@@ -2113,6 +2117,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             }
         }
 
+        #if !SG_LITE
         // SG: Secret Vault — audit #86 / #88: fold the vault fan-out's per-chat results into ONE date-ordered set.
         //
         // The vault search runs a separate messages.search per vaulted chat, so each result holds a single chat's
@@ -2182,6 +2187,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             messages.sort(by: { $0.index > $1.index })
             return [FoundRemoteMessages(messages: messages, readCounters: readCounters, threadsData: threadsData, totalCount: Int32(clamping: totalCount))]
         }
+        #endif
 
         var defaultFoundRemoteMessagesSignal: Signal<([FoundRemoteMessages], Bool), NoError> = .single(([FoundRemoteMessages(messages: [], readCounters: [:], threadsData: [:], totalCount: 0)], false))
         if key == .globalPosts, let data = context.currentAppConfiguration.with({ $0 }).data, let value = data["ios_load_empty_global_posts"] as? Double, value != 0.0 {
@@ -2209,9 +2215,11 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
         let communityId = self.communityId
         
         // SG: Chat Lock — message hits re-filter when the locked set changes; a locked forum's own search keeps
-        // its messages while the user has it unlocked (see ChatListSearchFenixScope.chatLockUnlockedPeer).
-        let sgChatLockUnlockedPeer = fenixScope.chatLockUnlockedPeer(location: location, accountPeerId: context.account.peerId)
+        // its messages while the user has it unlocked (see ChatListSearchFenixScope.contentExemptPeer; a lite build has
+        // no Chat Lock, so there it is always nil).
+        let sgContentExemptPeer = fenixScope.contentExemptPeer(location: location, accountPeerId: context.account.peerId)
         
+        #if !SG_LITE
         // SG: Secret Vault — audit #113: a forum opened inline from the vault searches THAT forum,
         // not every vault chat. Per-chat vault search only applies to the vault's own chat list.
         let fenixVaultPerChatSearch: Bool = {
@@ -2220,6 +2228,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             }
             return fenixScope.vaultMode && key != .globalPosts && key != .channels && key != .apps
         }()
+        #endif
         
         let foundItems: Signal<([ChatListSearchEntry], Bool, String?)?, NoError> = combineLatest(queue: .mainQueue(), searchQuery, self.approvedGlobalPostQueryState.get(), searchOptions, self.searchScopePromise.get(), downloadItems, globalPostSearchStateType, isPremium)
         |> debounceOnMainThread
@@ -2249,8 +2258,8 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     return false
                 }
                 
-                return combineLatest(queue: .mainQueue(), presentationDataPromise.get(), selectionPromise.get(), sgChatLockUnlockedPeer) // SG: Chat Lock
-                |> map { presentationData, selectionState, sgUnlockedPeerId -> ([ChatListSearchEntry], Bool, String?)? in
+                return combineLatest(queue: .mainQueue(), presentationDataPromise.get(), selectionPromise.get(), sgContentExemptPeer) // SG: Chat Lock
+                |> map { presentationData, selectionState, sgExemptPeerId -> ([ChatListSearchEntry], Bool, String?)? in
                     var entries: [ChatListSearchEntry] = []
                     var existingMessageIds = Set<MessageId>()
 
@@ -2272,7 +2281,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         
                         // SG: Secret Vault — downloads from hidden chats follow the search vault policy.
                         // SG: Chat Lock — and never list downloads from locked chats.
-                        if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) {
+                        if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) {
                             continue
                         }
                         
@@ -2311,7 +2320,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         
                         // SG: Secret Vault — downloads from hidden chats follow the search vault policy.
                         // SG: Chat Lock — and never list downloads from locked chats.
-                        if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) {
+                        if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) {
                             continue
                         }
                         
@@ -2833,7 +2842,11 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             } else {
                 foundRemotePeers = .single(([], [], [], false))
             }
+            #if SG_LITE
+            let searchLocations: [SearchMessagesLocation]
+            #else
             var searchLocations: [SearchMessagesLocation]
+            #endif
             if key == .globalPosts {
                 searchLocations = [SearchMessagesLocation.general(scope: .globalPosts(allowPaidStars: approvedGlobalPostQueryState?.price), groupId: nil, tags: nil, minDate: nil, maxDate: nil, folderId: nil, communityId: nil)]
             } else if let options {
@@ -2860,6 +2873,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 }
             }
             
+            #if !SG_LITE
             // SG: Secret Vault — on the vault screen, search messages INSIDE the hidden chats. A global
             // search returns one page across all chats, so after filtering to vaulted peers it finds little
             // or nothing; per-chat searches (paged one chat after another) find every match.
@@ -2885,6 +2899,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             // SG: Secret Vault — audit #86 / #88: the frontier of the merge below is per QUERY, and only moves
             // older while that query is on screen (see fenixMergeVaultResults).
             let fenixVaultFrontierState = Atomic<SGVaultFrontierState>(value: SGVaultFrontierState())
+            #endif
             
             let finalQuery = query ?? ""
             updateSearchContexts { _ in
@@ -2998,11 +3013,15 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 // then, so it cannot report "done" after the first of up to 30 chats has answered while more
                 // batches are still about to change the list (audit #86 / #88 follow-up).
                 let combinedSearchSignals: Signal<([(SearchMessagesResult, SearchMessagesState)?], Bool), NoError>
+                #if SG_LITE
+                combinedSearchSignals = combineLatest(searchSignals) |> map { results -> ([(SearchMessagesResult, SearchMessagesState)?], Bool) in (results.map { value -> (SearchMessagesResult, SearchMessagesState)? in value }, true) }
+                #else
                 if fenixVaultSearchActive {
                     combinedSearchSignals = sgCombineLatestLimited(searchSignals, limit: 5, timeout: 20.0)
                 } else {
                     combinedSearchSignals = combineLatest(searchSignals) |> map { results -> ([(SearchMessagesResult, SearchMessagesState)?], Bool) in (results.map { value -> (SearchMessagesResult, SearchMessagesState)? in value }, true) }
                 }
+                #endif
 
                 let searchSignal = combinedSearchSignals
                 |> map { results, isSettled -> ([ChatListSearchMessagesResult?], Bool) in
@@ -3029,7 +3048,12 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     // the date-ordered merge, so the new page never reached the bottom of the list and the
                     // bottom-offset callback re-triggered loadMore() forever. sgPageableContextOrder instead picks
                     // the context that defines the frontier, whose next page always appends at the bottom.
-                    for i in sgPageableContextOrder(searchContexts, vaultFanOut: fenixVaultSearchActive) where i >= 0 && i < searchLocations.count {
+                    #if SG_LITE
+                    let sgPageOrder = searchContexts.keys.sorted()
+                    #else
+                    let sgPageOrder = sgPageableContextOrder(searchContexts, vaultFanOut: fenixVaultSearchActive)
+                    #endif
+                    for i in sgPageOrder where i >= 0 && i < searchLocations.count {
                         if let searchContext = searchContexts[i], searchContext.result.hasMore {
                             var restResults: [Int: FoundRemoteMessages] = [:]
                             for j in 0 ..< searchLocations.count { // SG: Secret Vault — audit #86
@@ -3055,6 +3079,16 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 }
                             } else {
                                 var currentResults: [FoundRemoteMessages] = []
+                                #if SG_LITE
+                                for contextIndex in 0 ..< searchLocations.count {
+                                    if let currentContext = searchContexts[contextIndex] {
+                                        currentResults.append(FoundRemoteMessages(messages: currentContext.result.messages, readCounters: currentContext.result.readStates, threadsData: currentContext.result.threadInfo, totalCount: currentContext.result.totalCount))
+                                        if currentContext.result.hasMore {
+                                            break
+                                        }
+                                    }
+                                }
+                                #else
                                 if fenixVaultSearchActive {
                                     // SG: Secret Vault — audit #86: merge every vault chat's page into one
                                     // date-ordered, frontier-cut set (see fenixMergeVaultResults).
@@ -3075,6 +3109,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                         }
                                     }
                                 }
+                                #endif
                                 return .single((currentResults, false))
                             }
                         }
@@ -3083,6 +3118,13 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     return .complete()
                 }
 
+                #if SG_LITE
+                let sgSearchDelay = 0.2
+                #else
+                // SG: Secret Vault — audit #88: `delay` defers *subscribing*, so a longer window in the
+                // vault really debounces — a keystroke inside it disposes the pending search before any RPC.
+                let sgSearchDelay = fenixVaultSearchActive ? 0.4 : 0.2
+                #endif
                 foundRemoteMessages = .single(([FoundRemoteMessages(messages: [], readCounters: [:], threadsData: [:], totalCount: 0)], true))
                 |> then(
                     searchSignal
@@ -3100,6 +3142,17 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                             return (resultContexts, true)
                         }
                         var result: [FoundRemoteMessages] = []
+                        #if SG_LITE
+                        for i in 0 ..< foundMessages.count {
+                            guard let foundMessage = foundMessages[i] else {
+                                continue
+                            }
+                            result.append(FoundRemoteMessages(messages: foundMessage.messages, readCounters: foundMessage.readStates, threadsData: foundMessage.threadInfo, totalCount: foundMessage.totalCount))
+                            if foundMessage.hasMore {
+                                break
+                            }
+                        }
+                        #else
                         if fenixVaultSearchActive {
                             // SG: Secret Vault — audit #86: merge every vault chat's page; stopping at the first
                             // context with more pages would hide chats 2…N entirely. The merge is also what keeps
@@ -3116,14 +3169,13 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 }
                             }
                         }
+                        #endif
                         // SG: Secret Vault — audit #86 / #88 follow-up: the Bool is `isSearching`. The vault
                         // fan-out publishes a snapshot per settled chat, so reporting "done" on the first one
                         // cleared the shimmer while later batches could still extend the list.
                         return (result, !isSettled)
                     }
-                    // SG: Secret Vault — audit #88: `delay` defers *subscribing*, so a longer window in the
-                    // vault really debounces — a keystroke inside it disposes the pending search before any RPC.
-                    |> delay(fenixVaultSearchActive ? 0.4 : 0.2, queue: Queue.concurrentDefaultQueue())
+                    |> delay(sgSearchDelay, queue: Queue.concurrentDefaultQueue())
                     |> then(loadMore)
                 )
             }
@@ -3197,9 +3249,9 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 fixedRecentlySearchedPeers,
                 foundThreads,
                 adsHiddenPromise.get(),
-                sgChatLockUnlockedPeer // SG: Chat Lock
+                sgContentExemptPeer // SG: Chat Lock
             )
-            |> map { accountPeer, foundLocalPeers, foundRemotePeers, foundRemoteMessages, foundPublicMessages, presentationData, searchState, selectionState, resolvedMessage, recentPeers, allAndFoundThreads, adsHidden, sgUnlockedPeerId -> ([ChatListSearchEntry], Bool, String?)? in
+            |> map { accountPeer, foundLocalPeers, foundRemotePeers, foundRemoteMessages, foundPublicMessages, presentationData, searchState, selectionState, resolvedMessage, recentPeers, allAndFoundThreads, adsHidden, sgExemptPeerId -> ([ChatListSearchEntry], Bool, String?)? in
                 let isSearching = foundRemotePeers.3 || foundRemoteMessages.1 || foundPublicMessages.1
                 var entries: [ChatListSearchEntry] = []
                 var index = 0
@@ -3578,7 +3630,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     }
                 }
                 
-                if let message = resolvedMessage, !fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) { // SG: Chat Lock
+                if let message = resolvedMessage, !fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) { // SG: Chat Lock
                     var peer = EngineRenderedPeer(message: message)
                     if let group = message.peers[message.id.peerId] as? TelegramGroup, let migrationReference = group.migrationReference {
                         if let channelPeer = message.peers[migrationReference.peerId] {
@@ -3596,7 +3648,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     var existingPostIds = Set<MessageId>()
                     for foundPublicMessageSet in foundPublicMessages.0 {
                         for message in foundPublicMessageSet.messages {
-                            if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) { // SG: Chat Lock
+                            if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) { // SG: Chat Lock
                                 continue
                             }
                             if existingPostIds.contains(message.id) {
@@ -3625,7 +3677,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                         var hasAnyMessages = false
                         for foundRemoteMessageSet in foundRemoteMessages.0 {
                             for message in foundRemoteMessageSet.messages {
-                                if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) { // SG: Chat Lock
+                                if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) { // SG: Chat Lock
                                     continue
                                 }
                                 if existingMessageIds.contains(message.id) {
@@ -3633,10 +3685,13 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                                 }
                                 existingMessageIds.insert(message.id)
 
+                                #if !SG_LITE
                                 // SG: keep-deleted-messages — hide retained deleted messages in search when the feature is off (mirrors ChatHistoryEntriesForView).
+                                // A lite build keeps none (docs/lite.md).
                                 if !SGSimpleSettings.shared.showDeletedMessages && message.attributes.contains(where: { $0 is DeletedMessageAttribute }) {
                                     continue
                                 }
+                                #endif
 
                                 if searchState.deletedMessageIds.contains(message.id) {
                                     continue
@@ -3697,9 +3752,11 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
         // signal and is not reachable from here. Without the clamp a late-settling vault chat could raise the cut
         // and drop items from under a user who is already swiping. The frontier is per QUERY, so it is reset
         // whenever the merged contexts report a different query (see fenixMergeVaultResults).
+        #if !SG_LITE
         let fenixGalleryFrontierState = Atomic<SGVaultFrontierState>(value: SGVaultFrontierState())
         let fenixGalleryFrontierQuery = Atomic<String?>(value: nil)
-        let foundMessages = combineLatest(searchContexts.get(), sgChatLockUnlockedPeer, searchStatePromise.get()) |> map { searchContexts, sgUnlockedPeerId, searchState -> ([EngineMessage], Int32, Bool) in
+        #endif
+        let foundMessages = combineLatest(searchContexts.get(), sgContentExemptPeer, searchStatePromise.get()) |> map { searchContexts, sgExemptPeerId, searchState -> ([EngineMessage], Int32, Bool) in
             var messages: [EngineMessage] = []
             var existingMessageIds = Set<EngineMessage.Id>()
             var totalCount: Int32 = 0
@@ -3707,6 +3764,17 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             // (see fenixMergeVaultResults), so the gallery/playlist must be built from exactly the same messages
             // in the same order — otherwise swiping in the gallery jumps between chats and past the last row.
             var resultSets: [FoundRemoteMessages] = []
+            #if SG_LITE
+            for contextIndex in searchContexts.keys.sorted() {
+                guard let result = searchContexts[contextIndex]?.result else {
+                    continue
+                }
+                resultSets.append(FoundRemoteMessages(messages: result.messages, readCounters: result.readStates, threadsData: result.threadInfo, totalCount: result.totalCount))
+                if result.hasMore {
+                    break
+                }
+            }
+            #else
             if fenixVaultPerChatSearch {
                 let vaultResults = searchContexts.keys.sorted().compactMap { searchContexts[$0]?.result }
                 let mergeQuery = vaultResults.first?.query
@@ -3725,21 +3793,27 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                     }
                 }
             }
+            #endif
             for result in resultSets {
                 var droppedCount: Int32 = 0
                 for message in result.messages {
                     var isDropped = false
-                    if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, unlockedPeerId: sgUnlockedPeerId) {
+                    if fenixScope.excludesContent(message, accountPeerId: context.account.peerId, exemptPeerId: sgExemptPeerId) {
                         isDropped = true
                     } else if existingMessageIds.contains(message.id) {
-                        isDropped = true
-                    } else if !SGSimpleSettings.shared.showDeletedMessages && message.attributes.contains(where: { $0 is DeletedMessageAttribute }) {
                         isDropped = true
                     } else if searchState.deletedMessageIds.contains(message.id) {
                         isDropped = true
                     } else if message.id.namespace == Namespaces.Message.Cloud && searchState.deletedGlobalMessageIds.contains(message.id.id) {
                         isDropped = true
                     }
+                    #if !SG_LITE
+                    // SG: keep-deleted-messages — a kept copy is dropped while the feature is off (same cut as above). A lite
+                    // build keeps none (docs/lite.md).
+                    if !isDropped && !SGSimpleSettings.shared.showDeletedMessages && message.attributes.contains(where: { $0 is DeletedMessageAttribute }) {
+                        isDropped = true
+                    }
+                    #endif
                     if isDropped {
                         droppedCount += 1
                         continue
@@ -3763,7 +3837,12 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 // skipped past it, and it republished the contexts although no request would ever be made.
                 // The order must match the one the paging signal uses, otherwise the context marked here and the
                 // context allowed to page there are different ones and nothing loads.
-                for i in sgPageableContextOrder(previousMap, vaultFanOut: fenixVaultPerChatSearch) {
+                #if SG_LITE
+                let sgPageOrder = previousMap.keys.sorted()
+                #else
+                let sgPageOrder = sgPageableContextOrder(previousMap, vaultFanOut: fenixVaultPerChatSearch)
+                #endif
+                for i in sgPageOrder {
                     guard let previous = updatedMap[i], previous.result.hasMore, previous.loadMoreIndex == nil else {
                         continue
                     }
@@ -4046,9 +4125,11 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
                 self.approvedGlobalPostQueryState.set(nil)
             }
             self.searchQueryValue = query
+            #if !SG_LITE
             // SG: Secret Vault — audit #88: a new query re-arms the automatic paging brake, so its first page
             // does not have to wait for a drag.
             self.fenixVaultAutoPageArmed = true
+            #endif
 
             listInteraction?.searchTextHighightState = query
             chatListInteraction?.searchTextHighightState = query
@@ -4434,10 +4515,16 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
 
             var entries: [ChatListRecentEntry] = []
             if !peersFilter.contains(.onlyGroups) {
+                #if SG_LITE
+                if hasRecentPeers {
+                    entries.append(.topPeers([], presentationData.theme, presentationData.strings))
+                }
+                #else
                 // SG: Secret Vault — the top-peers strip only knows the main-list policy; omit it on the vault screen.
                 if hasRecentPeers && !fenixScope.vaultMode {
                     entries.append(.topPeers([], presentationData.theme, presentationData.strings))
                 }
+                #endif
             }
             var peerIds = Set<EnginePeer.Id>()
             var index = 0
@@ -5027,6 +5114,26 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             interaction.dismissInput()
         }
         
+        #if SG_LITE
+        self.listNode?.beganInteractiveDragging = { _ in
+            interaction.dismissInput()
+        }
+
+        self.mediaNode?.beganInteractiveDragging = {
+            interaction.dismissInput()
+        }
+
+        self.listNode?.visibleBottomContentOffsetChanged = { offset in
+            guard case let .known(value) = offset, value < 160.0 else {
+                return
+            }
+            loadMore()
+        }
+
+        self.mediaNode?.loadMore = {
+            loadMore()
+        }
+        #else
         self.listNode?.beganInteractiveDragging = { [weak self] _ in
             interaction.dismissInput()
             // SG: Secret Vault — audit #88: a new drag re-arms the automatic paging brake (see
@@ -5060,6 +5167,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
             }
             loadMore()
         }
+        #endif
 
         if [.file, .music, .voiceOrInstantVideo, .voice, .roundVideo].contains(tagMask) || self.key == .downloads {
             let key = self.key
@@ -5166,6 +5274,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
         self.updateSelectedMessages(animated: false)
     }
     
+    #if !SG_LITE
     /// SG: Secret Vault — audit #88: gate for the automatic "near the bottom → load more" chain, shared by the
     /// result list and the media grid. Returns true when one more page may be requested now.
     ///
@@ -5191,6 +5300,7 @@ final class ChatListSearchListPaneNode: ASDisplayNode, ChatListSearchPaneNode {
         self.fenixVaultAutoPageArmed = false
         return true
     }
+    #endif
     
     private func updateState(_ f: (ChatListSearchListPaneNodeState) -> ChatListSearchListPaneNodeState) {
         let state = f(self.searchStateValue)
@@ -7059,6 +7169,9 @@ private func stringForRemainingTime(_ duration: Int32) -> String {
     return durationString
 }
 
+#if !SG_LITE
+// The Secret Vault's search fan-out (below, to the pump): a lite build has no Secret Vault (docs/lite.md) and pages its
+// search contexts in index order, as Telegram does.
 // SG: Secret Vault — audit #86 / #88: the order in which the search contexts are allowed to page.
 //
 // A plain search has one or two locations and upstream simply pages the first one that has more. The vault
@@ -7233,6 +7346,7 @@ private func sgCombineLatestLimited<T>(_ signals: [Signal<T, NoError>], limit: I
 private final class SGLimitedCombinePump {
     var run: (() -> Void)?
 }
+#endif
 
 func debounceOnMainThread<T, E>(_ signal: Signal<T, E>) -> Signal<T, E> {
     return Signal { subscriber in

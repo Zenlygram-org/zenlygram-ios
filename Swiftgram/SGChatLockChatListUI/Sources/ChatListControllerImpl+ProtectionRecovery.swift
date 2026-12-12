@@ -22,25 +22,48 @@ private enum SGProtectionRecoveryNotice {
     static var didPresent = false
 }
 
-/// From `fenixSetupSecretVaultIfNeeded` (viewDidAppear AND containerLayoutUpdated, so it must be idempotent).
-/// Explains — once — that the protections have to be set up again on this iPhone, and offers to do it.
+/// From `fenixSetupProtectionIfNeeded` (viewDidAppear AND containerLayoutUpdated, so it must be idempotent).
+/// Explains — once — that the protections have to be set up again on this iPhone, and offers to do it. A lite build
+/// has no Secret Vault (docs/lite.md): only Chat Lock can need recovery there.
 func sgProtectionRecoveryPresentIfNeeded(_ controller: ChatListControllerImpl) {
     // Only the main root list: the vault list and the archive are not where this belongs.
+    #if SG_LITE
+    guard case .chatList(groupId: .root) = controller.location else {
+        return
+    }
+    #else
     guard !controller.fenixIsVaultList, case .chatList(groupId: .root) = controller.location else {
         return
     }
+    #endif
     guard !SGProtectionRecoveryNotice.didPresent, controller.isNodeLoaded, controller.view.window != nil else {
         return
     }
     let status = ChatPincodeManager.shared.protectionRecoveryStatus()
+    #if SG_LITE
+    guard status.hasUnacknowledged, status.chatLockNeedsRecovery else {
+        return
+    }
+    #else
     guard status.hasUnacknowledged, status.vaultNeedsRecovery || status.chatLockNeedsRecovery else {
         return
     }
+    #endif
     SGProtectionRecoveryNotice.didPresent = true
     // Acknowledged BEFORE presenting: an alert that is dismissed (or a crash while it is up) must not turn
     // into a nag on every launch.
     ChatPincodeManager.shared.acknowledgeProtectionRecovery()
 
+    #if SG_LITE
+    let target: SGProtectionRecoveryTarget = .chatLock
+    let actionTitle = SGProtectionStrings.setNewChatLockPin
+    let text = SGProtectionStrings.recoveryAlertText(
+        vault: false,
+        chatLock: true,
+        hiddenCount: 0,
+        lockedCount: status.pendingLockedChatCount
+    )
+    #else
     // The vault comes first when both need recovery; the Chat Lock offer then lives in Settings.
     let target: SGProtectionRecoveryTarget = status.vaultNeedsRecovery ? .vault : .chatLock
     let actionTitle = status.vaultNeedsRecovery ? SGProtectionStrings.setNewVaultPin : SGProtectionStrings.setNewChatLockPin
@@ -51,6 +74,7 @@ func sgProtectionRecoveryPresentIfNeeded(_ controller: ChatListControllerImpl) {
         hiddenCount: status.vaultMembershipLost ? status.lastKnownVaultMemberCount : 0,
         lockedCount: status.pendingLockedChatCount
     )
+    #endif
     controller.present(textAlertController(context: controller.context, title: SGProtectionStrings.recoveryAlertTitle, text: text, actions: [
         TextAlertAction(type: .genericAction, title: SGProtectionStrings.later, action: {}),
         TextAlertAction(type: .defaultAction, title: actionTitle, action: { [weak controller] in
@@ -62,6 +86,7 @@ func sgProtectionRecoveryPresentIfNeeded(_ controller: ChatListControllerImpl) {
     ], actionLayout: .vertical), in: .window(.root))
 }
 
+#if !SG_LITE
 /// The Settings "Open Secret Vault" row asked for a vault whose credential is gone: a PIN screen
 /// nothing can satisfy would be a dead end, so say what happened and offer a new PIN instead. Presented from the
 /// visible `host` that asked. False when there is nothing to recover (then nothing is shown).
@@ -93,6 +118,7 @@ func sgProtectionRecoveryPresentVaultLost(_ controller: ChatListControllerImpl, 
     ], actionLayout: .vertical), in: .window(.root))
     return true
 }
+#endif
 
 /// Device-owner authentication (the old credential no longer exists, so ownership is the only proof left),
 /// then the ordinary "set a PIN" screen, then the core replaces what the restore left behind.

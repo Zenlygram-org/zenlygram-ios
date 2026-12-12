@@ -1686,7 +1686,7 @@ extension ChatControllerImpl {
             }
             
             if let messageId = messageId {
-                if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgIsKeptDeleted { completion(.immediate, {}); return } // SG: cannot reply to a kept-deleted copy (#116)
+                if let m = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(messageId)?._asMessage(), m.sgServerCopyGone { completion(.immediate, {}); return } // SG: cannot reply to a kept-deleted copy (#116)
                 let intrinsicCanSendMessagesHere = canSendMessagesToChat(strongSelf.presentationInterfaceState)
                 var canSendMessagesHere = intrinsicCanSendMessagesHere
                 if case .standard(.embedded) = strongSelf.presentationInterfaceState.mode {

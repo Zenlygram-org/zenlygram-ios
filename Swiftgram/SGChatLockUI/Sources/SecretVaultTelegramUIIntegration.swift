@@ -1,3 +1,6 @@
+// Zenlygram — the whole file is the Secret Vault's app glue: a lite build (docs/lite.md) has no Secret Vault and
+// compiles none of it; every call site in TelegramUI sits under `#if !SG_LITE` too.
+#if !SG_LITE
 import Foundation
 import UIKit
 import UserNotifications
@@ -697,3 +700,4 @@ private final class SGSecretVaultCoordinator {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: workItem)
     }
 }
+#endif

@@ -1524,8 +1524,11 @@ public class Account {
                 mediaBox.setMaxStoreTimes(general: settings.defaultCacheStorageTimeout, shortLived: 60 * 60, gigabytesLimit: settings.defaultCacheStorageLimitGigabytes)
             })
 
-            // SG: retention for kept-deleted messages and edit history (Postbox index, SGMessageRetention.swift).
+            #if !SG_LITE
+            // SG: retention for kept-deleted messages and edit history (Postbox index, SGMessageRetention.swift). A lite
+            // build keeps neither (docs/lite.md): nothing to sweep.
             self.managedOperationsDisposable.add(sgManagedDeletedMessagesRetentionSweep(postbox: self.postbox, accountPeerId: peerId).start())
+            #endif
         }
         
         let _ = masterNotificationsKey(masterNotificationKeyValue: self.masterNotificationKey, postbox: self.postbox, ignoreDisabled: false, createIfNotExists: true).start(next: { key in

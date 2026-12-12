@@ -1,6 +1,29 @@
 import Foundation
 import SGAppGroupIdentifier
 
+/// Bits of `zg.protect.migrations`. SGSharedDefaultsMigration owns the bitmask and runs M0 / M6; M1–M5 are the protection
+/// store's (SGProtectedStore.swift), which a lite build (`SG_LITE`, docs/lite.md) does not have. Nor does a lite build
+/// have M6's case: it keeps no deleted or edited message, and a case's name ships in the enum's metadata.
+public enum SGProtectedMigration: Int {
+    /// Settings moved from standard defaults to the app-group suite.
+    case m0SharedDefaults = 0
+    /// Chat Lock keychain items moved to AfterFirstUnlockThisDeviceOnly (audit #30).
+    case m1KeychainClass = 1
+    /// `vaultConfigured` / `chatLockConfigured` reconciled at least once (M2 also runs on every launch).
+    case m2Flags = 2
+    /// Shared snapshot created from the legacy vault set.
+    case m3Snapshot = 3
+    /// Legacy unassigned vault ids assigned to the logged-in accounts.
+    case m4AccountAssignment = 4
+    /// One-time cleanup of donations / delivered notifications / widgets.
+    case m5Cleanup = 5
+    #if !SG_LITE
+    /// Kept-deleted messages / edit history settings (Batch 6) moved to the app-group suite, also on devices
+    /// where M0 already ran (SGSharedDefaultsMigration).
+    case m6RetentionSettings = 6
+    #endif
+}
+
 /// Zenlygram — migrations M0 / M6 (audit batch 3, #49): move the settings the app extensions must read from
 /// the app's standard defaults into the app-group suite, and own the `zg.protect.migrations` bitmask (M0–M6).
 ///
@@ -12,9 +35,20 @@ import SGAppGroupIdentifier
 ///   device where M0 already ran it moves only those (retention) keys once more, so a build without Batch 3
 ///   that ran in between cannot leave them behind in standard defaults, and a Secret Vault flag already in
 ///   the group suite is never replaced by a stale standard copy.
+///
+/// A lite build (`SG_LITE`, docs/lite.md) has none of the settings M0 and M6 move: neither the Secret Vault's flag
+/// nor the switches, legacy registry and purge requests of the kept deleted / edited messages. It links no
+/// SGProtectedStore and SGSimpleSettings does not call `runIfNeeded()` there, so the bitmask is left alone and a full
+/// build installed over it later runs both migrations as on a new device. Compiled with SG_LITE all the same,
+/// `runIfNeeded()` moves nothing.
 public enum SGSharedDefaultsMigration {
+    /// This process is an app extension (Notification Service, Widget, Intents, Share…), which never migrates or
+    /// writes. The main app's settings (SGSimpleSettings) and the protection store read the same answer.
+    public static let isAppExtension: Bool = Bundle.main.bundlePath.hasSuffix(".appex")
+
     static let migrationsKey = "zg.protect.migrations"
 
+    #if !SG_LITE
     /// Kept-deleted messages / edit history switches, moved unchanged (same keys) by M0 and M6.
     static let retentionValueKeys: [String] = [
         "showDeletedMessages",
@@ -34,12 +68,15 @@ public enum SGSharedDefaultsMigration {
         "editHistoryPurgeBefore",
         "keptDeletedPurgeBefore"
     ]
+    #endif
 
     private static let lock = NSLock()
     private static let groupDefaults: UserDefaults? = UserDefaults(suiteName: SGProtectedKeychain.sharedAccessGroup)
 
     public static func runIfNeeded() {
-        if SGProtectedStore.isAppExtension {
+        // A lite build has nothing to move (see above).
+        #if !SG_LITE
+        if self.isAppExtension {
             return
         }
         self.lock.lock()
@@ -98,6 +135,7 @@ public enum SGSharedDefaultsMigration {
             }
         }
         group.set(bits | m0Bit | m6Bit, forKey: self.migrationsKey)
+        #endif
     }
 
     // MARK: - Migration bitmask (shared lock, so concurrent M0 / Mn updates never lose a bit)
@@ -112,7 +150,7 @@ public enum SGSharedDefaultsMigration {
     }
 
     static func markMigration(_ migration: SGProtectedMigration) {
-        if SGProtectedStore.isAppExtension {
+        if self.isAppExtension {
             return
         }
         self.lock.lock()

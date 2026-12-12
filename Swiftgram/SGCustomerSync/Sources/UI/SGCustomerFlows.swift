@@ -5,7 +5,10 @@ import TelegramCore
 import AccountContext
 import Display
 import SGEntitlement
+// Zenlygram — the unsent Tasks changes of the withdrawal; a lite build has no Tasks (docs/lite.md).
+#if !SG_LITE
 import SGTasks
+#endif
 import SGStrings
 import SGCustomerSyncCore
 
@@ -112,23 +115,36 @@ enum SGCustomerFlows {
         // A build that sells nothing has no subscription to name (and no code that could ask).
         let textKey = sgWithdrawConfirmTextKey(false)
         #endif
+        let withdraw: () -> Void = { [weak presenter] in
+            if SGCustomerFlows.withdraw(accountPeerId: accountPeerId, tg: tg, locale: locale) {
+                withdrew?()
+            } else {
+                let failed = SGCustomerAlert(title: "", message: "Consent.Wall.SaveFailed".i18n(lang), actions: [
+                    SGCustomerAlert.Action(title: "Common.Close".i18n(lang), style: .cancel, handler: {}),
+                ])
+                SGCustomerFlows.present(failed, on: presenter, context: context)
+            }
+        }
+        #if SG_LITE
+        // A lite build has no Tasks (docs/lite.md, "Tasks"): its confirmation has no unsent changes to name.
         let alert = SGCustomerAlert.withdrawConfirmation(
             lang: lang,
-            unsentChanges: SGTasksCloudRepository.unsentChangeCount(accountPeerId: accountPeerId),
             isLinked: SGEntitlement.shared.isLinked(accountPeerId: accountPeerId),
             textKey: textKey,
-            withdraw: { [weak presenter] in
-                if SGCustomerFlows.withdraw(accountPeerId: accountPeerId, tg: tg, locale: locale) {
-                    withdrew?()
-                } else {
-                    let failed = SGCustomerAlert(title: "", message: "Consent.Wall.SaveFailed".i18n(lang), actions: [
-                        SGCustomerAlert.Action(title: "Common.Close".i18n(lang), style: .cancel, handler: {}),
-                    ])
-                    SGCustomerFlows.present(failed, on: presenter, context: context)
-                }
-            },
+            withdraw: withdraw,
             deleteInstead: deleteInstead
         )
+        #else
+        let unsentChanges = SGTasksCloudRepository.unsentChangeCount(accountPeerId: accountPeerId)
+        let alert = SGCustomerAlert.withdrawConfirmation(
+            lang: lang,
+            unsentChanges: unsentChanges,
+            isLinked: SGEntitlement.shared.isLinked(accountPeerId: accountPeerId),
+            textKey: textKey,
+            withdraw: withdraw,
+            deleteInstead: deleteInstead
+        )
+        #endif
         SGCustomerFlows.present(alert, on: presenter, context: context)
     }
 

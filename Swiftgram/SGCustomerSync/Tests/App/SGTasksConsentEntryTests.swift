@@ -1,5 +1,6 @@
-// App-side only (see SGCustomerSyncConfigTests.swift): compiles to nothing in `run-core-tests.sh`.
-#if canImport(SGCustomerSync)
+// App-side only (see SGCustomerSyncConfigTests.swift): compiles to nothing in `run-core-tests.sh`, and in a lite build,
+// which has no Tasks (docs/lite.md).
+#if canImport(SGCustomerSync) && !SG_LITE
 import Foundation
 import XCTest
 import SGTasks

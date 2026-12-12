@@ -8,6 +8,9 @@ load(
 load("//build-system/bazel-utils:plist_fragment.bzl",
     "plist_fragment",
 )
+# Zenlygram — the lite build (docs/lite.md) has no call recording: no Record button, no recording notice, badge or
+# Picture-in-Picture marker (`#if !SG_LITE`).
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 filegroup(
     name = "CallScreenMetalSources",
@@ -55,7 +58,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     data = [
         ":CallScreenMetalSourcesBundle",
         ":Assets",

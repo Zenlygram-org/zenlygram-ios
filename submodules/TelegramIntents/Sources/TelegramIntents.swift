@@ -8,8 +8,10 @@ import TelegramUIPreferences
 import TelegramPresentationData
 import AvatarNode
 import AccountContext
-// SG: Secret Vault
+#if !SG_LITE
+// SG: Secret Vault / Chat Lock
 import SGProtectedStore
+#endif
 
 private let savedMessagesAvatar: UIImage = {
     return generateImage(CGSize(width: 60.0, height: 60.0), rotatedContext: { size, context in
@@ -31,9 +33,11 @@ private let savedMessagesAvatar: UIImage = {
     })!
 }()
 
+#if !SG_LITE
 // SG: Secret Vault / Chat Lock — share-sheet suggestions and Siri are device-wide: a chat that is vaulted in any
 // account or Chat-Locked is never donated, and while protection state is unreadable nothing is (#16). The account's
 // own Saved Messages is exempt: locking / vaulting this account's peer from ANOTHER account must not hide it (#48).
+// A lite build has neither (docs/lite.md): every chat is donated as in Telegram.
 private func sgMayDonateSendMessageIntent(peerId: EnginePeer.Id, accountPeerId: EnginePeer.Id) -> Bool {
     if peerId == accountPeerId {
         return true
@@ -41,10 +45,15 @@ private func sgMayDonateSendMessageIntent(peerId: EnginePeer.Id, accountPeerId: 
     switch SGProtectedStore.shared.deviceProtection(peerId: peerId.toInt64()) {
     case .none:
         return true
-    case .locked, .vaulted, .unknown:
+    case .locked, .unknown:
         return false
+    #if !SG_LITE
+    case .vaulted:
+        return false
+    #endif
     }
 }
+#endif
 
 public enum SendMessageIntentContext {
     case chat
@@ -101,9 +110,11 @@ public func donateSendMessageIntent(account: Account, sharedContext: SharedAccou
                     |> map { peerMap, isContactMap, chatListGroupMap -> [(EngineRawPeer, SendMessageIntentSubject)] in
                         var peers: [(EngineRawPeer, SendMessageIntentSubject)] = []
                         for peerId in peerIds {
+                            #if !SG_LITE
                             if !sgMayDonateSendMessageIntent(peerId: peerId, accountPeerId: account.peerId) { // SG: Secret Vault
                                 continue
                             }
+                            #endif
                             if peerId.namespace != Namespaces.Peer.SecretChat, let maybePeer = peerMap[peerId], let peer = maybePeer {
                                 var subject: SendMessageIntentSubject?
                                 let chatListGroup = chatListGroupMap[peerId]
@@ -190,11 +201,13 @@ public func donateSendMessageIntent(account: Account, sharedContext: SharedAccou
             let presentationData = sharedContext.currentPresentationData.with { $0 }
             
             for (peer, _, avatarImage) in peers {
+                #if !SG_LITE
                 // SG: Secret Vault — checked again right before donating: the chat may have been vaulted / locked (and
                 // its donations deleted) while the avatar was loading.
                 if !sgMayDonateSendMessageIntent(peerId: peer.id, accountPeerId: account.peerId) {
                     continue
                 }
+                #endif
                 let recipientHandle = INPersonHandle(value: "tg\(peer.id.toInt64())", type: .unknown)
                 let displayTitle: String
                 var nameComponents = PersonNameComponents()

@@ -1,5 +1,9 @@
 import Foundation
 
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) keeps neither deleted nor edited messages, so it has no retention
+// sweeper and none of this file.
+#if !SG_LITE
+
 // SG: fork read access to the timestamp-based message attribute index, used by the
 // retention sweeper for kept-deleted messages and edit history
 // (TelegramCore/Sources/State/SGMessageRetention.swift).
@@ -52,3 +56,5 @@ extension TimestampBasedMessageAttributesTable {
         return self.valueBox.count(self.table, start: self.sgLowerBound(tag: tag), end: self.sgUpperBound(tag: tag))
     }
 }
+
+#endif

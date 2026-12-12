@@ -1,5 +1,7 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 
+# Zenlygram — Chat Lock's core (the session, ChatPincodeManager, ChatPincodeViewController, the gate and the prompt).
+# A lite build (docs/lite.md) does not build it: every dependent lists it in `sg_unless_lite([...])`.
 swift_library(
     name = "SGChatLock",
     module_name = "SGChatLock",

@@ -37,7 +37,9 @@ import ContextMenuScreen
 import NavigationBarImpl
 import ContextUI
 import ContextControllerImpl
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 private var installedSharedLogger = false
 
@@ -351,6 +353,9 @@ public class ShareRootControllerImpl {
                 if let contact = sendMessageIntent.recipients?.first, let handle = contact.customIdentifier, handle.hasPrefix("tg") {
                     let string = handle.suffix(from: handle.index(handle.startIndex, offsetBy: 2))
                     if let peerId = Int64(string) {
+                        #if SG_LITE
+                        immediatePeerId = PeerId(peerId)
+                        #else
                         // SG: Secret Vault — a share-sheet suggestion for a vault chat must not preselect it (audit
                         // #6). The suggestion is system-wide, so any account's vault counts; `shouldHideOnDevice`
                         // also answers true while the shared vault state is unreadable (fail closed).
@@ -358,6 +363,7 @@ public class ShareRootControllerImpl {
                         if !SecretVaultManager.shared.shouldHideOnDevice(suggestedPeerId) {
                             immediatePeerId = suggestedPeerId
                         }
+                        #endif
                     }
                 }
             }

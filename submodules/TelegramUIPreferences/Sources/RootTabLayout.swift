@@ -1,7 +1,8 @@
 import Foundation
 
 /// Zenlygram — identity of a root tab-bar tab. Chats and Settings are always present;
-/// Contacts, Calls and Tasks follow `CallListSettings`.
+/// Contacts, Calls and Tasks follow `CallListSettings`. A lite build (`SG_LITE`, docs/lite.md) has no
+/// Tasks tab.
 public enum RootTab: Hashable {
     case contacts
     case calls
@@ -11,10 +12,28 @@ public enum RootTab: Hashable {
     /// rebuilds the tab bar from `CallListSettings`, whose unknown `showLentaTab` key it ignores.
     case lenta
     #endif
+    #if !SG_LITE
+    /// Never persisted either: a lite build has no such case and ignores the stored `showTasksTab` key.
     case tasks
+    #endif
     case settings
 }
 
+#if SG_LITE
+/// Visible root tabs in display order.
+public func visibleRootTabs(showContactsTab: Bool, showCallsTab: Bool) -> [RootTab] {
+    var tabs: [RootTab] = []
+    if showContactsTab {
+        tabs.append(.contacts)
+    }
+    if showCallsTab {
+        tabs.append(.calls)
+    }
+    tabs.append(.chats)
+    tabs.append(.settings)
+    return tabs
+}
+#else
 /// Visible root tabs in display order (Tasks sits between Chats and Settings).
 public func visibleRootTabs(showContactsTab: Bool, showCallsTab: Bool, showTasksTab: Bool) -> [RootTab] {
     var tabs: [RootTab] = []
@@ -31,6 +50,7 @@ public func visibleRootTabs(showContactsTab: Bool, showCallsTab: Bool, showTasks
     tabs.append(.settings)
     return tabs
 }
+#endif
 
 #if SG_LENTA
 /// The default tab set with Lenta — the owner's open choice (BIR-07, spec «Lenta tabi o'rni»: a sixth tab,
@@ -76,10 +96,14 @@ public func isLentaTabVisible(explicitChoice: Bool?, automaticallyAllowed: Bool)
 #endif
 
 public extension CallListSettings {
-    /// The Contacts/Calls/Chats/Tasks/Settings tabs the stored settings ask for. Tabs whose visibility
-    /// also depends on runtime availability are added by the root controller.
+    /// The Contacts/Calls/Chats/Tasks/Settings tabs the stored settings ask for (no Tasks in a lite
+    /// build). Tabs whose visibility also depends on runtime availability are added by the root controller.
     var visibleRootTabs: [RootTab] {
+        #if SG_LITE
+        return TelegramUIPreferences.visibleRootTabs(showContactsTab: self.showContactsTab, showCallsTab: self.showTab)
+        #else
         return TelegramUIPreferences.visibleRootTabs(showContactsTab: self.showContactsTab, showCallsTab: self.showTab, showTasksTab: self.showTasksTab)
+        #endif
     }
 }
 

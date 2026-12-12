@@ -65,9 +65,11 @@ final class LegacyCallControllerNode: ASDisplayNode, CallControllerNodeProtocol 
     var willBeDismissedInteractively: (() -> Void)?
     var dismissedInteractively: (() -> Void)?
     var present: ((ViewController) -> Void)?
+    #if !SG_LITE
     // MARK: Zenlygram — protocol requirement; the legacy call UI has no record button, so nothing
-    // in this node ever uses it.
+    // in this node ever uses it. A lite build has no call recording and no such requirement (docs/lite.md).
     var presentInCallWindow: ((ViewController) -> Void)?
+    #endif
     var dismissAllTooltips: (() -> Void)?
     
     init(sharedContext: SharedAccountContext, account: Account, presentationData: PresentationData, statusBar: StatusBar, debugInfo: Signal<(String, String), NoError>, shouldStayHiddenUntilConnection: Bool = false, easyDebugAccess: Bool, call: PresentationCall) {

@@ -4350,12 +4350,14 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
     }
         
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        #if !SG_LITE
         // SG: Chat Lock — a covered chat gives every touch to its lock cover, never to the routes below (the
         // bot keyboard / input node, the input panels' overlay views, a peek's message list); a covered peek
-        // still opens on tap, through the cover.
+        // still opens on tap, through the cover. A lite build has no Chat Lock (docs/lite.md).
         if let controller = self.controller, controller.sgChatLockIsCovered {
             return controller.sgChatLockCoverHitTest(point, in: self.view, with: event)
         }
+        #endif
         switch self.chatPresentationInterfaceState.mode {
         case .standard(.previewing):
             if let subject = self.controller?.subject, case let .messageOptions(_, _, info) = subject, case .reply = info {

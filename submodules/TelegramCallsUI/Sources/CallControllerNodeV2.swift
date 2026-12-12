@@ -1,13 +1,19 @@
 // MARK: Swiftgram
+// Zenlygram — local call recording; a lite build has none (docs/lite.md).
+#if !SG_LITE
 import SGCallRecording
 import SGStrings
+#endif
 
 import Foundation
 import UIKit
 import AsyncDisplayKit
 import Display
+#if !SG_LITE
+// Zenlygram — the call-recording alerts (the consent prompt, the problems).
 import PresentationDataUtils
 import AlertComponent
+#endif
 import TelegramCore
 import TelegramAudio
 import AccountContext
@@ -61,9 +67,11 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
     var back: (() -> Void)?
     var presentCallRating: ((CallId, Bool) -> Void)?
     var present: ((ViewController) -> Void)?
+    #if !SG_LITE
     // MARK: Zenlygram — the call-recording consent screen has to appear ABOVE the call UI, which
     // lives in the calls window; `present` above targets the root window.
     var presentInCallWindow: ((ViewController) -> Void)?
+    #endif
     var callEnded: ((Bool) -> Void)?
     var willBeDismissedInteractively: (() -> Void)?
     var dismissedInteractively: (() -> Void)?
@@ -80,6 +88,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
     private var availableAudioOutputs: [AudioSessionOutput]?
     private var currentAudioOutput: AudioSessionOutput?
     private var isMicrophoneMutedDisposable: Disposable?
+    #if !SG_LITE
     // MARK: Zenlygram — local call recording.
     private var isRecordingDisposable: Disposable?
     private var callRecordingOutcomeDisposable: Disposable?
@@ -92,6 +101,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
     /// The consent prompt or iOS Call Integration explanation now on screen, if any. Weak: once it
     /// is gone from every window it can never be answered.
     private weak var callRecordingPromptController: ViewController?
+    #endif
     private var audioLevelDisposable: Disposable?
     private var audioOutputCheckTimer: Foundation.Timer?
     
@@ -152,6 +162,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             
             self.call.toggleIsMuted()
         }
+        #if !SG_LITE
         // MARK: Zenlygram — local call recording. This is the ONLY thing that starts a recording:
         // there is no automatic path, under any setting.
         self.callScreen.recordAction = { [weak self] in
@@ -160,6 +171,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             }
             self.toggleCallRecording()
         }
+        #endif
         self.callScreen.endCallAction = { [weak self] in
             guard let self else {
                 return
@@ -213,13 +225,16 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             isRemoteBatteryLow: false,
             isEnergySavingEnabled: !self.sharedContext.energyUsageSettings.fullTranslucency,
             isConferencePossible: false,
-            enableVideoSharpening: enableVideoSharpening,
-            canRecord: call.canStartRecording || call.callRecordingRequiresCallKit,
-            isRecording: call.isRecordingValue,
-            recordButtonTitle: i18n("CallRecording.Button", presentationData.strings.baseLanguageCode),
-            recordingNoticeText: i18n("CallRecording.Indicator", presentationData.strings.baseLanguageCode),
-            recordingShortText: i18n("CallRecording.Indicator.Short", presentationData.strings.baseLanguageCode)
+            enableVideoSharpening: enableVideoSharpening
         )
+        #if !SG_LITE
+        // MARK: Zenlygram — local call recording: the Record button and the texts of its indicators.
+        self.callScreenState?.canRecord = call.canStartRecording || call.callRecordingRequiresCallKit
+        self.callScreenState?.isRecording = call.isRecordingValue
+        self.callScreenState?.recordButtonTitle = i18n("CallRecording.Button", presentationData.strings.baseLanguageCode)
+        self.callScreenState?.recordingNoticeText = i18n("CallRecording.Indicator", presentationData.strings.baseLanguageCode)
+        self.callScreenState?.recordingShortText = i18n("CallRecording.Indicator.Short", presentationData.strings.baseLanguageCode)
+        #endif
         
         self.isMicrophoneMutedDisposable = (call.isMuted
         |> deliverOnMainQueue).startStrict(next: { [weak self] isMuted in
@@ -234,6 +249,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             }
         })
         
+        #if !SG_LITE
         // MARK: Zenlygram — local call recording: drives both in-app indicators and the button.
         self.announcedIsRecording = call.isRecordingValue
         self.isRecordingDisposable = (call.isRecording
@@ -272,6 +288,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             let lang = self.presentationData.strings.baseLanguageCode
             self.presentCallRecordingAlert(text: sgCallRecordingOutcomeText(outcome, lang: lang))
         })
+        #endif
 
         self.audioLevelDisposable = (call.audioLevel
         |> deliverOnMainQueue).start(next: { [weak self] audioLevel in
@@ -334,12 +351,15 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
     deinit {
         self.peerAvatarDisposable?.dispose()
         self.isMicrophoneMutedDisposable?.dispose()
+        #if !SG_LITE
         self.isRecordingDisposable?.dispose()
         self.callRecordingOutcomeDisposable?.dispose()
+        #endif
         self.audioLevelDisposable?.dispose()
         self.audioOutputCheckTimer?.invalidate()
         self.signalQualityTimer?.invalidate()
         self.applicationInForegroundDisposable?.dispose()
+        #if !SG_LITE
         // A prompt for a call screen that no longer exists must not stay up to be answered (its
         // actions hold this node weakly, so answering it would do nothing anyway). UI work, so on main.
         if let callRecordingPromptController = self.callRecordingPromptController {
@@ -347,9 +367,11 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
                 callRecordingPromptController.dismiss()
             }
         }
+        #endif
     }
     
-    // MARK: Zenlygram — local call recording.
+    #if !SG_LITE
+    // MARK: Zenlygram — local call recording (none in a lite build, docs/lite.md).
     //
     // Apple guideline 2.5.14 has two halves and both are mandatory: explicit consent, and a clear
     // indication while recording. This is the consent half. It is asked once, it must be actively
@@ -464,6 +486,7 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             self.present?(controller)
         }
     }
+    #endif
 
     func updateAudioOutputs(availableOutputs: [AudioSessionOutput], currentOutput: AudioSessionOutput?) {
         self.availableAudioOutputs = availableOutputs
@@ -699,10 +722,12 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
         case .terminating, .terminated:
             self.localVideo = nil
             self.remoteVideo = nil
+            #if !SG_LITE
             // MARK: Zenlygram — nothing can be recorded from this screen any more; a consent prompt
             // still up would only invite an answer that applies to nothing.
             self.callRecordingConsentFlow.callEnded()
             self.callRecordingPromptController?.dismiss()
+            #endif
         default:
             switch callState.videoState {
             case .active(let isScreencast, _), .paused(let isScreencast, _):
@@ -757,11 +782,13 @@ final class CallControllerNodeV2: ViewControllerTracingNode, CallControllerNodeP
             }
 
             callScreenState.isConferencePossible = callState.supportsConferenceCalls
+            #if !SG_LITE
             // MARK: Zenlygram — recording availability follows the call: it goes away when the call
             // becomes a conference, and it was never offered at all when the shared audio device
             // (and therefore the tap) does not exist.
             callScreenState.canRecord = self.call.canStartRecording || self.call.callRecordingRequiresCallKit
             callScreenState.isRecording = self.call.isRecordingValue
+            #endif
             
             if self.callScreenState != callScreenState {
                 self.callScreenState = callScreenState

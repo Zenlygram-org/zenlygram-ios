@@ -4,7 +4,9 @@ import AsyncDisplayKit
 import Display
 import SwiftSignalKit
 import TelegramCore
+#if !SG_LITE
 import SGSecretVault
+#endif
 import TelegramPresentationData
 import MergeLists
 import HorizontalPeerItem
@@ -249,7 +251,9 @@ public final class ChatListSearchRecentPeersNode: ASDisplayNode {
                 return combineLatest(queue: .mainQueue(),
                     peers.filter { peer in
                         if peer.isDeleted { return false }
+                        #if !SG_LITE
                         if SecretVaultManager.shared.shouldHide(peer.id, accountPeerId: accountPeerId) { return false } // SG: Secret Vault — keyed (#19)
+                        #endif
                         return true
                     }.map {
                         stateManager.postbox.peerView(id: $0.id)

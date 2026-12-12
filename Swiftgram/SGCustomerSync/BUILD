@@ -3,6 +3,12 @@ load("@build_bazel_rules_apple//apple:ios.bzl", "ios_application", "ios_ui_test"
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
 load("@build_bazel_rules_apple//apple:resources.bzl", "apple_resource_bundle")
 load("//build-system/bazel-utils:plist_fragment.bzl", "plist_fragment")
+# Zenlygram — the lite build (docs/lite.md) has no Tasks: the app-side module does not link SGTasks there (its Tasks
+# calls, the Tasks consent hooks and the withdrawal's unsent Tasks changes sit under `#if !SG_LITE`), and its app tests,
+# the views' preview and its UI tests take the same define. A lite build talks to no Zenlygram server, so it does not
+# build this package at all (every dependent lists it in `sg_unless_lite([...])`, docs/lite.md "Zenlygram's server");
+# the Tasks guards stay for the day the module comes back before Tasks.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 # Zenlygram — customer data on our own server (design 40): the PURE core — consent text + hash,
 # the consent store and state machine, upload ordering, clearance, auto-link and deletion policies,
@@ -132,13 +138,12 @@ SG_CUSTOMER_SYNC_SHIPPED_RESOURCES = select({
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     data = SG_CUSTOMER_SYNC_SHIPPED_RESOURCES,
     deps = [
         ":SGCustomerSyncCore",
         "//Swiftgram/SGEntitlement:SGEntitlement",
         "//Swiftgram/SGBindAttest:SGBindAttest",
-        "//Swiftgram/SGTasks:SGTasks",
         "//Swiftgram/SGConfig:SGConfig",
         "//Swiftgram/SGStrings:SGStrings",
         "//Swiftgram/SGSwiftUI:SGSwiftUI",
@@ -152,7 +157,11 @@ SG_CUSTOMER_SYNC_SHIPPED_RESOURCES = select({
         "//submodules/LegacyUI:LegacyUI",
         "//submodules/PresentationDataUtils:PresentationDataUtils",
         "//submodules/UndoUI:UndoUI",
-    ],
+    ] + sg_unless_lite([
+        # Zenlygram — the Tasks consent hooks (`SGTasksConsentEntry`), the withdrawal's unsent Tasks changes and the
+        # coordinator's Tasks retire / erase effects (`SGTasksCloudRepository`).
+        "//Swiftgram/SGTasks:SGTasks",
+    ]),
     visibility = [
         "//visibility:public",
     ],
@@ -260,10 +269,11 @@ swift_library(
     name = "SGCustomerSyncAppTestsLib",
     testonly = True,
     copts = select({
-        # The suite compiles for the module it links: the purchase tests only with payments.
+        # The suite compiles for the module it links: the purchase tests only with payments, the Tasks hooks' test
+        # only outside a lite build.
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     srcs = glob([
         "Tests/App/**/*.swift",
     ]),
@@ -300,12 +310,14 @@ swift_library(
         "PreviewHost/Scenarios/**/*.swift",
         "PreviewHost/Catalog/**/*.swift",
     ]),
+    # The views compile as the app module compiles them: a lite build's withdraw confirmation has no unsent Tasks
+    # changes, and the scenarios call the one their build has.
     copts = [
         "-warnings-as-errors",
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     # The tree the app of this configuration bundles: the scenarios render its current text.
     data = SG_CUSTOMER_SYNC_SHIPPED_RESOURCES,
     deps = [
@@ -356,10 +368,11 @@ swift_library(
     name = "SGCustomerSyncPreviewUITestsLib",
     testonly = True,
     copts = select({
-        # The suite compiles for the module it links: the purchase tests only with payments.
+        # The suite compiles for the views it drives: the purchase tests only with payments, the withdraw
+        # confirmation's unsent Tasks changes only outside a lite build.
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     srcs = glob([
         "Tests/UI/**/*.swift",
     ]) + [

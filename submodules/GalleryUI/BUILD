@@ -1,9 +1,12 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) has no Chat Lock: no PiP rule for a locked chat's video, no SGChatLock.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
+] + sg_unless_lite([
     "//Swiftgram/SGChatLock:SGChatLock",
-]
+])
 
 swift_library(
     name = "GalleryUI",
@@ -13,7 +16,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ],
+    ] + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",

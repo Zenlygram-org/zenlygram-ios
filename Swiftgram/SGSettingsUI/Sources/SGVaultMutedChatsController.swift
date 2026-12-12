@@ -8,6 +8,10 @@
 //
 // This screen shows that list and lets the user pick. NOTHING is pre-selected, and the confirmation names
 // the count, exactly because the app can no longer tell the two kinds apart.
+//
+// The whole file belongs to the Secret Vault: a lite build (docs/lite.md) has no Secret Vault and compiles none
+// of it (its callers in SGSettingsController.swift sit under `#if !SG_LITE` too).
+#if !SG_LITE
 
 import SGChatLock
 import SGSimpleSettings
@@ -335,3 +339,4 @@ func sgVaultMutedChatsController(context: AccountContext) -> ViewController {
     }
     return controller
 }
+#endif

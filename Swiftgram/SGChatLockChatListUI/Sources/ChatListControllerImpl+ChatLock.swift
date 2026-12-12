@@ -11,8 +11,10 @@ import SGChatLock
 
 private final class SGChatLockDisposableHolder {
     static var associatedKey: UInt8 = 0
+    #if !SG_LITE
     /// SG: Secret Vault — the vault list's `registerVaultScreen` registration.
     static var vaultScreenAssociatedKey: UInt8 = 0
+    #endif
 
     let disposable: Disposable
 
@@ -52,18 +54,26 @@ func sgChatLockListDidLoad(_ controller: ChatListControllerImpl) {
             }
             let session = ChatLockSession.shared
             let accountPeerId = controller.context.account.peerId
+            #if SG_LITE
+            if session.isProtected(peerId: peerId, accountPeerId: accountPeerId) {
+                controller.setInlineChatList(location: nil, animated: false)
+            }
+            #else
             // SG: Secret Vault — a vaulted forum shown inline collapses too (the relock closed its vault).
             if session.isProtected(peerId: peerId, accountPeerId: accountPeerId) || session.isVaultHidden(peerId: peerId, accountPeerId: accountPeerId) {
                 controller.setInlineChatList(location: nil, animated: false)
             }
+            #endif
         })
         objc_setAssociatedObject(controller, &SGChatLockDisposableHolder.associatedKey, SGChatLockDisposableHolder(disposable), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        #if !SG_LITE
         if controller.fenixIsVaultList {
             // SG: Secret Vault — the vault list keeps its account's vault open while it is in its stack; closing
             // the vault evicts it (and every vault chat above it).
             let vaultDisposable = ChatLockSession.shared.registerVaultScreen(controller, accountPeerId: accountPeerId)
             objc_setAssociatedObject(controller, &SGChatLockDisposableHolder.vaultScreenAssociatedKey, SGChatLockDisposableHolder(vaultDisposable), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         }
+        #endif
     }
 }
 

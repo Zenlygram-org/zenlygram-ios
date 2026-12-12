@@ -11,16 +11,24 @@ load(":debug_override.bzl", "SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS")
 # linked into the NSE too); this module is its UIKit half and is linked into the main app only.
 #
 # The module is `SGAppUpdateUI`, not `SGAppUpdate`: the facade type `SGAppUpdate` lives in
-# SGEntitlement, and a module of the same name would shadow it at every call site.
+# SGEntitlement, and a module of the same name would shadow it at every call site. A lite build (docs/lite.md) has no
+# app-update policy and does not build it: TelegramUI and SGDebugUI list it in `sg_unless_lite([...])`.
 #
 # The QA override (§4h) is compiled into debug builds of a non-store configuration only:
 # `SG_APP_UPDATE_DEBUG_OVERRIDE_COPTS` (debug_override.bzl) defines `SG_APP_UPDATE_DEBUG_OVERRIDE` in the `dbg` and
 # `fastbuild` compilation modes (the config_settings below) unless the build configuration says `is_appstore_build`;
 # a release build (`-c opt`) never has it. The test library below gets the same define, so its override cases follow.
+#
+# Zenlygram — a lite build (docs/lite.md) has no app-update policy and does not link this module, so it has no QA
+# override of it either: both settings also require //Telegram:zenlygramLite off, and the override's defaults key
+# (SGSimpleSettings) and Debug Settings row (SGDebugUI) are not compiled into a lite build of any compilation mode.
 config_setting(
     name = "debug_compilation_mode",
     values = {
         "compilation_mode": "dbg",
+    },
+    flag_values = {
+        "//Telegram:zenlygramLite": "False",
     },
     visibility = [
         "//visibility:public",
@@ -31,6 +39,9 @@ config_setting(
     name = "fastbuild_compilation_mode",
     values = {
         "compilation_mode": "fastbuild",
+    },
+    flag_values = {
+        "//Telegram:zenlygramLite": "False",
     },
     visibility = [
         "//visibility:public",

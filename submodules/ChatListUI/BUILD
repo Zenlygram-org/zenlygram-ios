@@ -1,23 +1,29 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md) has neither a Secret Vault (no vault list, filter or menu row) nor Chat Lock
+# (no lock menu row, PIN preflight, row redaction or recovery notice), and links neither.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS", "sg_unless_lite")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
     "//Swiftgram/SGForeignUserBlock:SGForeignUserBlock",
+] + sg_unless_lite([
     "//Swiftgram/SGChatLock:SGChatLock",
-    "//Swiftgram/SGSecretVault:SGSecretVault",
-    # Zenlygram — the CREATE gate on the chat context menu (add to vault) of a build that sells; the
-    # Chat Lock gate lives in SGChatLockFlows.
-    "//Swiftgram/SGEntitlementUI:SGEntitlementUI",
     # Zenlygram — Chat Lock Center (wf14-chatlock spec §6 C6): the chat-list "Lock Chat" / "Remove Lock" run
     # the shared flows (gate, guided set-up, verify + master ladder, paired removal, toasts, `chat_lock.lock_set`
     # / `lock_removed`), so this module emits no Chat Lock analytics of its own any more (SGCustomerSyncCore
     # dropped; design 40 §10.2).
     "//Swiftgram/SGChatLockFlows:SGChatLockFlows",
-]
+    "//Swiftgram/SGSecretVault:SGSecretVault",
+    # Zenlygram — the CREATE gate on the chat context menu (add to vault) of a build that sells; the
+    # Chat Lock gate lives in SGChatLockFlows.
+    "//Swiftgram/SGEntitlementUI:SGEntitlementUI",
+])
 sgsrcs = [
     "//Swiftgram/SGChatListSimpleSettingsSignal:SGChatListSimpleSettingsSignal",
+] + sg_unless_lite([
+    # Zenlygram — the Chat Lock glue (list gate, tap preflight, protection-recovery notice) and the vault list.
     "//Swiftgram/SGChatLockChatListUI:SGChatLockChatListUI",
-]
+])
 
 swift_library(
     name = "ChatListUI",
@@ -32,7 +38,7 @@ swift_library(
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = sgdeps + [
         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
         "//submodules/AsyncDisplayKit:AsyncDisplayKit",

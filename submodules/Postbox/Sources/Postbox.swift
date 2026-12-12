@@ -1223,7 +1223,9 @@ public final class Transaction {
         self.postbox?.clearTimestampBasedAttribute(id: id, tag: tag)
     }
     
-    // SG: fork retention index (TelegramCore/Sources/State/SGMessageRetention.swift)
+    #if !SG_LITE
+    // SG: fork retention index (TelegramCore/Sources/State/SGMessageRetention.swift). A lite build has no retention
+    // engine (docs/lite.md).
     public func sgTimestampBasedAttributeEntries(tag: UInt16, upTo timestamp: Int32, limit: Int) -> [TimestampBasedMessageAttributesEntry] {
         assert(!self.disposed)
         return self.postbox?.timestampBasedMessageAttributesTable.sgEntries(tag: tag, upTo: timestamp, limit: limit) ?? []
@@ -1240,6 +1242,7 @@ public final class Transaction {
         assert(!self.disposed)
         return self.postbox?.sgScanMessageAttributes(peerId: peerId, namespace: namespace, before: before, limit: limit, f)
     }
+    #endif
     
     public func removePeerTimeoutAttributeEntry(peerId: PeerId, timestamp: UInt32) {
         assert(!self.disposed)
@@ -4442,9 +4445,11 @@ final class PostboxImpl {
         }
     }
     
+    #if !SG_LITE
     // SG: single bounded range read for Transaction.sgScanMessageAttributes (fork legacy retention
     // migration). scanMessageAttributes above is not used because a `false` from its callback only
-    // breaks the inner loop, so it cannot stop early or resume from a cursor.
+    // breaks the inner loop, so it cannot stop early or resume from a cursor. A lite build has no retention
+    // engine (docs/lite.md).
     fileprivate func sgScanMessageAttributes(peerId: PeerId, namespace: MessageId.Namespace, before: MessageIndex?, limit: Int, _ f: (MessageId, [MessageAttribute]) -> Void) -> MessageIndex? {
         if limit <= 0 {
             return nil
@@ -4455,6 +4460,7 @@ final class PostboxImpl {
         }
         return messages.count < limit ? nil : messages.last?.index
     }
+    #endif
 
     fileprivate func invalidateMessageHistoryTagsSummary(peerId: PeerId, threadId: Int64?, namespace: MessageId.Namespace, tagMask: MessageTags, customTag: MemoryBuffer?) {
         self.invalidatedMessageHistoryTagsSummaryTable.insert(InvalidatedMessageHistoryTagsSummaryKey(peerId: peerId, namespace: namespace, tagMask: tagMask, threadId: threadId, customTag: customTag), operations: &self.currentInvalidateMessageTagSummaries)

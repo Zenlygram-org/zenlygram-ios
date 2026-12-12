@@ -118,7 +118,11 @@ let colorViolet = UIColor(rgb: 0x5E5CE6)
 
 public struct PresentationResourcesSettings {
     public static let swiftgram = renderSettingsIcon(name: "SwiftgramSettings", scaleFactor: 30.0 / 512.0)
+    // MARK: Zenlygram — the "Zenlygram Pro" row's icon (PeerInfoSettingsItems, under SG_PAYMENTS). A lite build never
+    // sells and does not bundle the image (docs/lite.md, "Strings and images"), so it has no icon that names it.
+    #if !SG_LITE
     public static let swiftgramPro = renderSettingsIcon(name: "SwiftgramPro", scaleFactor: 30.0 / 512.0)
+    #endif
     public static let proxy = renderSettingsIcon(name: "Item List/Icons/Proxy", backgroundColors: [colorGreen])
     public static let savedMessages = renderSettingsIcon(name: "Item List/Icons/SavedMessages", backgroundColors: [colorBlue])
     public static let recentCalls = renderSettingsIcon(name: "Item List/Icons/Phone", backgroundColors: [colorGreen])

@@ -22,7 +22,9 @@ import GlassBackgroundComponent
 import ActivityIndicator
 import SearchBarNode
 import PeerMessagesMediaPlaylist
+#if !SG_LITE
 import SGChatLock // SG: Chat Lock
+#endif
 
 final class AttachmentFileSearchItem: ItemListControllerSearch {
     let context: AccountContext
@@ -522,7 +524,12 @@ public final class AttachmentFileSearchContainerNode: SearchDisplayControllerCon
                     context.engine.messages.searchMessages(location: .sentMedia(tags: [.file]), query: query, state: nil)
                     |> delay(0.6, queue: Queue.mainQueue())
                     |> map { result -> [EngineRawMessage]? in
+                        #if SG_LITE
+                        // A lite build has no Chat Lock (docs/lite.md).
+                        return result.0.messages
+                        #else
                         return result.0.messages.filter { !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: context.account.peerId) } // SG: Chat Lock
+                        #endif
                     }
                 )
                 savedMusic = .single(nil)
@@ -533,7 +540,12 @@ public final class AttachmentFileSearchContainerNode: SearchDisplayControllerCon
                     context.engine.messages.searchMessages(location: .general(scope: .everywhere, groupId: nil, tags: [.music], minDate: nil, maxDate: nil, folderId: nil, communityId: nil), query: query, state: nil)
                     |> delay(0.6, queue: Queue.mainQueue())
                     |> map { result -> [EngineRawMessage]? in
+                        #if SG_LITE
+                        // A lite build has no Chat Lock (docs/lite.md).
+                        return result.0.messages.filter { !$0.isRestricted(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) }
+                        #else
                         return result.0.messages.filter { !$0.isRestricted(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) && !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: context.account.peerId) } // SG: Chat Lock
+                        #endif
                     }
                 )
                 savedMusic = .single(nil)

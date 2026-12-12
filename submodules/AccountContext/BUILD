@@ -1,4 +1,6 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
+# Zenlygram — the lite build (docs/lite.md): no Secret Vault entry on ChatListController.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 sgdeps = [
     "//Swiftgram/SGSimpleSettings:SGSimpleSettings",
@@ -17,7 +19,7 @@ swift_library(
     ] + select({
         "//Telegram:paymentsSetting": ["-DSG_PAYMENTS"],
         "//conditions:default": [],
-    }),
+    }) + SG_LITE_COPTS,
     deps = select({
         # Zenlygram — `SGIAPManager` on the shared context exists only in a build that sells.
         "//Telegram:paymentsSetting": ["//Swiftgram/SGIAP:SGIAP"],

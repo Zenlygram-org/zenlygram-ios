@@ -117,7 +117,9 @@ public let telegramPostboxSeedConfiguration: SeedConfiguration = {
             if previous.isEmpty {
                 return
             }
-            sgMergeForkMessageAttributes(previous, &updated) // SG: carry edit history across re-saves (#35)
+            #if !SG_LITE
+            sgMergeForkMessageAttributes(previous, &updated) // SG: carry edit history across re-saves (#35); a lite build has none (docs/lite.md)
+            #endif
             var audioTranscription: AudioTranscriptionMessageAttribute?
             for attribute in previous {
                 if let attribute = attribute as? AudioTranscriptionMessageAttribute {

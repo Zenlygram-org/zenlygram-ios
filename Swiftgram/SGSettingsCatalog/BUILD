@@ -1,6 +1,10 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+# Zenlygram — a lite build (docs/lite.md) has neither the Secret Vault page, the Deleted & Edited Messages page nor the
+# Call Recording page, no Chat Lock or Tasks row, no Show Tasks Tab switch on the Tab Bar page, and no Telegram Account
+# or Data & Consent row (it talks to no Zenlygram server); the tests take the same define.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 # The two subscription rows (`proSubscription`, `proRestorePurchases`) are catalog rows only of a build
 # that sells (`#if SG_PAYMENTS`, //Telegram:paymentsSetting, App Store Guideline 5.6); the tests take the
@@ -22,7 +26,7 @@ swift_library(
     ]),
     copts = [
         "-warnings-as-errors",
-    ] + SG_PAYMENTS_COPTS,
+    ] + SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     deps = [],
     visibility = [
         "//visibility:public",
@@ -30,13 +34,14 @@ swift_library(
 )
 
 # Hostless XCTest over the catalog: every row placed once, the frozen 102-key inventory (100 without
-# SG_PAYMENTS), page(containing:), the id bases, the NEW-badge oracle and the en/ru/uz tables (the app's
-# SGLocalizable.strings land at the bundle root as `<lang>.lproj/SGLocalizable.strings`, the
-# SGCustomerSyncCoreTests pattern).
+# SG_PAYMENTS, 82 in a lite build, which has no Secret Vault, no Chat Lock, no Deleted & Edited Messages page, no
+# Call Recording page, no Tasks row or Show Tasks Tab switch and no server rows), page(containing:), the id bases,
+# the NEW-badge oracle and the en/ru/uz tables (the app's SGLocalizable.strings land at the bundle root as
+# `<lang>.lproj/SGLocalizable.strings`, the SGCustomerSyncCoreTests pattern).
 swift_library(
     name = "SGSettingsCatalogTestsLib",
     testonly = True,
-    copts = SG_PAYMENTS_COPTS,
+    copts = SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     srcs = glob([
         "Tests/**/*.swift",
     ]),

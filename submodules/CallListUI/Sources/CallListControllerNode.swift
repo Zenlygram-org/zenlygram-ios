@@ -18,7 +18,9 @@ import ItemListPeerActionItem
 import EdgeEffect
 import ComponentFlow
 import ComponentDisplayAdapters
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 private struct CallListNodeListViewTransition {
     let callListView: CallListNodeView
@@ -534,13 +536,18 @@ final class CallListControllerNode: ASDisplayNode {
         |> distinctUntilChanged
         
         let sgAccountPeerId = context.account.peerId // SG: Secret Vault
+        #if SG_LITE
+        let sgFilterChanges: Signal<Void, NoError> = .single(Void())
+        #else
+        let sgFilterChanges: Signal<Void, NoError> = SecretVaultManager.shared.changes() // SG: Secret Vault — re-filter when the vault changes (value unused)
+        #endif
         let callListNodeViewTransition = combineLatest(
             callListViewUpdate,
             self.statePromise.get(),
             groupCalls,
             showCallsTab,
             currentGroupCallPeerId,
-            SecretVaultManager.shared.changes() // SG: Secret Vault — re-filter when the vault changes (value unused)
+            sgFilterChanges
         )
         |> mapToQueue { (updateAndType, state, groupCalls, showCallsTab, currentGroupCallPeerId, _) -> Signal<CallListNodeListViewTransition, NoError> in
             let (update, type) = updateAndType

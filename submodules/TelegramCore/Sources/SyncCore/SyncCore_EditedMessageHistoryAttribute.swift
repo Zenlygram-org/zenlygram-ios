@@ -1,6 +1,10 @@
 import Foundation
 import Postbox
 
+// Zenlygram — a lite build (`SG_LITE`, docs/lite.md) records no edit history: it has neither the attribute nor its
+// entries, and a stored one (from a full build on the same device) no longer decodes.
+#if !SG_LITE
+
 public struct EditedMessageHistoryEntry: PostboxCoding, Codable, Equatable {
     public let timestamp: Int32
     public let text: String
@@ -169,3 +173,5 @@ public class EditedMessageHistoryAttribute: MessageAttribute, Equatable {
         return lhs.history == rhs.history && lhs.schema == rhs.schema
     }
 }
+
+#endif

@@ -20,22 +20,32 @@ import ItemListPeerActionItem
 import TelegramStringFormatting
 import NotificationPeerExceptionController
 import Postbox
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 // SG: Secret Vault — audit #23. The vault mutes its chats, which turns each of them into a notification
 // exception, so the Exceptions lists would name every vault chat and "Delete All" would unmute them. Every
 // Notification Exceptions surface of this module (this screen and its search, the per-category screen, the
 // counters on Notifications & Sounds) therefore neither shows, counts nor removes a chat that this account's
 // vault hides. Display-only: the exception itself stays on the server. Fail closed: while the vault state is
-// unreadable, every peer except the account itself counts as hidden.
-func sgVaultHidesNotificationException(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+// unreadable, every peer except the account itself counts as hidden. A lite build has no Secret Vault
+// (docs/lite.md): the three helpers below hide nothing and never change, so these surfaces are Telegram's.
+func sgHidesNotificationException(context: AccountContext, peerId: EnginePeer.Id) -> Bool {
+    #if SG_LITE
+    return false
+    #else
     return SecretVaultManager.shared.shouldHide(peerId, accountPeerId: context.account.peerId)
+    #endif
 }
 
 // SG: Secret Vault — `mode` without the vault-hidden chats (audit #23).
-func sgVaultVisibleNotificationExceptions(_ mode: NotificationExceptionMode, context: AccountContext) -> NotificationExceptionMode {
+func sgVisibleNotificationExceptions(_ mode: NotificationExceptionMode, context: AccountContext) -> NotificationExceptionMode {
+    #if SG_LITE
+    return mode
+    #else
     let visible: ([EnginePeer.Id: NotificationExceptionWrapper]) -> [EnginePeer.Id: NotificationExceptionWrapper] = { values in
-        return values.filter { !sgVaultHidesNotificationException(context: context, peerId: $0.key) }
+        return values.filter { !sgHidesNotificationException(context: context, peerId: $0.key) }
     }
     switch mode {
     case let .users(values):
@@ -47,6 +57,16 @@ func sgVaultVisibleNotificationExceptions(_ mode: NotificationExceptionMode, con
     case let .stories(values):
         return .stories(visible(values))
     }
+    #endif
+}
+
+// SG: Secret Vault — emits once, then whenever the vault changes, so the filtered surfaces re-filter (value unused).
+func sgNotificationExceptionFilterChanges() -> Signal<Void, NoError> {
+    #if SG_LITE
+    return .single(Void())
+    #else
+    return SecretVaultManager.shared.changes()
+    #endif
 }
 
 private final class NotificationExceptionState : Equatable {
@@ -784,7 +804,7 @@ final class NotificationExceptionsControllerNode: ViewControllerTracingNode {
                     actionSheet?.dismissAnimated()
                     
                     // SG: Secret Vault — #23: "Delete All" never removes a vault chat's exception (its vault mute).
-                    let values = stateValue.with { $0.mode.settings.values }.filter { !sgVaultHidesNotificationException(context: context, peerId: $0.peer.id) }
+                    let values = stateValue.with { $0.mode.settings.values }.filter { !sgHidesNotificationException(context: context, peerId: $0.peer.id) }
                     let _ = (context.engine.peers.ensurePeersAreLocallyAvailable(peers: values.map { $0.peer })
                     |> deliverOnMainQueue).start(completed: {
                         updateNotificationsDisposable.set(nil)
@@ -826,8 +846,8 @@ final class NotificationExceptionsControllerNode: ViewControllerTracingNode {
 
         // SG: Secret Vault — #23: vault chats are left out of the list (and of the Edit button), re-filtered
         // whenever the vault changes.
-        self.listDisposable = (combineLatest(context.sharedContext.presentationData, statePromise.get(), preferences, context.engine.peers.notificationSoundList(), SecretVaultManager.shared.changes()) |> deliverOnMainQueue).start(next: { [weak self] presentationData, state, prefs, notificationSoundList, _ in
-            let visibleState = state.withUpdatedMode(sgVaultVisibleNotificationExceptions(state.mode, context: context))
+        self.listDisposable = (combineLatest(context.sharedContext.presentationData, statePromise.get(), preferences, context.engine.peers.notificationSoundList(), sgNotificationExceptionFilterChanges()) |> deliverOnMainQueue).start(next: { [weak self] presentationData, state, prefs, notificationSoundList, _ in
+            let visibleState = state.withUpdatedMode(sgVisibleNotificationExceptions(state.mode, context: context))
             let entries = notificationsExceptionEntries(presentationData: presentationData, notificationSoundList: notificationSoundList, state: visibleState)
             let previousEntriesAndPresentationData = previousEntriesHolder.swap((entries, presentationData.theme, presentationData.strings))
 
@@ -1097,22 +1117,22 @@ private final class NotificationExceptionsSearchContainerNode: SearchDisplayCont
                 }
             }
             // SG: Secret Vault — #23: re-run the (vault-filtered) search whenever the vault changes.
-            let presentationDataAndVault = combineLatest(context.sharedContext.presentationData, SecretVaultManager.shared.changes())
+            let sgPresentationDataAndFilter = combineLatest(context.sharedContext.presentationData, sgNotificationExceptionFilterChanges())
             |> map { presentationData, _ -> PresentationData in
                 return presentationData
             }
-            return combineLatest(presentationDataAndVault, context.engine.peers.notificationSoundList(), stateAndPeers, preferences, contactsSignal)
+            return combineLatest(sgPresentationDataAndFilter, context.engine.peers.notificationSoundList(), stateAndPeers, preferences, contactsSignal)
         }
         self.searchDisposable.set((searchSignal
         |> deliverOnMainQueue).start(next: { [weak self] presentationData, notificationSoundList, state, prefs, foundPeers in
             // SG: Secret Vault — #23: neither the matching exceptions nor the "add exception" peer results
             // include a vault chat.
-            let visibleState = state.0.withUpdatedMode(sgVaultVisibleNotificationExceptions(state.0.mode, context: context))
+            let visibleState = state.0.withUpdatedMode(sgVisibleNotificationExceptions(state.0.mode, context: context))
             let visibleFoundPeers = foundPeers.filter { renderedPeer in
-                if sgVaultHidesNotificationException(context: context, peerId: renderedPeer.peerId) {
+                if sgHidesNotificationException(context: context, peerId: renderedPeer.peerId) {
                     return false
                 }
-                if let mainPeer = renderedPeer.chatMainPeer, sgVaultHidesNotificationException(context: context, peerId: mainPeer.id) {
+                if let mainPeer = renderedPeer.chatMainPeer, sgHidesNotificationException(context: context, peerId: mainPeer.id) {
                     return false
                 }
                 return true

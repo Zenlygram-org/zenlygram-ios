@@ -16,7 +16,9 @@ import UniversalMediaPlayer
 import TelegramPresentationData
 import LocalizedPeerData
 import SGChatLock
+#if !SG_LITE
 import SGSecretVault
+#endif
 
 // Zenlygram — wires the Chat Lock session (SGChatLock) to the app (compiled into TelegramUI). Called once
 // from SharedAccountContextImpl.init (`// SG: Chat Lock`); only the main app's context configures it.
@@ -84,6 +86,7 @@ func sgChatLockConfigure(_ sharedContext: SharedAccountContextImpl) {
         }
     }
 
+    #if !SG_LITE
     // SG: Secret Vault — #119: passive use keeps an open vault open (asked when the inactivity timer fires): a
     // vault chat's voice / music / round video playing, or a media viewer on screen at window level or in a
     // stacked screen's own presentation context (`.current`).
@@ -102,8 +105,10 @@ func sgChatLockConfigure(_ sharedContext: SharedAccountContextImpl) {
 
     // SG: Secret Vault — migrations, per-account effects, M4 / M5 (SecretVaultTelegramUIIntegration.swift).
     sgSecretVaultConfigure(sharedContext)
+    #endif
 }
 
+#if !SG_LITE
 /// SG: Secret Vault — #119: the global player is playing (or buffering while playing) a message of a chat hidden
 /// in its account's vault.
 private func sgSecretVaultPlaybackIsActive(_ state: SGChatLockPlaybackStateBox) -> Bool {
@@ -165,11 +170,17 @@ private func sgChatLockHasCurrentContextMediaViewer(mainWindow: Window1) -> Bool
     }
     return false
 }
+#endif
 
 /// SG: Chat Lock — whether a locked chat may be named on its PIN screen / cover: never for a chat hidden in
 /// the Secret Vault of that account, whose existence the prompt must not reveal. Any thread.
 func sgChatLockMayNameChat(_ peerId: PeerId, accountPeerId: PeerId) -> Bool {
+    #if SG_LITE
+    // A lite build has no Secret Vault (docs/lite.md).
+    return true
+    #else
     return !ChatLockSession.shared.isVaultHidden(peerId: peerId, accountPeerId: accountPeerId)
+    #endif
 }
 
 /// SG: Chat Lock — the chat's display title for its PIN screen and cover (the other party's name for a secret

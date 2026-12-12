@@ -1,5 +1,9 @@
 import Foundation
+// Zenlygram — a lite build has no entitlement (docs/lite.md); it never sells either, so this file compiles to nothing
+// there.
+#if !SG_LITE
 import SGEntitlement
+#endif
 import SGSimpleSettings
 
 // MARK: Zenlygram — a build that sells only (`SG_PAYMENTS`, App Store Guideline 5.6).

@@ -1,4 +1,7 @@
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
+# Zenlygram — the lite build (docs/lite.md) has no call recording: the shared audio device's recording tap
+# (Sources/OngoingCallThreadLocalContext.mm, `#ifndef SG_LITE`) is not compiled there.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 config_setting(
     name = "debug_build",
@@ -164,7 +167,7 @@ objc_library(
         "-std=c++17",
         "-w",
         #"-Werror",
-    ] + optimization_flags,
+    ] + optimization_flags + SG_LITE_COPTS,
     includes = [
         "PublicHeaders",
     ],

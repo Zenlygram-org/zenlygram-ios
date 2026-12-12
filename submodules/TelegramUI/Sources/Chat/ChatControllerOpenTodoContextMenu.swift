@@ -30,7 +30,7 @@ extension ChatControllerImpl {
         let completion = todo.completions.first(where: { $0.id == todoItemId })
                 
         var canMark = false
-        if (todo.flags.contains(.othersCanComplete) || message.author?.id == context.account.peerId), !message.sgIsKeptDeleted { // SG: no Check/Uncheck Task on a kept-deleted to-do (#116)
+        if (todo.flags.contains(.othersCanComplete) || message.author?.id == context.account.peerId), !message.sgServerCopyGone { // SG: no Check/Uncheck Task on a kept-deleted to-do (#116)
             canMark = true
         }
         let canEdit = canEditMessage(context: self.context, limitsConfiguration: self.context.currentLimitsConfiguration.with { EngineConfiguration.Limits($0) }, message: message)
@@ -129,7 +129,7 @@ extension ChatControllerImpl {
             if !canSendMessagesToChat(self.presentationInterfaceState) && (self.presentationInterfaceState.copyProtectionEnabled || message.isCopyProtected()) {
                 canReply = false
             }
-            if message.sgIsKeptDeleted { canReply = false } // SG: cannot reply to a kept-deleted to-do item (#116)
+            if message.sgServerCopyGone { canReply = false } // SG: cannot reply to a kept-deleted to-do item (#116)
             
             if canReply {
                 items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Chat_Todo_ReplyToItem, icon: { theme in
@@ -162,7 +162,7 @@ extension ChatControllerImpl {
                 isReplyThreadHead = message.id == replyThreadMessage.effectiveTopId
             }
             
-            if message.id.namespace == Namespaces.Message.Cloud, let channel = message.peers[message.id.peerId] as? TelegramChannel, !channel.isMonoForum, !isReplyThreadHead, !message.sgIsKeptDeleted { // SG: no link to a kept-deleted message (#116)
+            if message.id.namespace == Namespaces.Message.Cloud, let channel = message.peers[message.id.peerId] as? TelegramChannel, !channel.isMonoForum, !isReplyThreadHead, !message.sgServerCopyGone { // SG: no link to a kept-deleted message (#116)
                 items.append(.action(ContextMenuActionItem(text: self.presentationData.strings.Conversation_ContextMenuCopyLink, icon: { theme in
                     return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Link"), color: theme.contextMenu.primaryColor)
                 }, action: { [weak self] _, f in

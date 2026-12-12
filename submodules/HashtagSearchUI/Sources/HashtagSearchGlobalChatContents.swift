@@ -3,7 +3,9 @@ import UIKit
 import SwiftSignalKit
 import TelegramCore
 import AccountContext
+#if !SG_LITE
 import SGChatLock // SG: Chat Lock
+#endif
 
 final class HashtagSearchGlobalChatContents: ChatCustomContentsProtocol {
     private final class Impl {
@@ -63,7 +65,9 @@ final class HashtagSearchGlobalChatContents: ChatCustomContentsProtocol {
                 guard let self else {
                     return
                 }
+                #if !SG_LITE
                 let result = sgChatLockFilteredHashtagResult(result, accountPeerId: self.context.account.peerId) // SG: Chat Lock
+                #endif
                 
                 let updateType: EngineViewUpdateType = .Initial
 
@@ -112,7 +116,9 @@ final class HashtagSearchGlobalChatContents: ChatCustomContentsProtocol {
                 guard let self else {
                     return
                 }
+                #if !SG_LITE
                 let result = sgChatLockFilteredHashtagResult(result, accountPeerId: self.context.account.peerId) // SG: Chat Lock
+                #endif
                 
                 let updateType: EngineViewUpdateType = .FillHole
 
@@ -218,9 +224,11 @@ final class HashtagSearchGlobalChatContents: ChatCustomContentsProtocol {
     }
 }
 
+#if !SG_LITE
 // SG: Chat Lock — cross-chat hashtag results (chat view, list view, result arrows and count) never include
 // locked chats (and, from Batch 3, vaulted ones). Filtering the search result itself covers the initial
-// load and every loadMore, since both feed the history view and `hashtagSearchResultsUpdate` from it.
+// load and every loadMore, since both feed the history view and `hashtagSearchResultsUpdate` from it. A lite build
+// has neither Chat Lock nor a Secret Vault (docs/lite.md): the results are shown as Telegram shows them.
 private func sgChatLockFilteredHashtagResult(_ result: (SearchMessagesResult, SearchMessagesState), accountPeerId: EnginePeer.Id) -> (SearchMessagesResult, SearchMessagesState) {
     let messages = result.0.messages.filter { !ChatLockSession.shared.shouldHideContentGlobally(peerId: $0.id.peerId, accountPeerId: accountPeerId) }
     if messages.count == result.0.messages.count {
@@ -229,3 +237,4 @@ private func sgChatLockFilteredHashtagResult(_ result: (SearchMessagesResult, Se
     let hiddenCount = Int32(result.0.messages.count - messages.count)
     return (SearchMessagesResult(messages: messages, readStates: result.0.readStates, threadInfo: result.0.threadInfo, totalCount: max(0, result.0.totalCount - hiddenCount), completed: result.0.completed), result.1)
 }
+#endif

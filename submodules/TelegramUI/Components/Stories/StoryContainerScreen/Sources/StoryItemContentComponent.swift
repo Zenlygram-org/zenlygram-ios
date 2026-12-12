@@ -14,8 +14,10 @@ import ButtonComponent
 import MultilineTextComponent
 import TelegramPresentationData
 import TelegramCallsUI
+#if !SG_LITE
 import SGChatLock // SG: Secret Vault — #20/#7
 import SGSecretVault // SG: Secret Vault — #20/#7
+#endif
 
 final class StoryItemContentComponent: Component {
     typealias EnvironmentType = StoryContentItem.Environment
@@ -183,9 +185,11 @@ final class StoryItemContentComponent: Component {
         private let deactivatePictureInPictureAction = ActionSlot<Void>()
         private var restorePictureInPicture: ((@escaping () -> Void) -> Void)?
         private var dismissWhileInPictureInPicture: (() -> Void)?
+        #if !SG_LITE
         // SG: Secret Vault — #20/#7: while this item is in picture-in-picture, ends it when its account's vault
         // closes over a vault contact's story (see sgObserveVaultInPictureInPicture).
         private var sgPictureInPictureVaultDisposable: Disposable?
+        #endif
         private var loadingEffectView: StoryItemLoadingEffectView?
         private var loadingEffectAppearanceTimer: SwiftSignalKit.Timer?
         
@@ -311,7 +315,9 @@ final class StoryItemContentComponent: Component {
             self.currentFetchPriority?.disposable.dispose()
             self.liveCallStateDisposable?.dispose()
             self.liveCallStatsDisposable?.dispose()
+            #if !SG_LITE
             self.sgPictureInPictureVaultDisposable?.dispose() // SG: Secret Vault — #20/#7
+            #endif
         }
         
         func allowsInstantPauseOnTouch(point: CGPoint) -> Bool {
@@ -806,12 +812,14 @@ final class StoryItemContentComponent: Component {
         }
         
         func beginPictureInPicture(dismissController: @escaping () -> (restore: (@escaping () -> Void) -> Void, dismissWhilePictureInPicture: () -> Void)) {
+            #if !SG_LITE
             // SG: Secret Vault — #20/#7: a vault contact's story never goes to picture-in-picture: the PiP outlives
             // the vault (it keeps playing after the vault closes, over the home screen too) and its restore brings
             // the viewer back without the vault PIN.
             if self.sgIsVaultHidden() {
                 return
             }
+            #endif
             self.activatePictureInPictureAction.invoke(Action { [weak self] in
                 guard let self else {
                     return
@@ -824,10 +832,13 @@ final class StoryItemContentComponent: Component {
                     restorePictureInPictureImpl?.dismissWhilePictureInPicture()
                 }
                 restorePictureInPictureImpl = dismissController()
+                #if !SG_LITE
                 self.sgObserveVaultInPictureInPicture() // SG: Secret Vault — #20/#7
+                #endif
             })
         }
         
+        #if !SG_LITE
         // SG: Secret Vault — #20/#7: this story's peer is hidden in its account's vault (fail closed while the
         // vault state is unreadable, and before the first update).
         private func sgIsVaultHidden() -> Bool {
@@ -877,6 +888,7 @@ final class StoryItemContentComponent: Component {
             self.deactivatePictureInPictureAction.invoke(Void())
             self.updateProgressMode(update: true)
         }
+        #endif
         
         func scheduleScrollLiveChatToBottom() {
             guard let liveChatView = self.liveChat?.view as? StoryContentLiveChatComponent.View else {
@@ -1115,6 +1127,12 @@ final class StoryItemContentComponent: Component {
                     }
                     
                     if let videoEndpointId {
+                        #if SG_LITE
+                        let sgEnablePictureInPicture = true
+                        #else
+                        // SG: Secret Vault — #20/#7: no PiP (nor automatic PiP on background) for a vault contact's story.
+                        let sgEnablePictureInPicture = !ChatLockSession.shared.isVaultHidden(peerId: component.peer.id, accountPeerId: component.context.account.peerId)
+                        #endif
                         let _ = mediaStream.update(
                             transition: mediaStreamTransition,
                             component: AnyComponent(MediaStreamVideoComponent(
@@ -1127,8 +1145,7 @@ final class StoryItemContentComponent: Component {
                                 isFullscreen: false,
                                 videoLoading: false,
                                 callPeer: nil,
-                                // SG: Secret Vault — #20/#7: no PiP (nor automatic PiP on background) for a vault contact's story.
-                                enablePictureInPicture: !ChatLockSession.shared.isVaultHidden(peerId: component.peer.id, accountPeerId: component.context.account.peerId),
+                                enablePictureInPicture: sgEnablePictureInPicture,
                                 activatePictureInPicture: self.activatePictureInPictureAction,
                                 deactivatePictureInPicture: self.deactivatePictureInPictureAction,
                                 bringBackControllerForPictureInPictureDeactivation: { [weak self] f in

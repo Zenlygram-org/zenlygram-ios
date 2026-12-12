@@ -197,7 +197,7 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
                 // Zenlygram — a kept-deleted copy (Show Deleted Messages) no longer exists on the server, so Telegram's
                 // by-ID translation must not get its ID: the per-peer request would fail and take the other messages of
                 // the batch down with it (no Google fallback since #60). Only the by-text path (viaText) can translate it.
-                if let replyAttribute = message.attributes.first(where: { $0 is ReplyMessageAttribute }) as? ReplyMessageAttribute, let replyMessage = message.associatedMessages[replyAttribute.messageId], viaText || !replyMessage.sgIsKeptDeleted, sgMayTranslate(peerId: replyMessage.id.peerId, isCopyProtected: replyMessage.isCopyProtected() || message.isCopyProtected() || (viaText && (sgChatCopyProtected(replyMessage.id.peerId) || sgChatCopyProtected(message.id.peerId))), viaGoogle: viaText) {
+                if let replyAttribute = message.attributes.first(where: { $0 is ReplyMessageAttribute }) as? ReplyMessageAttribute, let replyMessage = message.associatedMessages[replyAttribute.messageId], viaText || !replyMessage.sgServerCopyGone, sgMayTranslate(peerId: replyMessage.id.peerId, isCopyProtected: replyMessage.isCopyProtected() || message.isCopyProtected() || (viaText && (sgChatCopyProtected(replyMessage.id.peerId) || sgChatCopyProtected(message.id.peerId))), viaGoogle: viaText) {
                     if !replyMessage.text.isEmpty {
                         if let translation = replyMessage.attributes.first(where: { $0 is TranslationMessageAttribute }) as? TranslationMessageAttribute, translation.toLang == toLang {
                         } else {
@@ -209,7 +209,7 @@ public func translateMessageIds(context: AccountContext, messageIds: [EngineMess
                         }
                     }
                 }
-                if !viaText && message.sgIsKeptDeleted {
+                if !viaText && message.sgServerCopyGone {
                     continue
                 }
                 // Zenlygram — #61: secret-chat text is never translated; copy-protected text never goes to Google.

@@ -1,6 +1,9 @@
 load("@build_bazel_rules_swift//swift:swift.bzl", "swift_library")
 load("@build_bazel_rules_apple//apple:ios.bzl", "ios_unit_test")
 load("@build_bazel_rules_apple//apple/testing/default_runner:ios_test_runner.bzl", "ios_test_runner")
+# Zenlygram — a lite build (docs/lite.md) talks to no Zenlygram server: its SGConfig declares the privacy policy's
+# address alone, and the tests take the same define.
+load("//Telegram:zenlygram_lite.bzl", "SG_LITE_COPTS")
 
 # The purchase-code boundary (App Store Guideline 5.6): //Telegram:paymentsSetting is
 # --//Telegram:enablePayments or --//Telegram:enableLenta. The tests take the same define.
@@ -22,7 +25,7 @@ swift_library(
     ] + select({
         "//Telegram:enableLentaSetting": ["-DSG_LENTA"],
         "//conditions:default": [],
-    }) + SG_PAYMENTS_COPTS,
+    }) + SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     deps = [
         "//submodules/BuildConfig:BuildConfig"
     ],
@@ -32,12 +35,13 @@ swift_library(
 )
 
 # Zenlygram — how `sg_config` decodes (design 40 §3: `consent_mode` / `consent_operator`), with the
-# decoder `parseSGConfig` uses; a logic test, no app host:
+# decoder `parseSGConfig` uses; in a lite build, that its SGConfig holds the privacy policy's address alone
+# (SGConfigLiteTests); a logic test, no app host:
 #   Make.py test ... --target //Swiftgram/SGConfig:SGConfigTests
 swift_library(
     name = "SGConfigTestsLib",
     testonly = True,
-    copts = SG_PAYMENTS_COPTS,
+    copts = SG_PAYMENTS_COPTS + SG_LITE_COPTS,
     srcs = glob([
         "Tests/**/*.swift",
     ]),
